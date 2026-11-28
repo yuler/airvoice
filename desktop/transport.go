@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"github.com/yuler/airvoice/cli/config"
 	"github.com/yuler/airvoice/cli/pairing"
 	"github.com/yuler/airvoice/cli/paste"
@@ -16,14 +15,11 @@ import (
 func (a *App) setStatus(status ConnectionStatus) {
 	a.mu.Lock()
 	a.status = status
-	ctx := a.ctx
 	a.mu.Unlock()
 	if a.tray != nil {
 		a.tray.UpdateStatus()
 	}
-	if ctx != nil {
-		runtime.EventsEmit(ctx, "status_changed", status)
-	}
+	a.notifyUI()
 }
 
 func (a *App) ensurePaster() (paste.Paster, error) {
@@ -81,7 +77,6 @@ func (a *App) applyCredentials(newToken, newRelayKey string, disconnect bool) {
 	}
 	srv := a.server
 	rc := a.relayClient
-	ctx := a.ctx
 	a.mu.Unlock()
 
 	if srv != nil && tokenChanged {
@@ -94,10 +89,9 @@ func (a *App) applyCredentials(newToken, newRelayKey string, disconnect bool) {
 		_ = rc.UpdateRelayKey(newRelayKey)
 	}
 
-	if ctx != nil {
-		runtime.EventsEmit(ctx, "log_added", " [airvoice] pairing credentials refreshed")
-		runtime.EventsEmit(ctx, "pairing_changed")
-	}
+	a.emitLog("[airvoice] pairing credentials refreshed")
+	a.emitPairingChanged()
+	a.notifyUI()
 }
 
 func (a *App) StartServer(port int) error {
@@ -116,14 +110,11 @@ func (a *App) StartServer(port int) error {
 		Mode:  config.ModeLAN,
 		Port:  port,
 	}
-	ctx := a.ctx
 	a.mu.Unlock()
 	if a.tray != nil {
 		a.tray.UpdateStatus()
 	}
-	if ctx != nil {
-		runtime.EventsEmit(ctx, "status_changed", a.GetConnectionStatus())
-	}
+	a.notifyUI()
 
 	paster, err := a.ensurePaster()
 	if err != nil {
@@ -131,9 +122,7 @@ func (a *App) StartServer(port int) error {
 		return err
 	}
 
-	if ctx != nil {
-		runtime.EventsEmit(ctx, "log_added", fmt.Sprintf(" [airvoice] listening on :%d (health: /health, ws: /ws)", port))
-	}
+	a.emitLog(fmt.Sprintf("[airvoice] listening on :%d (health: /health, ws: /ws)", port))
 
 	srv := server.New(server.Config{
 		Addr:     fmt.Sprintf(":%d", port),
@@ -142,8 +131,9 @@ func (a *App) StartServer(port int) error {
 		Paster:   paster,
 		OnTextReceived: func(content, device string) {
 			if a.history != nil {
-				a.history.Add(content, device)
+				_ = a.history.Add(content, device)
 			}
+			a.emitLog(content)
 		},
 		OnConnect: func(device string) {
 			host := ""
@@ -244,8 +234,9 @@ func (a *App) startRelay() error {
 		Paster:   paster,
 		OnTextReceived: func(content, device string) {
 			if a.history != nil {
-				a.history.Add(content, device)
+				_ = a.history.Add(content, device)
 			}
+			a.emitLog(content)
 		},
 		OnStateChange: func(state relayclient.RelayState, detail string) {
 			a.mu.RLock()
@@ -268,12 +259,7 @@ func (a *App) startRelay() error {
 			a.setStatus(status)
 		},
 		OnRelayError: func(code, message string) {
-			if ctx := a.getContext(); ctx != nil {
-				runtime.EventsEmit(ctx, "relay_error", map[string]string{
-					"code":    code,
-					"message": message,
-				})
-			}
+			a.emitRelayError(code, message)
 		},
 	})
 	if err != nil {
@@ -341,16 +327,12 @@ func (a *App) StopServer() error {
 	a.relayClient = nil
 	mode := config.NormalizeConnectionMode(a.settings.ConnectionMode)
 	a.status = ConnectionStatus{State: "disconnected", Mode: mode}
-	status := a.status
-	ctx := a.ctx
 	a.mu.Unlock()
 
 	if a.tray != nil {
 		a.tray.UpdateStatus()
 	}
-	if ctx != nil {
-		runtime.EventsEmit(ctx, "status_changed", status)
-	}
+	a.notifyUI()
 
 	var firstErr error
 	if rc != nil {

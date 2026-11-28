@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Airvoice Desktop — Prototype</title>
+  <style>
+    :root {
+      --primary-text: #171717;
+      --secondary-text: #666666;
+      --muted-text: #888888;
+      --bg-primary: #ffffff;
+      --bg-secondary: #fafafa;
+      --border-default: #eaeaea;
+      --accent-blue: #006efe;
+      --status-success: #28a948;
+      --status-warning: #ffae00;
+      --status-error: #fc0035;
+      --status-neutral: #8f8f8f;
+      --canvas-bg: #f2f2f2;
+      --hover-overlay: rgba(0, 0, 0, 0.05);
+    }
+
+    :root.dark {
+      --primary-text: #ededed;
+      --secondary-text: #a0a0a0;
+      --muted-text: #666666;
+      --bg-primary: #000000;
+      --bg-secondary: #0d0e15;
+      --border-default: #2e2e2e;
+      --accent-blue: #006efe;
+      --status-success: #00ac3a;
+      --status-warning: #ffae00;
+      --status-error: #e2162a;
+      --status-neutral: #8f8f8f;
+      --canvas-bg: #08090d;
+      --hover-overlay: rgba(255, 255, 255, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      background: var(--canvas-bg);
+      color: var(--primary-text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px 40px;
+      gap: 20px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Prototype Toolbar (outside the app window) */
+    .proto-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      max-width: 780px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-default);
+      font-size: 12px;
+    }
+
+    .proto-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .proto-divider {
+      width: 1px;
+      height: 18px;
+      background: var(--border-default);
+      margin: 0 4px;
+    }
+
+    .proto-btn {
+      padding: 5px 10px;
+      border-radius: 9999px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--secondary-text);
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .proto-btn:hover { color: var(--primary-text); background: var(--hover-overlay); }
+    .proto-btn.active {
+      background: var(--accent-blue);
+      color: #ffffff;
+    }
+
+    /* Stage: Desktop Window + Tray Preview */
+    .stage {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 24px;
+    }
+
+    /* 320x500 Frameless Desktop Window */
+    .app-window {
+      width: 320px;
+      height: 500px;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-default);
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Header */
+    .app-header {
+      height: 52px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-default);
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background: var(--status-neutral);
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.3px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 9999px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--secondary-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .icon-btn:hover { color: var(--primary-text); background: var(--hover-overlay); }
+    .icon-btn.active { color: var(--accent-blue); border-color: var(--border-default); background: var(--bg-secondary); }
+
+    /* Always-visible Status Strip (per DESIGN.md) */
+    .status-strip {
+      margin: 16px 16px 0;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-default);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+
+    .status-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      flex-shrink: 0;
+    }
+    .dot.success { background: var(--status-success); }
+    .dot.warning { background: var(--status-warning); }
+    .dot.error   { background: var(--status-error); }
+    .dot.neutral { background: var(--status-neutral); }
+    .dot.blue    { background: var(--accent-blue); }
+
+    .status-text {
+      color: var(--primary-text);
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mode-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: var(--secondary-text);
+      padding: 2px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border-default);
+      flex-shrink: 0;
+    }
+
+    .mode-pill.relay { color: var(--accent-blue); }
+
+    /* Main Content Area */
+    .app-main {
+      flex: 1;
+      min-height: 0;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+    }
+
+    .center-view {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      text-align: center;
+    }
+
+    .view-title {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.6px;
+    }
+
+    .view-sub {
+      font-size: 12px;
+      color: var(--secondary-text);
+      margin-top: 4px;
+    }
+
+    /* QR Box */
+    .qr-card {
+      width: 176px;
+      height: 176px;
+      padding: 12px;
+      border-radius: 12px;
+      background: #ffffff;
+      border: 1px solid var(--border-default);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .qr-card svg { width: 100%; height: 100%; display: block; }
+
+    .mono-meta {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--secondary-text);
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Buttons (DESIGN.md Pill Tokens) */
+    .btn-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .btn-primary {
+      height: 44px;
+      padding: 0 20px;
+      border-radius: 9999px;
+      border: none;
+      background: var(--accent-blue);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-secondary {
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 9999px;
+      border: 1px solid var(--border-default);
+      background: transparent;
+      color: var(--primary-text);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-secondary:hover { background: var(--hover-overlay); }
+    .btn-danger { color: var(--status-error); }
+
+    .btn-circle {
+      width: 40px;
+      height: 40px;
+      padding: 0;
+    }
+
+    /* Connected View: Device Card + Log Stream */
+    .device-card {
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-default);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .device-name { font-size: 14px; font-weight: 600; }
+    .device-addr {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: var(--muted-text);
+      margin-top: 2px;
+    }
+
+    .log-box {
+      flex: 1;
+      min-height: 150px;
+      border-radius: 12px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-default);
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      line-height: 1.6;
+      color: var(--secondary-text);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .log-line span.ts { color: var(--muted-text); margin-right: 6px; }
+    .log-line.text { color: var(--primary-text); }
+
+    /* Settings View (in-window, flat, Native UI friendly) */
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field-label { font-size: 12px; color: var(--secondary-text); }
+    .field-hint { font-size: 11px; color: var(--muted-text); }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-default);
+    }
+
+    .seg-btn {
+      height: 30px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--secondary-text);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: var(--accent-blue);
+      color: #ffffff;
+    }
+
+    .input {
+      width: 100%;
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 12px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-default);
+      color: var(--primary-text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      outline: none;
+    }
+
+    .input:focus {
+      border-color: var(--accent-blue);
+      box-shadow: 0 0 0 2px var(--bg-primary), 0 0 0 4px var(--accent-blue);
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-default);
+      font-size: 12px;
+    }
+
+    .switch {
+      width: 38px;
+      height: 22px;
+      border-radius: 9999px;
+      border: none;
+      background: var(--border-default);
+      position: relative;
+      cursor: pointer;
+    }
+    .switch.on { background: var(--accent-blue); }
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #ffffff;
+      transition: transform 0.15s;
+    }
+    .switch.on::after { transform: translateX(16px); }
+
+    /* OTA Update View */
+    .ota-card {
+      width: 100%;
+      padding: 16px;
+      border-radius: 12px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-default);
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .ota-ver {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--accent-blue);
+    }
+
+    .ota-notes {
+      font-size: 12px;
+      color: var(--secondary-text);
+      line-height: 1.5;
+      padding-left: 16px;
+    }
+
+    /* Footer */
+    .app-footer {
+      padding: 12px 16px 16px;
+      border-top: 1px solid var(--border-default);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .footer-meta {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: var(--muted-text);
+    }
+
+    /* Toast */
+    .toast {
+      position: absolute;
+      top: 60px;
+      left: 16px;
+      right: 16px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-default);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-6px);
+      transition: opacity 0.18s, transform 0.18s;
+      z-index: 20;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* System Tray Preview Panel */
+    .tray-panel {
+      width: 240px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .tray-caption {
+      font-size: 11px;
+      color: var(--muted-text);
+      padding-left: 4px;
+    }
+
+    .tray-menu {
+      background: var(--bg-primary);
+      border: 1px solid var(--border-default);
+      border-radius: 12px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 12px;
+    }
+
+    .tray-item {
+      padding: 7px 10px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--primary-text);
+      cursor: pointer;
+    }
+    .tray-item:hover { background: var(--hover-overlay); }
+    .tray-item.disabled { color: var(--muted-text); cursor: default; }
+    .tray-item.disabled:hover { background: transparent; }
+    .tray-sep { height: 1px; background: var(--border-default); margin: 4px 6px; }
+  </style>
+</head>
+<body>
+
+  <!-- Prototype Controls -->
+  <div class="proto-bar">
+    <div class="proto-group" id="state-controls">
+      <button class="proto-btn active" data-state="pair-lan">Pair (LAN)</button>
+      <button class="proto-btn" data-state="pair-relay">Pair (Relay)</button>
+      <button class="proto-btn" data-state="relay-warn">Reconnecting</button>
+      <button class="proto-btn" data-state="connected">Connected</button>
+      <button class="proto-btn" data-state="settings">Settings</button>
+      <button class="proto-btn" data-state="ota">OTA Update</button>
+    </div>
+    <div class="proto-divider"></div>
+    <div class="proto-group">
+      <button class="proto-btn" id="toggle-theme">Dark / Light</button>
+      <button class="proto-btn" id="toggle-lang">中文 / EN</button>
+    </div>
+  </div>
+
+  <!-- Stage -->
+  <div class="stage">
+    <!-- 320x500 Frameless Desktop Window -->
+    <div class="app-window" id="app">
+      <div class="toast" id="toast">
+        <span class="dot success" id="toast-dot"></span>
+        <span id="toast-msg"></span>
+      </div>
+
+      <header class="app-header">
+        <div class="brand">
+          <span class="brand-dot" id="header-dot"></span>
+          <span class="brand-title">Airvoice</span>
+        </div>
+        <div class="header-actions">
+          <button class="icon-btn" id="btn-settings" title="Settings" aria-label="Settings">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+          </button>
+          <button class="icon-btn" id="btn-theme" title="Theme" aria-label="Theme">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Always-visible Status Badge -->
+      <div class="status-strip" id="status-strip">
+        <div class="status-left">
+          <span class="dot warning" id="status-dot"></span>
+          <span class="status-text" id="status-label">等待手机连接</span>
+        </div>
+        <span class="mode-pill" id="mode-pill">LAN</span>
+      </div>
+
+      <!-- Dynamic View Container -->
+      <main class="app-main" id="main-view"></main>
+
+      <!-- Footer -->
+      <footer class="app-footer" id="app-footer"></footer>
+    </div>
+
+    <!-- Native System Tray Preview -->
+    <aside class="tray-panel">
+      <div class="tray-caption" id="tray-caption">Native System Tray (MyGo NewTray)</div>
+      <div class="tray-menu">
+        <div class="tray-item disabled" id="tray-status">Waiting for phone</div>
+        <div class="tray-sep"></div>
+        <div class="tray-item" onclick="showToast(t('toast.windowShown'))"><span id="tray-show">显示窗口</span></div>
+        <div class="tray-item" onclick="setState('ota')"><span id="tray-update">检查更新...</span><span class="mode-pill relay">v0.7.0</span></div>
+        <div class="tray-sep"></div>
+        <div class="tray-item" onclick="showToast(t('toast.quit'))"><span id="tray-quit">退出 Airvoice</span></div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const i18n = {
+      'zh-CN': {
+        'status.waiting': '等待手机连接',
+        'status.reconnecting': '中继重连中...',
+        'status.connected': '已连接 · iPhone 16 Pro',
+        'pair.title': '配对设备',
+        'pair.sub': '使用 Airvoice 手机端扫描二维码',
+        'pair.copy': '复制配对链接',
+        'pair.copied': '已复制',
+        'pair.refresh': '刷新配对码',
+        'pair.simConnect': '模拟手机连接',
+        'conn.disconnect': '断开连接',
+        'conn.pasteSim': '模拟语音输入',
+        'settings.mode': '连接模式',
+        'settings.lan': '局域网',
+        'settings.relay': '中继 · E2E',
+        'settings.port': '监听端口',
+        'settings.relayUrl': '中继服务器地址',
+        'settings.relayHint': '留空使用官方免费中继',
+        'settings.authKey': '访问密钥（可选）',
+        'settings.autoStart': '开机自启',
+        'settings.updates': '软件更新 (OTA)',
+        'settings.checkUpdate': '检查更新',
+        'settings.save': '保存设置',
+        'settings.back': '返回',
+        'ota.title': '发现新版本',
+        'ota.sub': '通过 MyGo Delta OTA 增量更新',
+        'ota.install': '安装并重启',
+        'ota.later': '稍后提醒',
+        'tray.show': '显示窗口',
+        'tray.update': '检查更新...',
+        'tray.quit': '退出 Airvoice',
+        'toast.copied': '配对链接已复制',
+        'toast.refreshed': '配对码已刷新',
+        'toast.saved': '设置已保存',
+        'toast.installing': '正在下载增量更新 (1.2 MB)...',
+        'toast.windowShown': '已激活主窗口',
+        'toast.quit': '已触发退出'
+      },
+      'en-US': {
+        'status.waiting': 'Waiting for phone',
+        'status.reconnecting': 'Reconnecting relay...',
+        'status.connected': 'Connected · iPhone 16 Pro',
+        'pair.title': 'Pair Device',
+        'pair.sub': 'Scan QR code with Airvoice mobile',
+        'pair.copy': 'Copy Link',
+        'pair.copied': 'Copied',
+        'pair.refresh': 'Refresh',
+        'pair.simConnect': 'Simulate Connect',
+        'conn.disconnect': 'Disconnect',
+        'conn.pasteSim': 'Simulate Paste',
+        'settings.mode': 'Connection Mode',
+        'settings.lan': 'LAN',
+        'settings.relay': 'Relay · E2E',
+        'settings.port': 'Port',
+        'settings.relayUrl': 'Relay Server URL',
+        'settings.relayHint': 'Leave blank for default public relay',
+        'settings.authKey': 'Relay Auth Key (optional)',
+        'settings.autoStart': 'Launch at Login',
+        'settings.updates': 'App Updates (OTA)',
+        'settings.checkUpdate': 'Check',
+        'settings.save': 'Save Settings',
+        'settings.back': 'Back',
+        'ota.title': 'Update Available',
+        'ota.sub': 'Signed delta update via MyGo Updater',
+        'ota.install': 'Install & Relaunch',
+        'ota.later': 'Later',
+        'tray.show': 'Show Window',
+        'tray.update': 'Check for Updates...',
+        'tray.quit': 'Quit Airvoice',
+        'toast.copied': 'Pairing link copied',
+        'toast.refreshed': 'Pairing code rotated',
+        'toast.saved': 'Settings saved',
+        'toast.installing': 'Downloading delta update (1.2 MB)...',
+        'toast.windowShown': 'Window focused',
+        'toast.quit': 'Quit triggered'
+      }
+    };
+
+    const state = {
+      view: 'pair-lan',
+      lang: 'zh-CN',
+      mode: 'lan',
+      port: 7655,
+      relayUrl: '',
+      relayAuthKey: '',
+      autoStart: true,
+      qrSeed: 1,
+      logs: [
+        { ts: '22:14:02', text: 'Connected: iPhone 16 Pro (Relay · E2E)', kind: 'sys' },
+        { ts: '22:14:15', text: '“帮我把刚才的原型放到 prototypes 目录”', kind: 'text' },
+        { ts: '22:14:29', text: '“MyGo Native UI 只需要纯 Go 零 CGO”', kind: 'text' }
+      ]
+    };
+
+    const t = (k) => i18n[state.lang][k] || k;
+
+    let toastTimer;
+    function showToast(msg, dotClass = 'success') {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast-dot').className = 'dot ' + dotClass;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+    }
+
+    function qrSvg(seed) {
+      let cells = '';
+      for (let y = 0; y < 13; y++) {
+        for (let x = 0; x < 13; x++) {
+          const finder = (x < 4 && y < 4) || (x > 8 && y < 4) || (x < 4 && y > 8);
+          const hash = ((x * 37 + y * 17 + seed * 13) % 7) < 3;
+          if (finder || hash) {
+            const border = (x === 3 || y === 3) && (x < 4 && y < 4);
+            if (!border) cells += `<rect x="${x * 10}" y="${y * 10}" width="10" height="10" fill="#000"/>`;
+          }
+        }
+      }
+      return `<svg viewBox="0 0 130 130" shape-rendering="crispEdges"><rect width="130" height="130" fill="#fff"/>${cells}</svg>`;
+    }
+
+    function setState(next) {
+      state.view = next;
+      if (next === 'pair-lan') state.mode = 'lan';
+      if (next === 'pair-relay' || next === 'relay-warn') state.mode = 'relay';
+      document.querySelectorAll('#state-controls .proto-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.state === next);
+      });
+      render();
+    }
+
+    function render() {
+      const main = document.getElementById('main-view');
+      const footer = document.getElementById('app-footer');
+      const statusDot = document.getElementById('status-dot');
+      const headerDot = document.getElementById('header-dot');
+      const statusLabel = document.getElementById('status-label');
+      const modePill = document.getElementById('mode-pill');
+      const btnSettings = document.getElementById('btn-settings');
+
+      btnSettings.classList.toggle('active', state.view === 'settings');
+
+      // Status strip + tray sync
+      const isRelay = state.mode === 'relay';
+      modePill.textContent = isRelay ? 'Relay · E2E' : `LAN :${state.port}`;
+      modePill.className = 'mode-pill' + (isRelay ? ' relay' : '');
+
+      if (state.view === 'connected') {
+        statusDot.className = 'dot success';
+        headerDot.style.background = 'var(--status-success)';
+        statusLabel.textContent = t('status.connected');
+      } else if (state.view === 'relay-warn') {
+        statusDot.className = 'dot warning';
+        headerDot.style.background = 'var(--status-warning)';
+        statusLabel.textContent = t('status.reconnecting');
+      } else {
+        statusDot.className = 'dot warning';
+        headerDot.style.background = 'var(--status-neutral)';
+        statusLabel.textContent = t('status.waiting');
+      }
+
+      document.getElementById('tray-status').textContent = statusLabel.textContent;
+      document.getElementById('tray-show').textContent = t('tray.show');
+      document.getElementById('tray-update').textContent = t('tray.update');
+      document.getElementById('tray-quit').textContent = t('tray.quit');
+
+      // Render View
+      if (state.view === 'pair-lan' || state.view === 'pair-relay' || state.view === 'relay-warn') {
+        const meta = isRelay ? 'relay.airvoice.yuler.cc' : `192.168.1.42:${state.port} · av_8f3a9c`;
+        main.innerHTML = `
+          <div class="center-view">
+            <div>
+              <div class="view-title">${t('pair.title')}</div>
+              <div class="view-sub">${t('pair.sub')}</div>
+            </div>
+            <div class="qr-card">${qrSvg(state.qrSeed)}</div>
+            <div class="mono-meta">${meta}</div>
+            <div class="btn-row">
+              ${isRelay ? `<button class="btn-secondary" id="act-copy">${t('pair.copy')}</button>` : ''}
+              <button class="btn-secondary btn-circle" id="act-refresh" title="${t('pair.refresh')}">↻</button>
+            </div>
+          </div>
+        `;
+        footer.innerHTML = `
+          <span class="footer-meta">v0.6.0 · MyGo Native</span>
+          <button class="proto-btn" id="act-sim-connect">${t('pair.simConnect')} →</button>
+        `;
+        const copyBtn = document.getElementById('act-copy');
+        if (copyBtn) copyBtn.onclick = () => showToast(t('toast.copied'));
+        document.getElementById('act-refresh').onclick = () => {
+          state.qrSeed++;
+          render();
+          showToast(t('toast.refreshed'));
+        };
+        document.getElementById('act-sim-connect').onclick = () => setState('connected');
+      } else if (state.view === 'connected') {
+        main.innerHTML = `
+          <div class="device-card">
+            <div>
+              <div class="device-name">iPhone 16 Pro</div>
+              <div class="device-addr">${isRelay ? 'relay.airvoice.yuler.cc · E2E' : `192.168.1.42:${state.port}`}</div>
+            </div>
+            <span class="dot success"></span>
+          </div>
+          <div class="log-box">
+            ${state.logs.map(l => `<div class="log-line ${l.kind}"><span class="ts">${l.ts}</span>${l.text}</div>`).join('')}
+          </div>
+        `;
+        footer.innerHTML = `
+          <button class="btn-secondary" id="act-paste">${t('conn.pasteSim')}</button>
+          <button class="btn-secondary btn-danger" id="act-disconnect">${t('conn.disconnect')}</button>
+        `;
+        document.getElementById('act-paste').onclick = () => {
+          const now = new Date().toTimeString().slice(0, 8);
+          state.logs.push({ ts: now, text: '“测试即时粘贴到光标位置”', kind: 'text' });
+          render();
+        };
+        document.getElementById('act-disconnect').onclick = () => setState(isRelay ? 'pair-relay' : 'pair-lan');
+      } else if (state.view === 'settings') {
+        main.innerHTML = `
+          <div class="field">
+            <label class="field-label">${t('settings.mode')}</label>
+            <div class="segmented">
+              <button class="seg-btn ${!isRelay ? 'active' : ''}" id="seg-lan">${t('settings.lan')}</button>
+              <button class="seg-btn ${isRelay ? 'active' : ''}" id="seg-relay">${t('settings.relay')}</button>
+            </div>
+          </div>
+          ${!isRelay ? `
+            <div class="field">
+              <label class="field-label">${t('settings.port')}</label>
+              <input class="input" id="in-port" type="number" value="${state.port}" />
+            </div>
+          ` : `
+            <div class="field">
+              <label class="field-label">${t('settings.relayUrl')}</label>
+              <input class="input" id="in-relay" type="text" placeholder="wss://relay.airvoice.yuler.cc/ws" value="${state.relayUrl}" />
+              <span class="field-hint">${t('settings.relayHint')}</span>
+            </div>
+            <div class="field">
+              <label class="field-label">${t('settings.authKey')}</label>
+              <input class="input" id="in-auth" type="password" placeholder="Optional" value="${state.relayAuthKey}" />
+            </div>
+          `}
+          <div class="setting-row">
+            <span>${t('settings.autoStart')}</span>
+            <button class="switch ${state.autoStart ? 'on' : ''}" id="sw-auto"></button>
+          </div>
+          <div class="setting-row">
+            <span>${t('settings.updates')}</span>
+            <button class="btn-secondary" style="height:28px;padding:0 12px;" id="act-ota">${t('settings.checkUpdate')}</button>
+          </div>
+        `;
+        footer.innerHTML = `
+          <button class="btn-secondary" id="act-back">${t('settings.back')}</button>
+          <button class="btn-primary" style="height:40px;" id="act-save">${t('settings.save')}</button>
+        `;
+        document.getElementById('seg-lan').onclick = () => { state.mode = 'lan'; render(); };
+        document.getElementById('seg-relay').onclick = () => { state.mode = 'relay'; render(); };
+        document.getElementById('sw-auto').onclick = () => { state.autoStart = !state.autoStart; render(); };
+        document.getElementById('act-ota').onclick = () => setState('ota');
+        document.getElementById('act-back').onclick = () => setState(isRelay ? 'pair-relay' : 'pair-lan');
+        document.getElementById('act-save').onclick = () => {
+          const p = document.getElementById('in-port');
+          if (p) state.port = Number(p.value) || 7655;
+          showToast(t('toast.saved'));
+          setState(state.mode === 'relay' ? 'pair-relay' : 'pair-lan');
+        };
+      } else if (state.view === 'ota') {
+        main.innerHTML = `
+          <div class="center-view">
+            <div>
+              <div class="view-title">${t('ota.title')}</div>
+              <div class="view-sub">${t('ota.sub')}</div>
+            </div>
+            <div class="ota-card">
+              <div class="ota-ver">v0.6.0 → v0.7.0 · 1.2 MB delta</div>
+              <ul class="ota-notes">
+                <li>Pure Go Native UI (0 CGO, instant startup)</li>
+                <li>Signed Ed25519 delta OTA updates</li>
+                <li>Faster Relay E2E reconnect</li>
+              </ul>
+            </div>
+          </div>
+        `;
+        footer.innerHTML = `
+          <button class="btn-secondary" id="ota-later">${t('ota.later')}</button>
+          <button class="btn-primary" style="height:40px;" id="ota-install">${t('ota.install')}</button>
+        `;
+        document.getElementById('ota-later').onclick = () => setState(isRelay ? 'pair-relay' : 'pair-lan');
+        document.getElementById('ota-install').onclick = () => showToast(t('toast.installing'), 'blue');
+      }
+    }
+
+    // Wire toolbar & header
+    document.querySelectorAll('#state-controls .proto-btn').forEach(btn => {
+      btn.onclick = () => setState(btn.dataset.state);
+    });
+    const toggleTheme = () => document.documentElement.classList.toggle('dark');
+    document.getElementById('toggle-theme').onclick = toggleTheme;
+    document.getElementById('btn-theme').onclick = toggleTheme;
+    document.getElementById('toggle-lang').onclick = () => {
+      state.lang = state.lang === 'zh-CN' ? 'en-US' : 'zh-CN';
+      render();
+    };
+    document.getElementById('btn-settings').onclick = () => {
+      setState(state.view === 'settings' ? (state.mode === 'relay' ? 'pair-relay' : 'pair-lan') : 'settings');
+    };
+
+    render();
+  </script>
+</body>
+</html>
