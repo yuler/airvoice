@@ -11,18 +11,27 @@ import (
 )
 
 type commandCall struct {
-	name  string
-	stdin string
-	args  []string
+	extraEnv []string
+	name     string
+	stdin    string
+	args     []string
 }
 
 func TestDarwinPasters(t *testing.T) {
 	origRunCommand := runCommand
-	defer func() { runCommand = origRunCommand }()
+	origRunCommandWithEnv := runCommandWithEnv
+	defer func() {
+		runCommand = origRunCommand
+		runCommandWithEnv = origRunCommandWithEnv
+	}()
 
 	var calls []commandCall
 	runCommand = func(name string, stdin string, args ...string) error {
 		calls = append(calls, commandCall{name: name, stdin: stdin, args: args})
+		return nil
+	}
+	runCommandWithEnv = func(extraEnv []string, name string, stdin string, args ...string) error {
+		calls = append(calls, commandCall{extraEnv: extraEnv, name: name, stdin: stdin, args: args})
 		return nil
 	}
 
@@ -32,12 +41,12 @@ func TestDarwinPasters(t *testing.T) {
 		if p.Name() != "darwin (pbcopy + osascript)" {
 			t.Errorf("expected darwin (pbcopy + osascript), got %s", p.Name())
 		}
-		err := p.Paste("hello world")
+		err := p.Paste("你好，你好")
 		if err != nil {
 			t.Fatalf("Paste failed: %v", err)
 		}
 		expected := []commandCall{
-			{name: "pbcopy", stdin: "hello world", args: nil},
+			{extraEnv: []string{"LC_ALL=", "LC_CTYPE=UTF-8"}, name: "pbcopy", stdin: "你好，你好", args: nil},
 			{name: "osascript", stdin: "", args: []string{"-e", pasteKeystrokeScript}},
 		}
 		if !reflect.DeepEqual(calls, expected) {
@@ -46,7 +55,9 @@ func TestDarwinPasters(t *testing.T) {
 	})
 
 	t.Run("darwinPaster first command failure", func(t *testing.T) {
-		runCommand = func(name string, stdin string, args ...string) error {
+		origWithEnv := runCommandWithEnv
+		defer func() { runCommandWithEnv = origWithEnv }()
+		runCommandWithEnv = func(extraEnv []string, name string, stdin string, args ...string) error {
 			if name == "pbcopy" {
 				return errors.New("pbcopy failed")
 			}

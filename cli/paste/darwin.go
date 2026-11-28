@@ -10,6 +10,11 @@ import (
 // Keystroke via System Events (requires Accessibility for the parent terminal / osascript).
 const pasteKeystrokeScript = `tell application "System Events" to keystroke "v" using command down`
 
+// pbcopyUTF8Env forces pbcopy to interpret stdin as UTF-8 instead of falling
+// back to MacRoman when launched from a macOS GUI app without LANG/LC_CTYPE,
+// or when LC_ALL is set to a non-UTF-8 locale such as C/POSIX.
+var pbcopyUTF8Env = []string{"LC_ALL=", "LC_CTYPE=UTF-8"}
+
 type darwinPaster struct{}
 
 func New() (Paster, error) {
@@ -21,7 +26,7 @@ func New() (Paster, error) {
 }
 
 func (d *darwinPaster) Paste(text string) error {
-	if err := runCommand("pbcopy", text); err != nil {
+	if err := runCommandWithEnv(pbcopyUTF8Env, "pbcopy", text); err != nil {
 		return fmt.Errorf("clipboard (pbcopy) failed: %w", err)
 	}
 	time.Sleep(80 * time.Millisecond)
