@@ -1,17 +1,18 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"fmt"
-	"log"
+	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/egoist/mygo/ui"
 	"github.com/yuler/airvoice/cli/config"
 	"github.com/yuler/airvoice/cli/pairing"
 	"github.com/yuler/airvoice/cli/paste"
@@ -41,19 +42,23 @@ type Settings struct {
 }
 
 type App struct {
-	ctx          context.Context
-	server       *server.Server
-	relayClient  *relayclient.Client
-	history      *HistoryStore
-	paster       paste.Paster
-	token        string
-	relayKey     string
-	port         int
-	settingsPath string
-	settings     Settings
-	mu           sync.RWMutex
-	status       ConnectionStatus
-	tray         *TrayManager
+	ctx            context.Context
+	server         *server.Server
+	relayClient    *relayclient.Client
+	history        *HistoryStore
+	paster         paste.Paster
+	token          string
+	relayKey       string
+	port           int
+	settingsPath   string
+	settings       Settings
+	mu             sync.RWMutex
+	status         ConnectionStatus
+	tray           *TrayManager
+	onUIInvalidate func()
+	onLog          func(msg string)
+	onRelayError   func(code, message string)
+	onPairing      func()
 }
 
 func NewApp() (*App, error) {
@@ -95,13 +100,59 @@ func NewApp() (*App, error) {
 	return app, nil
 }
 
-func (a *App) getContext() context.Context {
-	a.mu.RLock()
-	defer a.mu.RUnlock()
-	return a.ctx
+// SetCallbacks wires UI redraw and event callbacks without coupling App to a windowing toolkit.
+func (a *App) SetCallbacks(
+	onInvalidate func(),
+	onLog func(msg string),
+	onRelayError func(code, message string),
+	onPairing func(),
+) {
+	a.mu.Lock()
+	a.onUIInvalidate = onInvalidate
+	a.onLog = onLog
+	a.onRelayError = onRelayError
+	a.onPairing = onPairing
+	a.mu.Unlock()
 }
 
-func (a *App) startup(ctx context.Context) {
+func (a *App) notifyUI() {
+	a.mu.RLock()
+	fn := a.onUIInvalidate
+	a.mu.RUnlock()
+	if fn != nil {
+		fn()
+	}
+}
+
+func (a *App) emitLog(msg string) {
+	a.mu.RLock()
+	fn := a.onLog
+	a.mu.RUnlock()
+	if fn != nil {
+		fn(msg)
+	}
+}
+
+func (a *App) emitRelayError(code, message string) {
+	a.mu.RLock()
+	fn := a.onRelayError
+	a.mu.RUnlock()
+	if fn != nil {
+		fn(code, message)
+	}
+}
+
+func (a *App) emitPairingChanged() {
+	a.mu.RLock()
+	fn := a.onPairing
+	a.mu.RUnlock()
+	if fn != nil {
+		fn()
+	}
+}
+
+// Start launches the active transport (LAN or Relay) and watches credential changes on disk.
+func (a *App) Start(ctx context.Context) error {
 	a.mu.Lock()
 	a.ctx = ctx
 	token := a.token
@@ -109,30 +160,15 @@ func (a *App) startup(ctx context.Context) {
 	path := a.settingsPath
 	a.mu.Unlock()
 
-	if a.tray != nil {
-		a.tray.Start()
-	}
 	server.SetLogHook(func(msg string) {
-		if c := a.getContext(); c != nil {
-			runtime.EventsEmit(c, "log_added", msg)
-		}
+		a.emitLog(msg)
 	})
-	if err := a.startActiveTransport(); err != nil {
-		log.Printf("Failed to start transport: %v", err)
-		runtime.MessageDialog(ctx, runtime.MessageDialogOptions{
-			Type:    runtime.ErrorDialog,
-			Title:   "Server Error",
-			Message: fmt.Sprintf("Failed to start Airvoice: %v\n\nPlease check your settings.", err),
-		})
-	}
 
 	go config.WatchCredentials(ctx, path, time.Second, token, relayKey, func(updated config.Settings) {
 		a.applyCredentials(updated.Token, updated.RelayKey, true)
 	})
-}
 
-func (a *App) shutdown(ctx context.Context) {
-	_ = a.StopServer()
+	return a.startActiveTransport()
 }
 
 // GetPairingLink returns an airvoice://pair?... URI in Relay mode, or the v1 JSON payload in LAN mode.
@@ -181,7 +217,7 @@ func (a *App) RefreshPairing() error {
 	return nil
 }
 
-func (a *App) GetQRCode() (string, error) {
+func (a *App) qrPNGBytes() ([]byte, error) {
 	a.mu.RLock()
 	mode := config.NormalizeConnectionMode(a.settings.ConnectionMode)
 	port := a.port
@@ -196,7 +232,7 @@ func (a *App) GetQRCode() (string, error) {
 	if mode == config.ModeRelay {
 		relayKey, keyErr := a.ensureRelayKey()
 		if keyErr != nil {
-			return "", keyErr
+			return nil, keyErr
 		}
 		payload := pairing.PayloadV2{
 			Version: pairing.VersionRelay,
@@ -209,7 +245,7 @@ func (a *App) GetQRCode() (string, error) {
 	} else {
 		ip, ipErr := pairing.LocalIPv4()
 		if ipErr != nil {
-			return "", fmt.Errorf("failed to get LAN IP: %w", ipErr)
+			return nil, fmt.Errorf("failed to get LAN IP: %w", ipErr)
 		}
 		payload := pairing.Payload{
 			Version: pairing.VersionLAN,
@@ -219,15 +255,34 @@ func (a *App) GetQRCode() (string, error) {
 		payloadBytes, err = payload.Marshal()
 	}
 	if err != nil {
-		return "", fmt.Errorf("failed to marshal payload: %w", err)
+		return nil, fmt.Errorf("failed to marshal payload: %w", err)
 	}
 
 	code, err := qr.Encode(string(payloadBytes), qr.M)
 	if err != nil {
-		return "", fmt.Errorf("failed to encode QR: %w", err)
+		return nil, fmt.Errorf("failed to encode QR: %w", err)
 	}
+	return code.PNG(), nil
+}
 
-	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(code.PNG()), nil
+func (a *App) GetQRCode() (string, error) {
+	pngBytes, err := a.qrPNGBytes()
+	if err != nil {
+		return "", err
+	}
+	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(pngBytes), nil
+}
+
+func (a *App) GetQRBitmap() (*ui.Bitmap, error) {
+	pngBytes, err := a.qrPNGBytes()
+	if err != nil {
+		return nil, err
+	}
+	img, err := png.Decode(bytes.NewReader(pngBytes))
+	if err != nil {
+		return nil, fmt.Errorf("failed to decode QR PNG: %w", err)
+	}
+	return ui.NewBitmap(img), nil
 }
 
 func (a *App) GetConnectionStatus() ConnectionStatus {
@@ -380,10 +435,8 @@ func (a *App) SaveSettings(s Settings) error {
 		if err := a.startActiveTransport(); err != nil {
 			return err
 		}
-		if ctx != nil {
-			runtime.EventsEmit(ctx, "server_restarted")
-			runtime.EventsEmit(ctx, "pairing_changed")
-		}
+		a.emitPairingChanged()
+		a.notifyUI()
 		return nil
 	}
 
@@ -393,9 +446,10 @@ func (a *App) SaveSettings(s Settings) error {
 	if rc != nil && disk.RelayKey != "" && disk.RelayKey != oldRelayKey {
 		_ = rc.UpdateRelayKey(disk.RelayKey)
 	}
-	if ctx != nil && (modeChanged || relayChanged) {
-		runtime.EventsEmit(ctx, "pairing_changed")
+	if modeChanged || relayChanged {
+		a.emitPairingChanged()
 	}
+	a.notifyUI()
 
 	return nil
 }
