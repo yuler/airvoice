@@ -1,26 +1,26 @@
 class Airvoice < Formula
   desc "Voice-to-text CLI for Airvoice"
   homepage "https://github.com/yuler/airvoice"
-  version "0.5.2"
+  version "0.5.3"
   license "MIT"
 
   on_macos do
     if Hardware::CPU.arm?
-      url "https://github.com/yuler/airvoice/releases/download/v0.5.2/airvoice-cli-darwin-arm64"
-      sha256 "ca97e18b4452acc82ed75427b58854530efc9509f7ac3dd1c0ba6bb2f324fce7"
+      url "https://github.com/yuler/airvoice/releases/download/v0.5.3/airvoice-cli-darwin-arm64"
+      sha256 "ae1f7ed7c7d0c5ed7fb84e9e510cbe4fa3af8113f6338fddb7975cb99a73dbf3"
     else
-      url "https://github.com/yuler/airvoice/releases/download/v0.5.2/airvoice-cli-darwin-amd64"
-      sha256 "dfc5fe3b4f4e2471178e0f4e9ed659cfbb3f9bebbfb4ed70463dc242466e71f3"
+      url "https://github.com/yuler/airvoice/releases/download/v0.5.3/airvoice-cli-darwin-amd64"
+      sha256 "0b947be3f82a56e7d2d68755be4cde6dab5419e7c3e9d5119e134f455a8c8eef"
     end
   end
 
   on_linux do
     if Hardware::CPU.arm?
-      url "https://github.com/yuler/airvoice/releases/download/v0.5.2/airvoice-cli-linux-arm64"
-      sha256 "9c2df2f5c1628b96174410717d58c049bb8eedc32fb29d8f25882a8f6a60ff2a"
+      url "https://github.com/yuler/airvoice/releases/download/v0.5.3/airvoice-cli-linux-arm64"
+      sha256 "ca2934044fdf014971c0d77baafb0fabbf269192c3087855927edbe40c7d6468"
     else
-      url "https://github.com/yuler/airvoice/releases/download/v0.5.2/airvoice-cli-linux-amd64"
-      sha256 "17c0d7c26b7d07ea7f6dcb2e859f937a46b7d02513ff1e0e90a6aadcef9b14d2"
+      url "https://github.com/yuler/airvoice/releases/download/v0.5.3/airvoice-cli-linux-amd64"
+      sha256 "4d0c2acd38350ab607c9c98b1fe572fafa33581730088c5bbec5a242d5d806a1"
     end
   end
 
