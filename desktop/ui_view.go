@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -246,7 +245,7 @@ func (v *DesktopView) Render(c *ui.Context) {
 	if v.toastMsg != "" && now.Before(v.toastUntil) {
 		toastMsg = v.toastMsg
 	}
-	width, height := c.Size()
+	width, _ := c.Size()
 	wide := nextWide(v.wideLayout, width)
 	v.wideLayout = wide
 	v.mu.Unlock()
@@ -274,17 +273,11 @@ func (v *DesktopView) Render(c *ui.Context) {
 		v.renderBody(c, pal, str, status, isRelay, isConnected, showSettings, wide, qrBmp, qrErr, pairingLink, pairingMeta, logs)
 		v.renderFooter(c, pal, str, showSettings, isConnected)
 	})
-	v.renderToast(c, pal, toastMsg, toastKind, toastUntil, height)
+	v.renderToast(c, pal, toastMsg, toastKind, toastUntil)
 }
 
 func (v *DesktopView) renderHeader(c *ui.Context, pal palette, showSettings bool) {
 	bar := c.TitleBar()
-	left := bar.Left
-	if left < 8 {
-		left = 12
-	} else {
-		left += 8
-	}
 	right := bar.Right
 	if right < 8 {
 		right = 12
@@ -295,10 +288,9 @@ func (v *DesktopView) renderHeader(c *ui.Context, pal palette, showSettings bool
 	if height < 48 {
 		height = 48
 	}
-	ui.Row(c).FillWidth().Height(height).Padding(0, right, 0, left).
-		BorderWidth(0, 0, 1, 0).BorderColor(pal.Border).
-		AlignItems(ui.Center).Justify(ui.SpaceBetween).DragWindow().Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
+	ui.Box(c).FillWidth().Height(height).
+		BorderWidth(0, 0, 1, 0).BorderColor(pal.Border).DragWindow().Children(func() {
+		ui.Row(c).Fill().Center().Gap(8).Children(func() {
 			if logoBitmap != nil {
 				ui.Box(c).Size(28, 28).Radius(7).Clip().Border(1, pal.Border).Children(func() {
 					ui.Image(c, logoBitmap).Size(28, 28).Fit(ui.Cover)
@@ -306,27 +298,20 @@ func (v *DesktopView) renderHeader(c *ui.Context, pal palette, showSettings bool
 			}
 			ui.Text(c, "Airvoice").FontSize(15).Bold().TextColor(pal.PrimaryText)
 		})
-		ui.Row(c).AlignItems(ui.Center).Gap(4).Children(func() {
-			if v.iconButton(c, pal, showSettings) {
-				v.toggleSettings()
-			}
-			hint := "⌘,"
-			if runtime.GOOS != "darwin" {
-				hint = "Ctrl+,"
-			}
-			ui.Text(c, hint).FontSize(11).TextColor(pal.MutedText)
-		})
+		if v.iconButton(c, pal, showSettings, right, (height-36)/2) {
+			v.toggleSettings()
+		}
 	})
 }
 
-func (v *DesktopView) iconButton(c *ui.Context, pal palette, active bool) bool {
-	btn := ui.Button(c, "").Size(36, 36)
+func (v *DesktopView) iconButton(c *ui.Context, pal palette, active bool, right, top float32) bool {
+	btn := ui.Button(c, "").Absolute().Right(right).Top(top).Size(36, 36).Padding(0).Center()
 	fg := pal.SecondaryText
 	if active {
 		fg = pal.AccentBlue
 	}
 	btn.Children(func() {
-		ui.Text(c, "⚙").FontSize(18).TextColor(fg)
+		ui.Text(c, "⚙").FontSize(16).TextColor(fg)
 	})
 	return btn.Clicked()
 }
@@ -648,11 +633,12 @@ func (v *DesktopView) runRotate(str uiStrings, from qrGrid) {
 	v.app.notifyUI()
 }
 
-func (v *DesktopView) renderToast(c *ui.Context, pal palette, msg, kind string, until time.Time, height float32) {
+func (v *DesktopView) renderToast(c *ui.Context, pal palette, msg, kind string, until time.Time) {
 	if msg == "" {
 		return
 	}
 	const life = 2500 * time.Millisecond
+	const boxW float32 = 220
 	left := until.Sub(c.Now())
 	if left < 0 {
 		left = 0
@@ -661,23 +647,20 @@ func (v *DesktopView) renderToast(c *ui.Context, pal palette, msg, kind string, 
 	if frac > 1 {
 		frac = 1
 	}
-	w, _ := c.Size()
-	boxW := w - 32
-	if boxW < 32 {
-		boxW = 32
+	bar := c.TitleBar()
+	top := bar.Height
+	if top < 48 {
+		top = 48
 	}
+	top += 8
 	dot := pal.Success
 	if kind == "error" {
 		dot = pal.Error
 	} else if kind == "info" {
 		dot = pal.AccentBlue
 	}
-	top := height - 36 - 72
-	if top < 8 {
-		top = 8
-	}
 	ui.Overlay(c, func() {
-		ui.Column(c).Absolute().Left(16).Top(top).Width(boxW).Height(36).
+		ui.Column(c).Absolute().Right(16).Top(top).Width(boxW).Height(36).
 			Radius(12).Clip().Background(pal.BgSecondary).Border(1, pal.Border).Children(func() {
 			ui.Row(c).Grow(1).Padding(0, 12).AlignItems(ui.Center).Gap(8).Children(func() {
 				ui.Box(c).Size(8, 8).Radius(9999).Background(dot).Shrink(0)
