@@ -17,6 +17,7 @@ var (
 	dockIdle   []byte
 	dockFrames [][]byte
 	trayIcon   []byte
+	trayFrames [][]byte
 )
 
 func init() {
@@ -24,13 +25,15 @@ func init() {
 	if src == nil {
 		return
 	}
-	trayIcon = trayTemplate(src)
 	scales := []float64{0.72, 0.86, 1, 1.18, 1, 0.86, 0.72, 1}
 	dockFrames = make([][]byte, len(scales))
+	trayFrames = make([][]byte, len(scales))
 	for i, scale := range scales {
 		dockFrames[i] = dockPlate(src, scale)
+		trayFrames[i] = trayFrame(src, scale)
 	}
 	dockIdle = dockFrames[len(dockFrames)-1]
+	trayIcon = trayFrames[len(trayFrames)-1]
 }
 
 func decodeNRGBA(src []byte) *image.NRGBA {
@@ -52,13 +55,22 @@ func isInk(c color.NRGBA) bool {
 	return int(c.R)+int(c.G)+int(c.B) > 180
 }
 
-// trayTemplate is the waveform in white on a clear background, for a menu-bar template icon.
-func trayTemplate(src *image.NRGBA) []byte {
+// trayFrame is the waveform in white on a clear background, stretched the same
+// way as the Dock frame so the menu bar can play the same pulse.
+func trayFrame(src *image.NRGBA, barScale float64) []byte {
+	if barScale <= 0 {
+		barScale = 1
+	}
 	b := src.Bounds()
-	dst := image.NewNRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
-	for y := 0; y < b.Dy(); y++ {
-		for x := 0; x < b.Dx(); x++ {
-			if isInk(src.NRGBAAt(x, y)) {
+	w, h := b.Dx(), b.Dy()
+	dst := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		barY := h/2 + int(float64(y-h/2)/barScale)
+		if barY < 0 || barY >= h {
+			continue
+		}
+		for x := 0; x < w; x++ {
+			if isInk(src.NRGBAAt(x, barY)) {
 				dst.SetNRGBA(x, y, color.NRGBA{R: 255, G: 255, B: 255, A: 255})
 			}
 		}

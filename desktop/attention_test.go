@@ -32,6 +32,15 @@ func TestDockIconRounded(t *testing.T) {
 	if string(dockFrames[3]) == string(dockIdle) {
 		t.Fatal("waveform frame matches the idle dock icon")
 	}
+	if len(trayFrames) != len(dockFrames) {
+		t.Fatalf("tray frames = %d, want %d", len(trayFrames), len(dockFrames))
+	}
+	if string(trayFrames[3]) == string(trayIcon) {
+		t.Fatal("tray pulse frame matches the idle tray icon")
+	}
+	if string(trayFrames[len(trayFrames)-1]) != string(trayIcon) {
+		t.Fatal("last tray frame should be the idle icon")
+	}
 	tray, err := png.Decode(bytes.NewReader(trayIcon))
 	if err != nil {
 		t.Fatalf("tray icon is not a png: %v", err)

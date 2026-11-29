@@ -6,17 +6,15 @@ import (
 	"github.com/egoist/mygo"
 )
 
-// NoteIncoming plays a short waveform on the Dock icon when a message
-// arrives and the window is not in front. A focused window stays still.
+// NoteIncoming pulses the menu-bar icon on every message. The Dock plays the
+// same frames only when the window is not in front.
 func (t *TrayManager) NoteIncoming() {
-	if t.windowInFront() {
-		return
-	}
+	skipDock := t.windowInFront()
 	t.mu.Lock()
 	t.pulseGen++
 	gen := t.pulseGen
 	t.mu.Unlock()
-	go t.playDock(gen)
+	go t.playAttention(gen, skipDock)
 }
 
 // ClearAttention stops the pop and restores the idle dock icon.
@@ -44,16 +42,28 @@ func (t *TrayManager) windowInFront() bool {
 	return win.IsVisible() && win.IsFocused() && mygo.App.IsActive()
 }
 
-func (t *TrayManager) playDock(gen int) {
-	if len(dockFrames) == 0 {
+func (t *TrayManager) playAttention(gen int, skipDock bool) {
+	n := len(trayFrames)
+	if !skipDock && len(dockFrames) < n {
+		n = len(dockFrames)
+	}
+	if n == 0 {
 		return
 	}
-	for i, frame := range dockFrames {
+	for i := 0; i < n; i++ {
 		if !t.pulseLive(gen) {
 			return
 		}
-		_ = mygo.App.Dock.SetIcon(frame)
-		if i != len(dockFrames)-1 {
+		if !skipDock {
+			_ = mygo.App.Dock.SetIcon(dockFrames[i])
+		}
+		t.mu.Lock()
+		tr := t.tray
+		t.mu.Unlock()
+		if tr != nil {
+			_ = tr.SetIcon(trayFrames[i], true)
+		}
+		if i != n-1 {
 			time.Sleep(114 * time.Millisecond)
 		}
 	}
