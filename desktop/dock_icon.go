@@ -11,6 +11,9 @@ import (
 const (
 	dockCornerRatio = 0.22
 	dockInset       = 0.82
+	// trayIconHeight is the menu-bar bitmap in pixels. macOS draws it at 18
+	// points; Windows and Linux scale the same PNG into the tray.
+	trayIconHeight = 72
 )
 
 var (
@@ -26,11 +29,18 @@ func init() {
 		return
 	}
 	scales := []float64{0.72, 0.86, 1, 1.18, 1, 0.86, 0.72, 1}
+	maxScale := 1.0
+	for _, scale := range scales {
+		if scale > maxScale {
+			maxScale = scale
+		}
+	}
+	tray := trayCanvasFrom(src, maxScale)
 	dockFrames = make([][]byte, len(scales))
 	trayFrames = make([][]byte, len(scales))
 	for i, scale := range scales {
 		dockFrames[i] = dockPlate(src, scale)
-		trayFrames[i] = trayFrame(src, scale)
+		trayFrames[i] = trayFrame(src, scale, tray)
 	}
 	dockIdle = dockFrames[len(dockFrames)-1]
 	trayIcon = trayFrames[len(trayFrames)-1]
@@ -55,27 +65,164 @@ func isInk(c color.NRGBA) bool {
 	return int(c.R)+int(c.G)+int(c.B) > 180
 }
 
-// trayFrame is the waveform in white on a clear background, stretched the same
-// way as the Dock frame so the menu bar can play the same pulse.
-func trayFrame(src *image.NRGBA, barScale float64) []byte {
-	if barScale <= 0 {
-		barScale = 1
-	}
+// trayCanvas is the waveform's own bounds, tall enough for the largest pulse.
+// The app-icon plate stays out of the bitmap, so the menu bar does not scale
+// the bars down inside a field of empty pixels.
+type trayCanvas struct {
+	originX, originY int
+	srcW, srcH       int
+	width, height    int
+}
+
+func trayCanvasFrom(src *image.NRGBA, maxScale float64) trayCanvas {
 	b := src.Bounds()
 	w, h := b.Dx(), b.Dy()
-	dst := image.NewNRGBA(image.Rect(0, 0, w, h))
+	minX, minY, maxX, maxY := w, h, -1, -1
 	for y := 0; y < h; y++ {
-		barY := h/2 + int(float64(y-h/2)/barScale)
-		if barY < 0 || barY >= h {
-			continue
-		}
 		for x := 0; x < w; x++ {
-			if isInk(src.NRGBAAt(x, barY)) {
-				dst.SetNRGBA(x, y, color.NRGBA{R: 255, G: 255, B: 255, A: 255})
+			if !isBar(src.NRGBAAt(b.Min.X+x, b.Min.Y+y)) {
+				continue
+			}
+			if x < minX {
+				minX = x
+			}
+			if y < minY {
+				minY = y
+			}
+			if x > maxX {
+				maxX = x
+			}
+			if y > maxY {
+				maxY = y
 			}
 		}
 	}
-	return encodePNG(dst)
+	if maxX < 0 {
+		return trayCanvas{srcW: w, srcH: h, width: w, height: h}
+	}
+	cy := h / 2
+	half := cy - minY
+	if below := maxY - cy; below > half {
+		half = below
+	}
+	pulseHalf := int(math.Ceil(float64(half) * maxScale))
+	if pulseHalf < 1 {
+		pulseHalf = 1
+	}
+	originY := cy - pulseHalf
+	if originY < 0 {
+		originY = 0
+	}
+	glyphH := pulseHalf * 2
+	if originY+glyphH > h {
+		glyphH = h - originY
+	}
+	return trayCanvas{
+		originX: minX,
+		originY: originY,
+		srcW:    w,
+		srcH:    h,
+		width:   maxX - minX + 1,
+		height:  glyphH,
+	}
+}
+
+// isBar is a white waveform bar. The blue dot is bright too, and a template
+// icon would turn it into a second blob.
+func isBar(c color.NRGBA) bool {
+	if int(c.R)+int(c.G)+int(c.B) <= 180 {
+		return false
+	}
+	return int(c.R)+20 >= int(c.B) && int(c.G)+20 >= int(c.B)
+}
+
+// trayFrame is the waveform in white on a clear background, stretched the same
+// way as the Dock frame so the menu bar can play the same pulse.
+func trayFrame(src *image.NRGBA, barScale float64, lay trayCanvas) []byte {
+	if barScale <= 0 {
+		barScale = 1
+	}
+	full := image.NewNRGBA(image.Rect(0, 0, lay.width, lay.height))
+	cy := lay.srcH / 2
+	b := src.Bounds()
+	for y := 0; y < lay.height; y++ {
+		srcY := lay.originY + y
+		barY := cy + int(float64(srcY-cy)/barScale)
+		if barY < 0 || barY >= lay.srcH {
+			continue
+		}
+		for x := 0; x < lay.width; x++ {
+			if isBar(src.NRGBAAt(b.Min.X+lay.originX+x, b.Min.Y+barY)) {
+				full.SetNRGBA(x, y, color.NRGBA{R: 255, G: 255, B: 255, A: 255})
+			}
+		}
+	}
+	return encodePNG(fitTrayHeight(full, trayIconHeight))
+}
+
+// fitTrayHeight scales the cropped frame to the tray bitmap and keeps a hard
+// edge, so template tinting does not pick up a gray fringe.
+func fitTrayHeight(src *image.NRGBA, height int) *image.NRGBA {
+	w, h := src.Bounds().Dx(), src.Bounds().Dy()
+	dstW := w
+	dst := src
+	if h != height && h > 0 {
+		dstW = int(math.Round(float64(w) * float64(height) / float64(h)))
+		if dstW < 1 {
+			dstW = 1
+		}
+		dst = scaleNRGBA(src, dstW, height)
+	}
+	for y := 0; y < dst.Bounds().Dy(); y++ {
+		for x := 0; x < dst.Bounds().Dx(); x++ {
+			c := dst.NRGBAAt(x, y)
+			if c.A >= 128 {
+				dst.SetNRGBA(x, y, color.NRGBA{R: 255, G: 255, B: 255, A: 255})
+			} else {
+				dst.SetNRGBA(x, y, color.NRGBA{})
+			}
+		}
+	}
+	return dst
+}
+
+// scaleNRGBA averages source pixels into dstW×dstH. Tray frames only shrink.
+func scaleNRGBA(src *image.NRGBA, dstW, dstH int) *image.NRGBA {
+	b := src.Bounds()
+	sw, sh := b.Dx(), b.Dy()
+	dst := image.NewNRGBA(image.Rect(0, 0, dstW, dstH))
+	for y := 0; y < dstH; y++ {
+		sy0 := y * sh / dstH
+		sy1 := (y + 1) * sh / dstH
+		if sy1 == sy0 {
+			sy1 = sy0 + 1
+		}
+		for x := 0; x < dstW; x++ {
+			sx0 := x * sw / dstW
+			sx1 := (x + 1) * sw / dstW
+			if sx1 == sx0 {
+				sx1 = sx0 + 1
+			}
+			var r, g, bl, a, n int
+			for sy := sy0; sy < sy1 && sy < sh; sy++ {
+				for sx := sx0; sx < sx1 && sx < sw; sx++ {
+					c := src.NRGBAAt(b.Min.X+sx, b.Min.Y+sy)
+					r += int(c.R)
+					g += int(c.G)
+					bl += int(c.B)
+					a += int(c.A)
+					n++
+				}
+			}
+			if n == 0 {
+				continue
+			}
+			dst.SetNRGBA(x, y, color.NRGBA{
+				R: uint8(r / n), G: uint8(g / n), B: uint8(bl / n), A: uint8(a / n),
+			})
+		}
+	}
+	return dst
 }
 
 // dockPlate draws the logo inside 82% of the tile so it matches other Dock icons.
