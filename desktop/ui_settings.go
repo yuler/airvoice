@@ -96,10 +96,12 @@ func (v *DesktopView) applyTheme(theme string) {
 }
 
 func (v *DesktopView) persistForm() {
+	cur := v.app.GetSettings()
 	port, err := strconv.Atoi(strings.TrimSpace(v.formPort))
-	if err != nil {
-		v.formErr = "invalid port"
-		return
+	portErr := ""
+	if err != nil || port < 1024 || port > 65535 {
+		port = cur.Port
+		portErr = "invalid port"
 	}
 	mode := config.ModeLAN
 	if v.formModeIdx == 1 {
@@ -118,19 +120,19 @@ func (v *DesktopView) persistForm() {
 		RelayAuthKey:   strings.TrimSpace(v.formRelayAuth),
 		Theme:          theme,
 	}
-	cur := v.app.GetSettings()
 	if cur.Port == next.Port && cur.AutoStart == next.AutoStart && cur.Language == next.Language &&
 		cur.ConnectionMode == next.ConnectionMode && cur.RelayURL == next.RelayURL &&
 		cur.RelayAuthKey == next.RelayAuthKey && cur.Theme == next.Theme {
-		v.formErr = ""
+		v.formErr = portErr
 		return
 	}
 	if err := v.app.SaveSettings(next); err != nil {
 		v.formErr = err.Error()
 		return
 	}
-	_ = mygo.App.SetOpenAtLogin(next.AutoStart)
-	v.formErr = ""
+	v.formErr = portErr
+	autoStart := next.AutoStart
+	go func() { _ = mygo.App.SetOpenAtLogin(autoStart) }()
 	if cur.Port != next.Port || cur.ConnectionMode != next.ConnectionMode ||
 		cur.RelayURL != next.RelayURL || cur.RelayAuthKey != next.RelayAuthKey {
 		v.ReloadPairing()

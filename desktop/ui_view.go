@@ -36,6 +36,7 @@ type DesktopView struct {
 	wideLayout    bool
 	showSettings  bool
 	hostIP        string
+	hostCheckedAt time.Time
 	qrBitmap      *ui.Bitmap
 	qrGrid        qrGrid
 	qrAnim        *qrAnim
@@ -179,6 +180,7 @@ func (v *DesktopView) ReloadPairing() {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.hostIP = hostIP
+	v.hostCheckedAt = time.Now()
 	if bmpErr != nil {
 		v.qrErr = bmpErr.Error()
 		v.qrBitmap = nil
@@ -192,6 +194,25 @@ func (v *DesktopView) ReloadPairing() {
 		v.pairingLink = link
 	}
 	v.pairingMeta = meta
+}
+
+// refreshHostIP updates the LAN host badge. It keeps the last address for two
+// seconds so redraws do not walk the interface list every frame.
+func (v *DesktopView) refreshHostIP() {
+	v.mu.Lock()
+	stale := time.Since(v.hostCheckedAt) >= 2*time.Second
+	v.mu.Unlock()
+	if !stale {
+		return
+	}
+	ip := ""
+	if got, err := pairing.LocalIPv4(); err == nil {
+		ip = got
+	}
+	v.mu.Lock()
+	v.hostIP = ip
+	v.hostCheckedAt = time.Now()
+	v.mu.Unlock()
 }
 
 func (v *DesktopView) AddLog(msg string) {
@@ -221,6 +242,9 @@ func (v *DesktopView) Render(c *ui.Context) {
 
 	now := c.Now()
 	locale := c.Locale()
+	if config.NormalizeConnectionMode(settings.ConnectionMode) != config.ModeRelay {
+		v.refreshHostIP()
+	}
 	v.mu.Lock()
 	dark := v.effectiveDark()
 	lang := v.lang
@@ -362,13 +386,13 @@ func (v *DesktopView) renderStatusStrip(c *ui.Context, pal palette, str uiString
 			ui.Box(c).Size(8, 8).Radius(9999).Background(dotColor).Shrink(0)
 			ui.Text(c, label).FontSize(12).TextColor(pal.PrimaryText).Ellipsis("…")
 		})
-		ui.Column(c).AlignItems(ui.End).Gap(4).Shrink(0).Children(func() {
+		ui.Row(c).AlignItems(ui.Center).Gap(4).Shrink(1).Children(func() {
 			if !isRelay && hostIP != "" {
-				ui.Box(c).Padding(2, 6).Radius(6).Border(1, pal.Border).Children(func() {
-					ui.Text(c, "HOST:"+hostIP).FontSize(11).TextColor(pal.SecondaryText)
+				ui.Box(c).Padding(2, 6).Radius(6).Border(1, pal.Border).Shrink(1).Children(func() {
+					ui.Text(c, "HOST:"+hostIP).FontSize(11).TextColor(pal.SecondaryText).Ellipsis("…")
 				})
 			}
-			ui.Box(c).Padding(2, 6).Radius(6).Border(1, pal.Border).Children(func() {
+			ui.Box(c).Padding(2, 6).Radius(6).Border(1, pal.Border).Shrink(0).Children(func() {
 				ui.Text(c, modeText).FontSize(11).TextColor(modeColor)
 			})
 		})
