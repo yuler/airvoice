@@ -68,6 +68,8 @@ type uiStrings struct {
 	Theme              string
 	ThemeLight         string
 	ThemeDark          string
+	ThemeSystem        string
+	EmptyLog           string
 	ConnectionMode     string
 	ModeLAN            string
 	ModeRelay          string
@@ -106,6 +108,8 @@ var stringsZH = uiStrings{
 	Theme:              "外观",
 	ThemeLight:         "浅色",
 	ThemeDark:          "深色",
+	ThemeSystem:        "跟随系统",
+	EmptyLog:           "暂无记录",
 	ConnectionMode:     "连接模式",
 	ModeLAN:            "局域网",
 	ModeRelay:          "中继 · E2E",
@@ -144,6 +148,8 @@ var stringsEN = uiStrings{
 	Theme:              "Appearance",
 	ThemeLight:         "Light",
 	ThemeDark:          "Dark",
+	ThemeSystem:        "System",
+	EmptyLog:           "No activity",
 	ConnectionMode:     "Connection Mode",
 	ModeLAN:            "LAN",
 	ModeRelay:          "Relay · E2E",
@@ -160,6 +166,64 @@ var stringsEN = uiStrings{
 	Refreshed:          "Pairing code rotated",
 	LinkCopied:         "Pairing link copied",
 	QRError:            "Failed to generate QR",
+}
+
+func mygoTheme(dark bool) *ui.Theme {
+	pal := lightPalette
+	base := ui.LightTheme()
+	hover, pressed := ui.Hex("#f0f0f0"), ui.Hex("#e4e4e4")
+	if dark {
+		pal = darkPalette
+		base = ui.DarkTheme()
+		hover, pressed = ui.Hex("#1a1b24"), ui.Hex("#262838")
+	}
+	t := *base
+	t.Background = pal.BgPrimary
+	t.Surface = pal.BgSecondary
+	t.SurfaceHover = hover
+	t.SurfacePressed = pressed
+	t.Border = pal.Border
+	t.Text = pal.PrimaryText
+	t.TextMuted = pal.SecondaryText
+	t.Accent = pal.AccentBlue
+	t.AccentHover = ui.Hex("#1a82ff")
+	t.AccentPressed = ui.Hex("#0058cc")
+	t.AccentText = pal.White
+	t.Danger = pal.Error
+	t.Success = pal.Success
+	t.Warning = pal.Warning
+	return &t
+}
+
+func normalizeTheme(theme string) string {
+	switch theme {
+	case "light", "dark", "system":
+		return theme
+	default:
+		return "system"
+	}
+}
+
+func themeIndex(theme string) int {
+	switch normalizeTheme(theme) {
+	case "light":
+		return 0
+	case "dark":
+		return 1
+	default:
+		return 2
+	}
+}
+
+func themeFromIndex(idx int) string {
+	switch idx {
+	case 0:
+		return "light"
+	case 1:
+		return "dark"
+	default:
+		return "system"
+	}
 }
 
 func getStrings(lang string) uiStrings {

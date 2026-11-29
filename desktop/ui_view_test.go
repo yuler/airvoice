@@ -33,11 +33,31 @@ func TestDesktopViewRendersAllStates(t *testing.T) {
 	// 3. Settings view in Light mode + English
 	v.mu.Lock()
 	v.showSettings = true
-	v.dark = false
+	v.theme = "light"
 	v.lang = "en-US"
 	v.mu.Unlock()
 	imgSettings := ui.Render(v.Render, 320, 500, 1)
 	if imgSettings == nil || imgSettings.Bounds().Dx() != 320 {
 		t.Fatalf("unexpected settings render bounds")
+	}
+
+	imgWide := ui.Render(v.Render, 800, 500, 1)
+	if imgWide == nil || imgWide.Bounds().Dx() != 800 {
+		t.Fatalf("unexpected wide render bounds")
+	}
+}
+
+func TestNextWideHysteresis(t *testing.T) {
+	if nextWide(false, 679) {
+		t.Fatal("narrow layout should hold below 680")
+	}
+	if !nextWide(false, 680) {
+		t.Fatal("layout should split at 680")
+	}
+	if !nextWide(true, 640) {
+		t.Fatal("split layout should hold at 640")
+	}
+	if nextWide(true, 639) {
+		t.Fatal("split layout should collapse below 640")
 	}
 }

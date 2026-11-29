@@ -30,7 +30,8 @@ type Config struct {
 	Port                    int
 	Paster                  paste.Paster
 	OnTextReceived          func(content, device string)
-	OnConnect               func(device string)
+	OnConnect               func(remoteAddr string)
+	OnHello                 func(device, app string)
 	OnDisconnect            func()
 
 	MaxConnections   int
@@ -246,4 +247,3 @@ func CheckPortAvailable(port int) error {
 	ln.Close()
 	return nil
 }
-

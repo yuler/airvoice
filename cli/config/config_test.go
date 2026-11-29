@@ -443,4 +443,28 @@ func TestHelpersNormalizeAndResolve(t *testing.T) {
 	if got := ResolveRelayURL("wss://flag.example/ws", "wss://saved.example/ws"); got != "wss://flag.example/ws" {
 		t.Fatalf("ResolveRelayURL override = %q", got)
 	}
+	if got := NormalizeTheme("Dark"); got != "dark" {
+		t.Fatalf("NormalizeTheme(Dark) = %q", got)
+	}
+	if got := NormalizeTheme(""); got != "system" {
+		t.Fatalf("NormalizeTheme('') = %q", got)
+	}
+}
+
+func TestSavePreservesThemeWhenOmitted(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "settings.json")
+	if err := Save(path, Settings{Port: 7655, Theme: "dark"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := Save(path, Settings{Port: 7656, Language: "en-US"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Theme != "dark" || got.Port != 7656 || got.Language != "en-US" {
+		t.Fatalf("theme not preserved: %+v", got)
+	}
 }

@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/yuler/airvoice/cli/protocol"
 	"github.com/gorilla/websocket"
+	"github.com/yuler/airvoice/cli/protocol"
 )
 
 type mockPaster struct {
@@ -184,7 +184,9 @@ func TestHubConnectionLifecycle(t *testing.T) {
 	if err := conn1.WriteMessage(websocket.TextMessage, ping); err != nil {
 		t.Fatal("conn1 should still be alive:", err)
 	}
-	var pong struct{ Type string `json:"type"` }
+	var pong struct {
+		Type string `json:"type"`
+	}
 	if err := conn1.ReadJSON(&pong); err != nil {
 		t.Fatal(err)
 	}
@@ -259,5 +261,3 @@ func TestCheckPortAvailable(t *testing.T) {
 		t.Errorf("expected port %d to be occupied, got nil error", port)
 	}
 }
-
-

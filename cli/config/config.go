@@ -29,6 +29,9 @@ type Settings struct {
 	ConnectionMode string `json:"connectionMode,omitempty"`
 	RelayURL       string `json:"relayUrl,omitempty"`
 	RelayAuthKey   string `json:"relayAuthKey,omitempty"`
+	// Theme is "light", "dark", or "system". Empty means system.
+	// It is not a knownSettingKey: saves that omit it keep the value on disk.
+	Theme string `json:"theme,omitempty"`
 }
 
 var knownSettingKeys = []string{
@@ -40,6 +43,16 @@ var knownSettingKeys = []string{
 	"connectionMode",
 	"relayUrl",
 	"relayAuthKey",
+}
+
+// NormalizeTheme returns "light", "dark", or "system". Anything else is system.
+func NormalizeTheme(theme string) string {
+	switch strings.ToLower(strings.TrimSpace(theme)) {
+	case "light", "dark", "system":
+		return strings.ToLower(strings.TrimSpace(theme))
+	default:
+		return "system"
+	}
 }
 
 // NormalizeConnectionMode returns ModeRelay if mode is "relay" (case-insensitive),
