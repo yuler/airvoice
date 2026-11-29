@@ -1,6 +1,10 @@
 package main
 
-import "github.com/egoist/mygo/ui"
+import (
+	"strings"
+
+	"github.com/egoist/mygo/ui"
+)
 
 // palette mirrors DESIGN.md color tokens for Light and Dark GUI themes.
 type palette struct {
@@ -63,6 +67,7 @@ type uiStrings struct {
 	Disconnect         string
 	SettingsTitle      string
 	Language           string
+	LangSystem         string
 	LangZH             string
 	LangEN             string
 	Theme              string
@@ -103,6 +108,7 @@ var stringsZH = uiStrings{
 	Disconnect:         "断开连接",
 	SettingsTitle:      "设置",
 	Language:           "语言",
+	LangSystem:         "跟随系统",
 	LangZH:             "中文",
 	LangEN:             "English",
 	Theme:              "外观",
@@ -143,6 +149,7 @@ var stringsEN = uiStrings{
 	Disconnect:         "Disconnect",
 	SettingsTitle:      "Settings",
 	Language:           "Language",
+	LangSystem:         "System",
 	LangZH:             "中文",
 	LangEN:             "English",
 	Theme:              "Appearance",
@@ -207,19 +214,19 @@ func normalizeTheme(theme string) string {
 func themeIndex(theme string) int {
 	switch normalizeTheme(theme) {
 	case "light":
-		return 0
-	case "dark":
 		return 1
-	default:
+	case "dark":
 		return 2
+	default:
+		return 0
 	}
 }
 
 func themeFromIndex(idx int) string {
 	switch idx {
-	case 0:
-		return "light"
 	case 1:
+		return "light"
+	case 2:
 		return "dark"
 	default:
 		return "system"
@@ -231,4 +238,16 @@ func getStrings(lang string) uiStrings {
 		return stringsEN
 	}
 	return stringsZH
+}
+
+// displayLang resolves a saved "system" choice from the window locale.
+func displayLang(chosen, locale string) string {
+	switch chosen {
+	case "en-US", "zh-CN":
+		return chosen
+	}
+	if strings.HasPrefix(strings.ToLower(locale), "en") {
+		return "en-US"
+	}
+	return "zh-CN"
 }

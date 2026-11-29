@@ -51,10 +51,25 @@ func (v *DesktopView) commitText(in ui.Element, focused *bool) {
 }
 
 func langIndex(lang string) int {
-	if lang == "en-US" {
+	switch lang {
+	case "en-US":
 		return 1
+	case "zh-CN":
+		return 2
+	default:
+		return 0
 	}
-	return 0
+}
+
+func langFromIndex(idx int) string {
+	switch idx {
+	case 1:
+		return "en-US"
+	case 2:
+		return "zh-CN"
+	default:
+		return "system"
+	}
 }
 
 func (v *DesktopView) applyLanguage(lang string) {

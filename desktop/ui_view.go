@@ -220,6 +220,7 @@ func (v *DesktopView) Render(c *ui.Context) {
 	settings := v.app.GetSettings()
 
 	now := c.Now()
+	locale := c.Locale()
 	v.mu.Lock()
 	dark := v.effectiveDark()
 	lang := v.lang
@@ -235,7 +236,7 @@ func (v *DesktopView) Render(c *ui.Context) {
 		anim = nil
 		if v.qrQueued {
 			v.qrQueued = false
-			go v.requestRotate(getStrings(lang))
+			go v.requestRotate(getStrings(displayLang(lang, locale)))
 		}
 	}
 	logs := append([]logEntry(nil), v.logs...)
@@ -263,7 +264,7 @@ func (v *DesktopView) Render(c *ui.Context) {
 		pal = darkPalette
 	}
 	c.SetTheme(mygoTheme(dark))
-	str := getStrings(lang)
+	str := getStrings(displayLang(lang, locale))
 	isRelay := config.NormalizeConnectionMode(settings.ConnectionMode) == config.ModeRelay || status.Mode == config.ModeRelay
 	isConnected := status.State == "connected"
 
@@ -311,7 +312,7 @@ func (v *DesktopView) iconButton(c *ui.Context, pal palette, active bool, right,
 		fg = pal.AccentBlue
 	}
 	btn.Children(func() {
-		ui.Text(c, "⚙").FontSize(16).TextColor(fg)
+		ui.Text(c, "⚙").FontSize(24).TextColor(fg)
 	})
 	return btn.Clicked()
 }
@@ -495,18 +496,14 @@ func (v *DesktopView) renderSettings(c *ui.Context, pal palette, str uiStrings) 
 		ui.Column(c).FillWidth().Gap(12).Children(func() {
 			ui.Column(c).FillWidth().Gap(6).Children(func() {
 				ui.Text(c, str.Language).FontSize(12).TextColor(pal.SecondaryText)
-				langCtl := ui.Segmented(c, &v.langIdx, str.LangZH, str.LangEN).FillWidth()
+				langCtl := ui.Segmented(c, &v.langIdx, str.LangSystem, str.LangEN, str.LangZH).FillWidth()
 				if langCtl.Changed() {
-					lang := "zh-CN"
-					if v.langIdx == 1 {
-						lang = "en-US"
-					}
-					v.applyLanguage(lang)
+					v.applyLanguage(langFromIndex(v.langIdx))
 				}
 			})
 			ui.Column(c).FillWidth().Gap(6).Children(func() {
 				ui.Text(c, str.Theme).FontSize(12).TextColor(pal.SecondaryText)
-				themeCtl := ui.Segmented(c, &v.themeIdx, str.ThemeLight, str.ThemeDark, str.ThemeSystem).FillWidth()
+				themeCtl := ui.Segmented(c, &v.themeIdx, str.ThemeSystem, str.ThemeLight, str.ThemeDark).FillWidth()
 				if themeCtl.Changed() {
 					v.applyTheme(themeFromIndex(v.themeIdx))
 				}
