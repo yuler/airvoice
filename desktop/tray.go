@@ -1,7 +1,6 @@
 package main
 
 import (
-	_ "embed"
 	"fmt"
 	"log"
 	"sync"
@@ -11,9 +10,6 @@ import (
 	"github.com/yuler/airvoice/cli/config"
 )
 
-//go:embed tray_icon.png
-var trayIcon []byte
-
 type TrayManager struct {
 	app        *App
 	win        *mygo.Window
@@ -21,6 +17,7 @@ type TrayManager struct {
 	mu         sync.Mutex
 	tray       *mygo.Tray
 	statusItem *mygo.MenuItem
+	pulseGen   int
 }
 
 func NewTrayManager(app *App) *TrayManager {
@@ -36,6 +33,9 @@ func (t *TrayManager) AttachWindow(win *mygo.Window) {
 // Start creates the native system tray icon and menu using MyGo's pure-Go Tray API.
 func (t *TrayManager) Start() {
 	t.once.Do(func() {
+		if len(dockIdle) > 0 {
+			_ = mygo.App.Dock.SetIcon(dockIdle)
+		}
 		statusItem := &mygo.MenuItem{
 			Label: t.statusLabel(),
 		}
@@ -96,6 +96,7 @@ func (t *TrayManager) showWindow() {
 		win.Show()
 		win.Focus()
 	}
+	t.ClearAttention()
 }
 
 func (t *TrayManager) hideWindow() {

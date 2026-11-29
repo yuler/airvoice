@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/plugins/updater"
 	"github.com/egoist/mygo/ui"
 	"github.com/yuler/airvoice/cli/config"
+	"github.com/yuler/airvoice/cli/pairing"
 )
 
 type logEntry struct {
@@ -27,10 +28,20 @@ type DesktopView struct {
 	version string
 
 	mu            sync.Mutex
-	dark          bool
+	theme         string
+	systemDark    bool
 	lang          string
+	langIdx       int
+	themeIdx      int
+	wideLayout    bool
 	showSettings  bool
+	hostIP        string
+	hostCheckedAt time.Time
 	qrBitmap      *ui.Bitmap
+	qrGrid        qrGrid
+	qrAnim        *qrAnim
+	qrRotating    bool
+	qrQueued      bool
 	pairingLink   string
 	pairingMeta   string
 	qrErr         string
@@ -44,15 +55,21 @@ type DesktopView struct {
 	formRelayAuth string
 	formAutoStart bool
 	formErr       string
+	portFocused   bool
+	relayFocused  bool
+	authFocused   bool
 }
 
 func NewDesktopView(app *App, version string) *DesktopView {
 	s := app.GetSettings()
+	theme := normalizeTheme(s.Theme)
 	v := &DesktopView{
-		app:     app,
-		version: version,
-		dark:    true,
-		lang:    s.Language,
+		app:      app,
+		version:  version,
+		theme:    theme,
+		themeIdx: themeIndex(theme),
+		lang:     s.Language,
+		langIdx:  langIndex(s.Language),
 	}
 	v.syncFormFromSettings(s)
 	v.ReloadPairing()
@@ -76,10 +93,60 @@ func (v *DesktopView) syncFormFromSettings(s Settings) {
 	v.formRelayAuth = s.RelayAuthKey
 	v.formAutoStart = s.AutoStart
 	v.formErr = ""
+	v.langIdx = langIndex(v.lang)
+	v.themeIdx = themeIndex(v.theme)
+}
+
+func (v *DesktopView) Theme() string {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.theme
+}
+
+func (v *DesktopView) IsDark() bool {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.effectiveDark()
+}
+
+func (v *DesktopView) effectiveDark() bool {
+	switch v.theme {
+	case "light":
+		return false
+	case "dark":
+		return true
+	default:
+		return v.systemDark
+	}
+}
+
+// SyncSystem records the current system appearance. It does not change an
+// explicit light or dark choice.
+func (v *DesktopView) SyncSystem(systemDark bool) {
+	v.mu.Lock()
+	v.systemDark = systemDark
+	v.mu.Unlock()
+	v.PaintWindow()
+}
+
+// PaintWindow matches the window chrome to the effective appearance.
+func (v *DesktopView) PaintWindow() {
+	v.mu.Lock()
+	win := v.win
+	dark := v.effectiveDark()
+	v.mu.Unlock()
+	if win == nil {
+		return
+	}
+	bg := "#ffffff"
+	if dark {
+		bg = "#000000"
+	}
+	_ = win.SetBackgroundColor(bg)
 }
 
 func (v *DesktopView) ReloadPairing() {
-	bmp, bmpErr := v.app.GetQRBitmap()
+	bmp, grid, bmpErr := v.app.currentQR()
 	link, linkErr := v.app.GetPairingLink()
 	s := v.app.GetSettings()
 
@@ -100,28 +167,52 @@ func (v *DesktopView) ReloadPairing() {
 			Token string `json:"token"`
 		}
 		if err := json.Unmarshal([]byte(link), &p); err == nil {
-			host := strings.TrimPrefix(strings.TrimSuffix(p.WS, "/ws"), "ws://")
-			if p.Token != "" {
-				meta = fmt.Sprintf("%s · %s", host, p.Token)
-			} else {
-				meta = host
-			}
+			meta = p.Token
+		}
+	}
+	hostIP := ""
+	if config.NormalizeConnectionMode(s.ConnectionMode) != config.ModeRelay {
+		if ip, err := pairing.LocalIPv4(); err == nil {
+			hostIP = ip
 		}
 	}
 
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	v.hostIP = hostIP
+	v.hostCheckedAt = time.Now()
 	if bmpErr != nil {
 		v.qrErr = bmpErr.Error()
 		v.qrBitmap = nil
+		v.qrGrid = qrGrid{}
 	} else {
 		v.qrErr = ""
 		v.qrBitmap = bmp
+		v.qrGrid = grid
 	}
 	if linkErr == nil {
 		v.pairingLink = link
 	}
 	v.pairingMeta = meta
+}
+
+// refreshHostIP updates the LAN host badge. It keeps the last address for two
+// seconds so redraws do not walk the interface list every frame.
+func (v *DesktopView) refreshHostIP() {
+	v.mu.Lock()
+	stale := time.Since(v.hostCheckedAt) >= 2*time.Second
+	v.mu.Unlock()
+	if !stale {
+		return
+	}
+	ip := ""
+	if got, err := pairing.LocalIPv4(); err == nil {
+		ip = got
+	}
+	v.mu.Lock()
+	v.hostIP = ip
+	v.hostCheckedAt = time.Now()
+	v.mu.Unlock()
 }
 
 func (v *DesktopView) AddLog(msg string) {
@@ -145,141 +236,112 @@ func (v *DesktopView) ShowToast(msg, kind string) {
 }
 
 func (v *DesktopView) Render(c *ui.Context) {
+	v.handleKeys(c)
 	status := v.app.GetConnectionStatus()
 	settings := v.app.GetSettings()
 
+	now := c.Now()
+	locale := c.Locale()
+	if config.NormalizeConnectionMode(settings.ConnectionMode) != config.ModeRelay {
+		v.refreshHostIP()
+	}
 	v.mu.Lock()
-	dark := v.dark
+	dark := v.effectiveDark()
 	lang := v.lang
+	hostIP := v.hostIP
 	showSettings := v.showSettings
 	qrBmp := v.qrBitmap
 	qrErr := v.qrErr
 	pairingLink := v.pairingLink
 	pairingMeta := v.pairingMeta
+	anim := v.qrAnim
+	if anim != nil && !now.Before(anim.end) {
+		v.qrAnim = nil
+		anim = nil
+		if v.qrQueued {
+			v.qrQueued = false
+			go v.requestRotate(getStrings(displayLang(lang, locale)))
+		}
+	}
 	logs := append([]logEntry(nil), v.logs...)
 	toastMsg := ""
 	toastKind := v.toastKind
-	if v.toastMsg != "" && time.Now().Before(v.toastUntil) {
+	toastUntil := v.toastUntil
+	if v.toastMsg != "" && now.Before(v.toastUntil) {
 		toastMsg = v.toastMsg
 	}
+	width, _ := c.Size()
+	wide := nextWide(v.wideLayout, width)
+	v.wideLayout = wide
 	v.mu.Unlock()
+
+	if anim != nil {
+		qrBmp = anim.bitmapAt(now)
+		c.AnimationFrame()
+	}
+	if toastMsg != "" {
+		c.AnimationFrame()
+	}
 
 	pal := lightPalette
 	if dark {
 		pal = darkPalette
 	}
-	str := getStrings(lang)
+	c.SetTheme(mygoTheme(dark))
+	str := getStrings(displayLang(lang, locale))
 	isRelay := config.NormalizeConnectionMode(settings.ConnectionMode) == config.ModeRelay || status.Mode == config.ModeRelay
 	isConnected := status.State == "connected"
 
 	ui.Column(c).Fill().Background(pal.BgPrimary).Children(func() {
-		// Header (draggable frameless title bar)
-		v.renderHeader(c, pal, isConnected, showSettings, lang, dark)
-
-		// Always-visible Status Strip (per DESIGN.md)
-		v.renderStatusStrip(c, pal, str, status, settings, isRelay)
-
-		// Inline toast bar when active
-		if toastMsg != "" {
-			dotColor := pal.Success
-			if toastKind == "error" {
-				dotColor = pal.Error
-			} else if toastKind == "info" {
-				dotColor = pal.AccentBlue
-			}
-			ui.Row(c).Margin(8, 16, 0, 16).Padding(8, 12).Radius(12).
-				Background(pal.BgSecondary).Border(1, pal.Border).
-				AlignItems(ui.Center).Gap(8).Children(func() {
-				ui.Box(c).Size(8, 8).Radius(9999).Background(dotColor)
-				ui.Text(c, toastMsg).FontSize(12).TextColor(pal.PrimaryText).Ellipsis("…")
-			})
-		}
-
-		// Main View
-		ui.Column(c).Grow(1).FillWidth().Padding(16).Gap(14).Children(func() {
-			switch {
-			case showSettings:
-				v.renderSettings(c, pal, str)
-			case isConnected:
-				v.renderConnected(c, pal, str, status, isRelay, logs)
-			default:
-				v.renderPairing(c, pal, str, isRelay, qrBmp, qrErr, pairingLink, pairingMeta)
-			}
-		})
-
-		// Footer
+		v.renderHeader(c, pal, showSettings)
+		v.renderStatusStrip(c, pal, str, status, settings, isRelay, hostIP)
+		v.renderBody(c, pal, str, status, isRelay, isConnected, showSettings, wide, qrBmp, qrErr, pairingLink, pairingMeta, logs)
 		v.renderFooter(c, pal, str, showSettings, isConnected)
 	})
+	v.renderToast(c, pal, toastMsg, toastKind, toastUntil)
 }
 
-func (v *DesktopView) renderHeader(c *ui.Context, pal palette, isConnected, showSettings bool, lang string, dark bool) {
-	ui.Row(c).FillWidth().Height(48).Padding(0, 12, 0, 16).
-		BorderWidth(0, 0, 1, 0).BorderColor(pal.Border).
-		AlignItems(ui.Center).Justify(ui.SpaceBetween).DragWindow().Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
-			dotColor := pal.Neutral
-			if isConnected {
-				dotColor = pal.Success
+func (v *DesktopView) renderHeader(c *ui.Context, pal palette, showSettings bool) {
+	bar := c.TitleBar()
+	right := bar.Right
+	if right < 8 {
+		right = 12
+	} else {
+		right += 8
+	}
+	height := bar.Height
+	if height < 48 {
+		height = 48
+	}
+	ui.Box(c).FillWidth().Height(height).
+		BorderWidth(0, 0, 1, 0).BorderColor(pal.Border).DragWindow().Children(func() {
+		ui.Row(c).Fill().Center().Gap(8).Children(func() {
+			if logoBitmap != nil {
+				ui.Box(c).Size(28, 28).Radius(7).Clip().Border(1, pal.Border).Children(func() {
+					ui.Image(c, logoBitmap).Size(28, 28).Fit(ui.Cover)
+				})
 			}
-			ui.Box(c).Size(8, 8).Radius(9999).Background(dotColor)
 			ui.Text(c, "Airvoice").FontSize(15).Bold().TextColor(pal.PrimaryText)
 		})
-
-		ui.Row(c).AlignItems(ui.Center).Gap(4).Children(func() {
-			langLabel := "EN"
-			if lang == "en-US" {
-				langLabel = "中"
-			}
-			if v.smallIconButton(c, pal, langLabel, false) {
-				v.toggleLanguage()
-			}
-			themeLabel := "☾"
-			if dark {
-				themeLabel = "☀"
-			}
-			if v.smallIconButton(c, pal, themeLabel, false) {
-				v.mu.Lock()
-				v.dark = !v.dark
-				v.mu.Unlock()
-			}
-			if v.smallIconButton(c, pal, "⚙", showSettings) {
-				v.mu.Lock()
-				v.showSettings = !v.showSettings
-				if v.showSettings {
-					v.syncFormFromSettings(v.app.GetSettings())
-				}
-				v.mu.Unlock()
-			}
-			if v.smallIconButton(c, pal, "×", false) {
-				v.mu.Lock()
-				win := v.win
-				v.mu.Unlock()
-				if win != nil {
-					win.Hide()
-				}
-			}
-		})
+		if v.iconButton(c, pal, showSettings, right, (height-36)/2) {
+			v.toggleSettings()
+		}
 	})
 }
 
-func (v *DesktopView) smallIconButton(c *ui.Context, pal palette, label string, active bool) bool {
-	bg := ui.Transparent
+func (v *DesktopView) iconButton(c *ui.Context, pal palette, active bool, right, top float32) bool {
+	btn := ui.Button(c, "").Absolute().Right(right).Top(top).Size(36, 36).Padding(0).Center()
 	fg := pal.SecondaryText
 	if active {
-		bg = pal.BgSecondary
 		fg = pal.AccentBlue
 	}
-	btn := ui.ButtonBase(c).Size(28, 28).Radius(9999).Background(bg).Center().Cursor(ui.CursorPointer)
-	if active {
-		btn.Border(1, pal.Border)
-	}
 	btn.Children(func() {
-		ui.Text(c, label).FontSize(12).TextColor(fg)
+		ui.Text(c, "⚙").FontSize(24).TextColor(fg)
 	})
 	return btn.Clicked()
 }
 
-func (v *DesktopView) renderStatusStrip(c *ui.Context, pal palette, str uiStrings, status ConnectionStatus, settings Settings, isRelay bool) {
+func (v *DesktopView) renderStatusStrip(c *ui.Context, pal palette, str uiStrings, status ConnectionStatus, settings Settings, isRelay bool, hostIP string) {
 	dotColor := pal.Warning
 	label := str.StatusWaiting
 	switch status.State {
@@ -324,9 +386,55 @@ func (v *DesktopView) renderStatusStrip(c *ui.Context, pal palette, str uiString
 			ui.Box(c).Size(8, 8).Radius(9999).Background(dotColor).Shrink(0)
 			ui.Text(c, label).FontSize(12).TextColor(pal.PrimaryText).Ellipsis("…")
 		})
-		ui.Box(c).Padding(2, 6).Radius(6).Border(1, pal.Border).Shrink(0).Children(func() {
-			ui.Text(c, modeText).FontSize(11).TextColor(modeColor)
+		ui.Row(c).AlignItems(ui.Center).Gap(4).Shrink(1).Children(func() {
+			if !isRelay && hostIP != "" {
+				ui.Box(c).Padding(2, 6).Radius(6).Border(1, pal.Border).Shrink(1).Children(func() {
+					ui.Text(c, "HOST:"+hostIP).FontSize(11).TextColor(pal.SecondaryText).Ellipsis("…")
+				})
+			}
+			ui.Box(c).Padding(2, 6).Radius(6).Border(1, pal.Border).Shrink(0).Children(func() {
+				ui.Text(c, modeText).FontSize(11).TextColor(modeColor)
+			})
 		})
+	})
+}
+
+const (
+	splitEnter = 680
+	splitLeave = 640
+	splitLeft  = 336
+)
+
+func nextWide(wide bool, width float32) bool {
+	if wide {
+		return width >= splitLeave
+	}
+	return width >= splitEnter
+}
+
+func (v *DesktopView) renderBody(c *ui.Context, pal palette, str uiStrings, status ConnectionStatus, isRelay, isConnected, showSettings, wide bool, qrBmp *ui.Bitmap, qrErr, pairingLink, pairingMeta string, logs []logEntry) {
+	ui.Column(c).Grow(1).FillWidth().Padding(16).Gap(14).Children(func() {
+		switch {
+		case showSettings:
+			v.renderSettings(c, pal, str)
+		case wide:
+			ui.Row(c).Fill().Gap(16).AlignItems(ui.Stretch).Children(func() {
+				ui.Column(c).Width(splitLeft).Shrink(0).Children(func() {
+					v.renderPairing(c, pal, str, isRelay, qrBmp, qrErr, pairingLink, pairingMeta)
+				})
+				ui.Column(c).Grow(1).Shrink(1).Gap(14).Children(func() {
+					if isConnected {
+						v.renderDeviceCard(c, pal, str, status, isRelay)
+					}
+					v.renderLogs(c, pal, str, logs)
+				})
+			})
+		case isConnected:
+			v.renderDeviceCard(c, pal, str, status, isRelay)
+			v.renderLogs(c, pal, str, logs)
+		default:
+			v.renderPairing(c, pal, str, isRelay, qrBmp, qrErr, pairingLink, pairingMeta)
+		}
 	})
 }
 
@@ -355,27 +463,19 @@ func (v *DesktopView) renderPairing(c *ui.Context, pal palette, str uiStrings, i
 
 		ui.Row(c).Center().Gap(8).Children(func() {
 			if isRelay && pairingLink != "" {
-				if v.pillButton(c, pal, str.CopyLink, false, false) {
+				if v.button(c, pal, str.CopyLink, "normal") {
 					mygo.Clipboard.WriteText(pairingLink)
 					v.ShowToast(str.LinkCopied, "success")
 				}
 			}
-			if v.pillButton(c, pal, "↻ "+str.Refresh, false, false) {
-				go func() {
-					if err := v.app.RefreshPairing(); err != nil {
-						v.ShowToast(err.Error(), "error")
-					} else {
-						v.ReloadPairing()
-						v.ShowToast(str.Refreshed, "success")
-					}
-					v.app.notifyUI()
-				}()
+			if v.button(c, pal, "↻ "+str.Refresh, "normal") {
+				v.requestRotate(str)
 			}
 		})
 	})
 }
 
-func (v *DesktopView) renderConnected(c *ui.Context, pal palette, str uiStrings, status ConnectionStatus, isRelay bool, logs []logEntry) {
+func (v *DesktopView) renderDeviceCard(c *ui.Context, pal palette, str uiStrings, status ConnectionStatus, isRelay bool) {
 	addr := status.Host
 	if !isRelay && status.Host != "" && status.Port > 0 {
 		addr = fmt.Sprintf("%s:%d", status.Host, status.Port)
@@ -385,7 +485,7 @@ func (v *DesktopView) renderConnected(c *ui.Context, pal palette, str uiStrings,
 		device = str.StatusConnected
 	}
 
-	ui.Row(c).FillWidth().Padding(12).Radius(12).
+	ui.Row(c).FillWidth().Padding(12).Radius(12).Shrink(0).
 		Background(pal.BgSecondary).Border(1, pal.Border).
 		AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 		ui.Column(c).Gap(2).Children(func() {
@@ -396,9 +496,16 @@ func (v *DesktopView) renderConnected(c *ui.Context, pal palette, str uiStrings,
 		})
 		ui.Box(c).Size(8, 8).Radius(9999).Background(pal.Success)
 	})
+}
 
+func (v *DesktopView) renderLogs(c *ui.Context, pal palette, str uiStrings, logs []logEntry) {
 	ui.Scroll(c).Grow(1).FillWidth().Padding(12).Radius(12).
+		ScrollbarAxes(true, false).
 		Background(pal.BgSecondary).Border(1, pal.Border).Children(func() {
+		if len(logs) == 0 {
+			ui.Text(c, str.EmptyLog).FontSize(12).TextColor(pal.MutedText)
+			return
+		}
 		ui.Column(c).FillWidth().Gap(6).Children(func() {
 			for _, l := range logs {
 				ui.Text(c, fmt.Sprintf("[%s] %s", l.Time, l.Text)).
@@ -409,27 +516,47 @@ func (v *DesktopView) renderConnected(c *ui.Context, pal palette, str uiStrings,
 }
 
 func (v *DesktopView) renderSettings(c *ui.Context, pal palette, str uiStrings) {
-	ui.Scroll(c).Fill().Children(func() {
+	ui.Scroll(c).Fill().ScrollbarAxes(true, false).Children(func() {
 		ui.Column(c).FillWidth().Gap(12).Children(func() {
 			ui.Column(c).FillWidth().Gap(6).Children(func() {
+				ui.Text(c, str.Language).FontSize(12).TextColor(pal.SecondaryText)
+				langCtl := ui.Segmented(c, &v.langIdx, str.LangSystem, str.LangEN, str.LangZH).FillWidth()
+				if langCtl.Changed() {
+					v.applyLanguage(langFromIndex(v.langIdx))
+				}
+			})
+			ui.Column(c).FillWidth().Gap(6).Children(func() {
+				ui.Text(c, str.Theme).FontSize(12).TextColor(pal.SecondaryText)
+				themeCtl := ui.Segmented(c, &v.themeIdx, str.ThemeSystem, str.ThemeLight, str.ThemeDark).FillWidth()
+				if themeCtl.Changed() {
+					v.applyTheme(themeFromIndex(v.themeIdx))
+				}
+			})
+			ui.Column(c).FillWidth().Gap(6).Children(func() {
 				ui.Text(c, str.ConnectionMode).FontSize(12).TextColor(pal.SecondaryText)
-				ui.Segmented(c, &v.formModeIdx, str.ModeLAN, str.ModeRelay).FillWidth()
+				modeCtl := ui.Segmented(c, &v.formModeIdx, str.ModeLAN, str.ModeRelay).FillWidth()
+				if modeCtl.Changed() {
+					v.persistForm()
+				}
 			})
 
 			if v.formModeIdx == 0 {
 				ui.Column(c).FillWidth().Gap(6).Children(func() {
 					ui.Text(c, str.Port).FontSize(12).TextColor(pal.SecondaryText)
-					ui.TextInput(c, &v.formPort).FillWidth().Placeholder("7655")
+					portIn := ui.TextInput(c, &v.formPort).FillWidth().Placeholder("7655")
+					v.commitText(portIn, &v.portFocused)
 				})
 			} else {
 				ui.Column(c).FillWidth().Gap(6).Children(func() {
 					ui.Text(c, str.RelayURL).FontSize(12).TextColor(pal.SecondaryText)
-					ui.TextInput(c, &v.formRelayURL).FillWidth().Placeholder(config.DefaultRelayURL)
+					urlIn := ui.TextInput(c, &v.formRelayURL).FillWidth().Placeholder(config.DefaultRelayURL)
+					v.commitText(urlIn, &v.relayFocused)
 					ui.Text(c, str.RelayHint).FontSize(11).TextColor(pal.MutedText)
 				})
 				ui.Column(c).FillWidth().Gap(6).Children(func() {
 					ui.Text(c, str.RelayAuthKey).FontSize(12).TextColor(pal.SecondaryText)
-					ui.TextInput(c, &v.formRelayAuth).FillWidth().Password().Placeholder("Optional")
+					authIn := ui.TextInput(c, &v.formRelayAuth).FillWidth().Password().Placeholder("Optional")
+					v.commitText(authIn, &v.authFocused)
 				})
 			}
 
@@ -437,14 +564,17 @@ func (v *DesktopView) renderSettings(c *ui.Context, pal palette, str uiStrings) 
 				Background(pal.BgSecondary).Border(1, pal.Border).
 				AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 				ui.Text(c, str.AutoStart).FontSize(12).TextColor(pal.PrimaryText)
-				ui.Switch(c, &v.formAutoStart)
+				auto := ui.Switch(c, &v.formAutoStart)
+				if auto.Changed() {
+					v.persistForm()
+				}
 			})
 
 			ui.Row(c).FillWidth().Padding(10, 12).Radius(12).
 				Background(pal.BgSecondary).Border(1, pal.Border).
 				AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 				ui.Text(c, str.Updates).FontSize(12).TextColor(pal.PrimaryText)
-				if v.pillButton(c, pal, str.CheckUpdate, false, false) {
+				if v.button(c, pal, str.CheckUpdate, "normal") {
 					updater.CheckForUpdates()
 				}
 			})
@@ -461,91 +591,103 @@ func (v *DesktopView) renderFooter(c *ui.Context, pal palette, str uiStrings, sh
 		BorderWidth(1, 0, 0, 0).BorderColor(pal.Border).
 		AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 		switch {
-		case showSettings:
-			if v.pillButton(c, pal, str.Back, false, false) {
-				v.mu.Lock()
-				v.showSettings = false
-				v.mu.Unlock()
-			}
-			if v.pillButton(c, pal, str.Save, true, false) {
-				v.saveSettings(str)
-			}
-		case isConnected:
+		case isConnected && !showSettings:
 			ui.Text(c, "v"+v.version).FontSize(11).TextColor(pal.MutedText)
-			if v.pillButton(c, pal, str.Disconnect, false, true) {
+			if v.button(c, pal, str.Disconnect, "danger") {
 				go v.app.DisconnectClients()
 			}
 		default:
 			ui.Text(c, "v"+v.version).FontSize(11).TextColor(pal.MutedText)
-			ui.Text(c, "MyGo Native").FontSize(11).TextColor(pal.MutedText)
 		}
 	})
 }
 
-func (v *DesktopView) pillButton(c *ui.Context, pal palette, label string, primary, danger bool) bool {
-	bg := ui.Transparent
-	fg := pal.PrimaryText
-	if primary {
-		bg = pal.AccentBlue
-		fg = pal.White
-	} else if danger {
-		fg = pal.Error
+func (v *DesktopView) button(c *ui.Context, pal palette, label, kind string) bool {
+	btn := ui.Button(c, label)
+	if kind == "danger" {
+		btn.TextColor(pal.Error)
 	}
-	btn := ui.ButtonBase(c).Height(36).Padding(0, 14).Radius(9999).
-		Background(bg).Center().Cursor(ui.CursorPointer)
-	if !primary {
-		btn.Border(1, pal.Border)
-	}
-	btn.Children(func() {
-		ui.Text(c, label).FontSize(12).TextColor(fg)
-	})
 	return btn.Clicked()
 }
 
-func (v *DesktopView) toggleLanguage() {
+func (v *DesktopView) requestRotate(str uiStrings) {
 	v.mu.Lock()
-	if v.lang == "en-US" {
-		v.lang = "zh-CN"
-	} else {
-		v.lang = "en-US"
+	busy := v.qrRotating || (v.qrAnim != nil && time.Now().Before(v.qrAnim.end))
+	if busy {
+		v.qrQueued = true
+		v.mu.Unlock()
+		return
 	}
-	nextLang := v.lang
+	v.qrRotating = true
+	from := v.qrGrid
 	v.mu.Unlock()
-
-	s := v.app.GetSettings()
-	s.Language = nextLang
-	go func() {
-		_ = v.app.SaveSettings(s)
-	}()
+	go v.runRotate(str, from)
 }
 
-func (v *DesktopView) saveSettings(str uiStrings) {
-	port, err := strconv.Atoi(strings.TrimSpace(v.formPort))
-	if err != nil {
-		v.formErr = "invalid port"
+func (v *DesktopView) runRotate(str uiStrings, from qrGrid) {
+	defer func() {
+		v.mu.Lock()
+		v.qrRotating = false
+		animating := v.qrAnim != nil && time.Now().Before(v.qrAnim.end)
+		queued := v.qrQueued
+		if !animating {
+			v.qrQueued = false
+		}
+		v.mu.Unlock()
+		if queued && !animating {
+			v.requestRotate(str)
+		}
+	}()
+	if err := v.app.RefreshPairing(); err != nil {
+		v.ShowToast(err.Error(), "error")
+		v.app.notifyUI()
 		return
 	}
-	mode := config.ModeLAN
-	if v.formModeIdx == 1 {
-		mode = config.ModeRelay
-	}
-	next := Settings{
-		Port:           port,
-		AutoStart:      v.formAutoStart,
-		Language:       v.lang,
-		ConnectionMode: mode,
-		RelayURL:       strings.TrimSpace(v.formRelayURL),
-		RelayAuthKey:   strings.TrimSpace(v.formRelayAuth),
-	}
-	if err := v.app.SaveSettings(next); err != nil {
-		v.formErr = err.Error()
-		return
-	}
-	_ = mygo.App.SetOpenAtLogin(next.AutoStart)
-	v.mu.Lock()
-	v.showSettings = false
-	v.formErr = ""
-	v.mu.Unlock()
 	v.ReloadPairing()
-	v.ShowToast(str.Saved, "success")
+	v.mu.Lock()
+	to := v.qrGrid
+	if from.n > 0 && to.n > 0 {
+		v.qrAnim = newQRAnim(from, to, time.Now())
+	}
+	v.mu.Unlock()
+	v.ShowToast(str.Refreshed, "success")
+	v.app.notifyUI()
+}
+
+func (v *DesktopView) renderToast(c *ui.Context, pal palette, msg, kind string, until time.Time) {
+	if msg == "" {
+		return
+	}
+	const life = 2500 * time.Millisecond
+	const boxW float32 = 220
+	left := until.Sub(c.Now())
+	if left < 0 {
+		left = 0
+	}
+	frac := float32(left) / float32(life)
+	if frac > 1 {
+		frac = 1
+	}
+	bar := c.TitleBar()
+	top := bar.Height
+	if top < 48 {
+		top = 48
+	}
+	top += 8
+	dot := pal.Success
+	if kind == "error" {
+		dot = pal.Error
+	} else if kind == "info" {
+		dot = pal.AccentBlue
+	}
+	ui.Overlay(c, func() {
+		ui.Column(c).Absolute().Right(16).Top(top).Width(boxW).Height(36).
+			Radius(12).Clip().Background(pal.BgSecondary).Border(1, pal.Border).Children(func() {
+			ui.Row(c).Grow(1).Padding(0, 12).AlignItems(ui.Center).Gap(8).Children(func() {
+				ui.Box(c).Size(8, 8).Radius(9999).Background(dot).Shrink(0)
+				ui.Text(c, msg).FontSize(12).TextColor(pal.PrimaryText).Ellipsis("…")
+			})
+			ui.Box(c).Height(2).Width(boxW * frac).Background(pal.AccentBlue)
+		})
+	})
 }

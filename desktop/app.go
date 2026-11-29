@@ -39,6 +39,7 @@ type Settings struct {
 	ConnectionMode string `json:"connectionMode"`
 	RelayURL       string `json:"relayUrl"`
 	RelayAuthKey   string `json:"relayAuthKey"`
+	Theme          string `json:"theme,omitempty"`
 }
 
 type App struct {
@@ -121,6 +122,15 @@ func (a *App) notifyUI() {
 	a.mu.RUnlock()
 	if fn != nil {
 		fn()
+	}
+}
+
+func (a *App) noteIncoming() {
+	a.mu.RLock()
+	tray := a.tray
+	a.mu.RUnlock()
+	if tray != nil {
+		tray.NoteIncoming()
 	}
 }
 
@@ -217,7 +227,7 @@ func (a *App) RefreshPairing() error {
 	return nil
 }
 
-func (a *App) qrPNGBytes() ([]byte, error) {
+func (a *App) qrCode() (*qr.Code, error) {
 	a.mu.RLock()
 	mode := config.NormalizeConnectionMode(a.settings.ConnectionMode)
 	port := a.port
@@ -262,7 +272,27 @@ func (a *App) qrPNGBytes() ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to encode QR: %w", err)
 	}
+	return code, nil
+}
+
+func (a *App) qrPNGBytes() ([]byte, error) {
+	code, err := a.qrCode()
+	if err != nil {
+		return nil, err
+	}
 	return code.PNG(), nil
+}
+
+func (a *App) currentQR() (*ui.Bitmap, qrGrid, error) {
+	code, err := a.qrCode()
+	if err != nil {
+		return nil, qrGrid{}, err
+	}
+	img, err := png.Decode(bytes.NewReader(code.PNG()))
+	if err != nil {
+		return nil, qrGrid{}, fmt.Errorf("failed to decode QR PNG: %w", err)
+	}
+	return ui.NewBitmap(img), gridFromCode(code), nil
 }
 
 func (a *App) GetQRCode() (string, error) {
@@ -320,6 +350,7 @@ func (a *App) loadSettings() error {
 		ConnectionMode: mode,
 		RelayURL:       strings.TrimSpace(s.RelayURL),
 		RelayAuthKey:   strings.TrimSpace(s.RelayAuthKey),
+		Theme:          config.NormalizeTheme(s.Theme),
 	}
 	a.token = s.Token
 	a.relayKey = s.RelayKey
@@ -373,6 +404,10 @@ func (a *App) SaveSettings(s Settings) error {
 	portChanged := a.port != s.Port
 	relayChanged := a.settings.RelayURL != relayURL || a.settings.RelayAuthKey != relayAuthKey
 	wasRunning := a.server != nil || a.relayClient != nil
+	theme := config.NormalizeTheme(s.Theme)
+	if strings.TrimSpace(s.Theme) == "" {
+		theme = config.NormalizeTheme(a.settings.Theme)
+	}
 	a.mu.RUnlock()
 
 	if mode == config.ModeLAN && (portChanged || modeChanged) {
@@ -388,6 +423,7 @@ func (a *App) SaveSettings(s Settings) error {
 		ConnectionMode: mode,
 		RelayURL:       relayURL,
 		RelayAuthKey:   relayAuthKey,
+		Theme:          theme,
 	}); err != nil {
 		return err
 	}
@@ -420,6 +456,7 @@ func (a *App) SaveSettings(s Settings) error {
 		ConnectionMode: mode,
 		RelayURL:       relayURL,
 		RelayAuthKey:   relayAuthKey,
+		Theme:          theme,
 	}
 	a.port = s.Port
 	a.token = disk.Token

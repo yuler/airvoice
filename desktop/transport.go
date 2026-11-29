@@ -134,8 +134,9 @@ func (a *App) StartServer(port int) error {
 				_ = a.history.Add(content, device)
 			}
 			a.emitLog(content)
+			a.noteIncoming()
 		},
-		OnConnect: func(device string) {
+		OnConnect: func(string) {
 			host := ""
 			if ip, err := pairing.LocalIPv4(); err == nil {
 				host = ip
@@ -144,12 +145,26 @@ func (a *App) StartServer(port int) error {
 			curPort := a.port
 			a.mu.RUnlock()
 			a.setStatus(ConnectionStatus{
-				State:      "connected",
-				Mode:       config.ModeLAN,
-				DeviceName: device,
-				Host:       host,
-				Port:       curPort,
+				State: "connected",
+				Mode:  config.ModeLAN,
+				Host:  host,
+				Port:  curPort,
 			})
+		},
+		OnHello: func(device, _ string) {
+			name := strings.TrimSpace(device)
+			if name == "" {
+				return
+			}
+			a.mu.Lock()
+			if a.status.State == "connected" && a.status.Mode == config.ModeLAN {
+				a.status.DeviceName = name
+			}
+			a.mu.Unlock()
+			if a.tray != nil {
+				a.tray.UpdateStatus()
+			}
+			a.notifyUI()
 		},
 		OnDisconnect: func() {
 			a.mu.RLock()
@@ -237,6 +252,7 @@ func (a *App) startRelay() error {
 				_ = a.history.Add(content, device)
 			}
 			a.emitLog(content)
+			a.noteIncoming()
 		},
 		OnStateChange: func(state relayclient.RelayState, detail string) {
 			a.mu.RLock()

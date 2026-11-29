@@ -75,6 +75,7 @@ func (s *Server) handleConnection(conn *websocket.Conn) {
 		PasteMu:          &s.pasteMu,
 		MaxPendingPastes: s.maxPendingPastes(),
 		OnTextReceived:   s.cfg.OnTextReceived,
+		OnHello:          s.cfg.OnHello,
 		WriteOutbound:    writeOutbound,
 	})
 	defer proc.Close()

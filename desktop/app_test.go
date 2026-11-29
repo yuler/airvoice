@@ -233,6 +233,15 @@ func TestSaveSettingsPreservesToken(t *testing.T) {
 	if app.token != token {
 		t.Fatalf("token changed on SaveSettings: %q vs %q", app.token, token)
 	}
+	if app.GetSettings().Theme != "system" {
+		t.Fatalf("theme = %q, want system", app.GetSettings().Theme)
+	}
+	if err := app.SaveSettings(Settings{Port: 7655, Language: "en-US", Theme: "dark"}); err != nil {
+		t.Fatal(err)
+	}
+	if app.GetSettings().Theme != "dark" {
+		t.Fatalf("theme = %q, want dark", app.GetSettings().Theme)
+	}
 }
 
 func TestSaveSettingsPreservesExternallyRotatedToken(t *testing.T) {
@@ -334,6 +343,50 @@ func TestDisconnectClientsKeepsServerRunning(t *testing.T) {
 		t.Fatalf("expected server to remain listening after DisconnectClients, got err=%v", err)
 	}
 	conn2.Close()
+}
+
+func TestHelloSetsDeviceName(t *testing.T) {
+	app := newTestApp(t)
+	app.paster = stubPaster{}
+	port := freePort(t)
+	if err := app.StartServer(port); err != nil {
+		t.Fatalf("StartServer: %v", err)
+	}
+	defer func() { _ = app.StopServer() }()
+
+	wsURL := fmt.Sprintf("ws://127.0.0.1:%d/ws?token=%s", port, app.token)
+	var conn *websocket.Conn
+	var err error
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		conn, _, err = websocket.DefaultDialer.Dial(wsURL, nil)
+		if err == nil {
+			break
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	defer conn.Close()
+
+	deadline = time.Now().Add(time.Second)
+	for app.GetConnectionStatus().State != "connected" && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if name := app.GetConnectionStatus().DeviceName; name != "" {
+		t.Fatalf("device name before hello = %q", name)
+	}
+	if err := conn.WriteMessage(websocket.TextMessage, []byte(`{"type":"hello","device":"Yule iPhone","app":"0.1.0"}`)); err != nil {
+		t.Fatalf("write hello: %v", err)
+	}
+	deadline = time.Now().Add(time.Second)
+	for app.GetConnectionStatus().DeviceName != "Yule iPhone" && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if got := app.GetConnectionStatus().DeviceName; got != "Yule iPhone" {
+		t.Fatalf("device name = %q, want Yule iPhone", got)
+	}
 }
 
 func TestStartServerPasterFailureRollsBackStatus(t *testing.T) {

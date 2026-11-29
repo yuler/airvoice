@@ -22,24 +22,39 @@ func main() {
 	mygo.Use(updater.Plugin)
 
 	view := NewDesktopView(app, version)
+	mygo.Theme.SetSource(mygo.ThemeSource(view.Theme()))
 	tray := NewTrayManager(app)
 	app.tray = tray
 
 	appCtx, cancelApp := context.WithCancel(context.Background())
 
 	mygo.App.WhenReady(func() {
+		view.SyncSystem(mygo.Theme.IsDark())
+		bg := "#ffffff"
+		if view.IsDark() {
+			bg = "#000000"
+		}
 		win := mygo.NewWindow(mygo.WindowOptions{
-			Title:           "Airvoice",
-			Width:           320,
-			Height:          500,
-			DisableResize:   true,
-			Frameless:       true,
-			BackgroundColor: "light-dark(#ffffff, #000000)",
-			Content:         ui.View(view.Render),
+			Title:                "Airvoice",
+			Width:                320,
+			Height:               500,
+			MinWidth:             320,
+			MinHeight:            500,
+			TitleBarStyle:        mygo.TitleBarHidden,
+			TrafficLightPosition: &mygo.Point{X: 12, Y: 14},
+			BackgroundColor:      bg,
+			Content:              ui.View(view.Render),
 		})
 
 		view.AttachWindow(win)
 		tray.AttachWindow(win)
+		mygo.Theme.OnUpdated(func() {
+			if view.Theme() == "system" {
+				view.SyncSystem(mygo.Theme.IsDark())
+			}
+			view.PaintWindow()
+			win.Invalidate()
+		})
 
 		// Hide to tray instead of quitting when the window close button is triggered.
 		win.OnClose(func(e *mygo.CloseEvent) {
@@ -52,6 +67,12 @@ func main() {
 				win.Show()
 			}
 			win.Focus()
+			tray.ClearAttention()
+		})
+		mygo.App.OnDidBecomeActive(func() {
+			if win.IsVisible() {
+				tray.ClearAttention()
+			}
 		})
 
 		app.SetCallbacks(

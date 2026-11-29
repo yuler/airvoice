@@ -1,6 +1,10 @@
 package main
 
-import "github.com/egoist/mygo/ui"
+import (
+	"strings"
+
+	"github.com/egoist/mygo/ui"
+)
 
 // palette mirrors DESIGN.md color tokens for Light and Dark GUI themes.
 type palette struct {
@@ -62,6 +66,15 @@ type uiStrings struct {
 	Refresh            string
 	Disconnect         string
 	SettingsTitle      string
+	Language           string
+	LangSystem         string
+	LangZH             string
+	LangEN             string
+	Theme              string
+	ThemeLight         string
+	ThemeDark          string
+	ThemeSystem        string
+	EmptyLog           string
 	ConnectionMode     string
 	ModeLAN            string
 	ModeRelay          string
@@ -94,6 +107,15 @@ var stringsZH = uiStrings{
 	Refresh:            "刷新",
 	Disconnect:         "断开连接",
 	SettingsTitle:      "设置",
+	Language:           "语言",
+	LangSystem:         "跟随系统",
+	LangZH:             "中文",
+	LangEN:             "English",
+	Theme:              "外观",
+	ThemeLight:         "浅色",
+	ThemeDark:          "深色",
+	ThemeSystem:        "跟随系统",
+	EmptyLog:           "暂无记录",
 	ConnectionMode:     "连接模式",
 	ModeLAN:            "局域网",
 	ModeRelay:          "中继 · E2E",
@@ -126,6 +148,15 @@ var stringsEN = uiStrings{
 	Refresh:            "Refresh",
 	Disconnect:         "Disconnect",
 	SettingsTitle:      "Settings",
+	Language:           "Language",
+	LangSystem:         "System",
+	LangZH:             "中文",
+	LangEN:             "English",
+	Theme:              "Appearance",
+	ThemeLight:         "Light",
+	ThemeDark:          "Dark",
+	ThemeSystem:        "System",
+	EmptyLog:           "No activity",
 	ConnectionMode:     "Connection Mode",
 	ModeLAN:            "LAN",
 	ModeRelay:          "Relay · E2E",
@@ -144,9 +175,79 @@ var stringsEN = uiStrings{
 	QRError:            "Failed to generate QR",
 }
 
+func mygoTheme(dark bool) *ui.Theme {
+	pal := lightPalette
+	base := ui.LightTheme()
+	hover, pressed := ui.Hex("#f0f0f0"), ui.Hex("#e4e4e4")
+	if dark {
+		pal = darkPalette
+		base = ui.DarkTheme()
+		hover, pressed = ui.Hex("#1a1b24"), ui.Hex("#262838")
+	}
+	t := *base
+	t.Background = pal.BgPrimary
+	t.Surface = pal.BgSecondary
+	t.SurfaceHover = hover
+	t.SurfacePressed = pressed
+	t.Border = pal.Border
+	t.Text = pal.PrimaryText
+	t.TextMuted = pal.SecondaryText
+	t.Accent = pal.AccentBlue
+	t.AccentHover = ui.Hex("#1a82ff")
+	t.AccentPressed = ui.Hex("#0058cc")
+	t.AccentText = pal.White
+	t.Danger = pal.Error
+	t.Success = pal.Success
+	t.Warning = pal.Warning
+	return &t
+}
+
+func normalizeTheme(theme string) string {
+	switch theme {
+	case "light", "dark", "system":
+		return theme
+	default:
+		return "system"
+	}
+}
+
+func themeIndex(theme string) int {
+	switch normalizeTheme(theme) {
+	case "light":
+		return 1
+	case "dark":
+		return 2
+	default:
+		return 0
+	}
+}
+
+func themeFromIndex(idx int) string {
+	switch idx {
+	case 1:
+		return "light"
+	case 2:
+		return "dark"
+	default:
+		return "system"
+	}
+}
+
 func getStrings(lang string) uiStrings {
 	if lang == "en-US" {
 		return stringsEN
 	}
 	return stringsZH
+}
+
+// displayLang resolves a saved "system" choice from the window locale.
+func displayLang(chosen, locale string) string {
+	switch chosen {
+	case "en-US", "zh-CN":
+		return chosen
+	}
+	if strings.HasPrefix(strings.ToLower(locale), "en") {
+		return "en-US"
+	}
+	return "zh-CN"
 }
