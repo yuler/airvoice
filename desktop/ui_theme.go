@@ -62,6 +62,12 @@ type uiStrings struct {
 	Refresh            string
 	Disconnect         string
 	SettingsTitle      string
+	Language           string
+	LangZH             string
+	LangEN             string
+	Theme              string
+	ThemeLight         string
+	ThemeDark          string
 	ConnectionMode     string
 	ModeLAN            string
 	ModeRelay          string
@@ -94,6 +100,12 @@ var stringsZH = uiStrings{
 	Refresh:            "刷新",
 	Disconnect:         "断开连接",
 	SettingsTitle:      "设置",
+	Language:           "语言",
+	LangZH:             "中文",
+	LangEN:             "English",
+	Theme:              "外观",
+	ThemeLight:         "浅色",
+	ThemeDark:          "深色",
 	ConnectionMode:     "连接模式",
 	ModeLAN:            "局域网",
 	ModeRelay:          "中继 · E2E",
@@ -126,6 +138,12 @@ var stringsEN = uiStrings{
 	Refresh:            "Refresh",
 	Disconnect:         "Disconnect",
 	SettingsTitle:      "Settings",
+	Language:           "Language",
+	LangZH:             "中文",
+	LangEN:             "English",
+	Theme:              "Appearance",
+	ThemeLight:         "Light",
+	ThemeDark:          "Dark",
 	ConnectionMode:     "Connection Mode",
 	ModeLAN:            "LAN",
 	ModeRelay:          "Relay · E2E",

@@ -124,6 +124,15 @@ func (a *App) notifyUI() {
 	}
 }
 
+func (a *App) noteIncoming() {
+	a.mu.RLock()
+	tray := a.tray
+	a.mu.RUnlock()
+	if tray != nil {
+		tray.NoteIncoming()
+	}
+}
+
 func (a *App) emitLog(msg string) {
 	a.mu.RLock()
 	fn := a.onLog

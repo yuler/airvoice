@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/plugins/updater"
 	"github.com/egoist/mygo/ui"
 	"github.com/yuler/airvoice/cli/config"
+	"github.com/yuler/airvoice/cli/pairing"
 )
 
 type logEntry struct {
@@ -29,7 +30,10 @@ type DesktopView struct {
 	mu            sync.Mutex
 	dark          bool
 	lang          string
+	langIdx       int
+	themeIdx      int
 	showSettings  bool
+	hostIP        string
 	qrBitmap      *ui.Bitmap
 	pairingLink   string
 	pairingMeta   string
@@ -49,10 +53,12 @@ type DesktopView struct {
 func NewDesktopView(app *App, version string) *DesktopView {
 	s := app.GetSettings()
 	v := &DesktopView{
-		app:     app,
-		version: version,
-		dark:    true,
-		lang:    s.Language,
+		app:      app,
+		version:  version,
+		dark:     true,
+		themeIdx: 1,
+		lang:     s.Language,
+		langIdx:  langIndex(s.Language),
 	}
 	v.syncFormFromSettings(s)
 	v.ReloadPairing()
@@ -76,6 +82,12 @@ func (v *DesktopView) syncFormFromSettings(s Settings) {
 	v.formRelayAuth = s.RelayAuthKey
 	v.formAutoStart = s.AutoStart
 	v.formErr = ""
+	v.langIdx = langIndex(v.lang)
+	if v.dark {
+		v.themeIdx = 1
+	} else {
+		v.themeIdx = 0
+	}
 }
 
 func (v *DesktopView) ReloadPairing() {
@@ -100,17 +112,19 @@ func (v *DesktopView) ReloadPairing() {
 			Token string `json:"token"`
 		}
 		if err := json.Unmarshal([]byte(link), &p); err == nil {
-			host := strings.TrimPrefix(strings.TrimSuffix(p.WS, "/ws"), "ws://")
-			if p.Token != "" {
-				meta = fmt.Sprintf("%s · %s", host, p.Token)
-			} else {
-				meta = host
-			}
+			meta = p.Token
+		}
+	}
+	hostIP := ""
+	if config.NormalizeConnectionMode(s.ConnectionMode) != config.ModeRelay {
+		if ip, err := pairing.LocalIPv4(); err == nil {
+			hostIP = ip
 		}
 	}
 
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	v.hostIP = hostIP
 	if bmpErr != nil {
 		v.qrErr = bmpErr.Error()
 		v.qrBitmap = nil
@@ -151,6 +165,7 @@ func (v *DesktopView) Render(c *ui.Context) {
 	v.mu.Lock()
 	dark := v.dark
 	lang := v.lang
+	hostIP := v.hostIP
 	showSettings := v.showSettings
 	qrBmp := v.qrBitmap
 	qrErr := v.qrErr
@@ -174,10 +189,10 @@ func (v *DesktopView) Render(c *ui.Context) {
 
 	ui.Column(c).Fill().Background(pal.BgPrimary).Children(func() {
 		// Header (draggable frameless title bar)
-		v.renderHeader(c, pal, isConnected, showSettings, lang, dark)
+		v.renderHeader(c, pal, showSettings)
 
 		// Always-visible Status Strip (per DESIGN.md)
-		v.renderStatusStrip(c, pal, str, status, settings, isRelay)
+		v.renderStatusStrip(c, pal, str, status, settings, isRelay, hostIP)
 
 		// Inline toast bar when active
 		if toastMsg != "" {
@@ -212,74 +227,64 @@ func (v *DesktopView) Render(c *ui.Context) {
 	})
 }
 
-func (v *DesktopView) renderHeader(c *ui.Context, pal palette, isConnected, showSettings bool, lang string, dark bool) {
-	ui.Row(c).FillWidth().Height(48).Padding(0, 12, 0, 16).
+func (v *DesktopView) renderHeader(c *ui.Context, pal palette, showSettings bool) {
+	bar := c.TitleBar()
+	left := bar.Left
+	if left < 8 {
+		left = 12
+	} else {
+		left += 8
+	}
+	right := bar.Right
+	if right < 8 {
+		right = 12
+	} else {
+		right += 8
+	}
+	height := bar.Height
+	if height < 48 {
+		height = 48
+	}
+	ui.Row(c).FillWidth().Height(height).Padding(0, right, 0, left).
 		BorderWidth(0, 0, 1, 0).BorderColor(pal.Border).
 		AlignItems(ui.Center).Justify(ui.SpaceBetween).DragWindow().Children(func() {
 		ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
-			dotColor := pal.Neutral
-			if isConnected {
-				dotColor = pal.Success
+			if logoBitmap != nil {
+				ui.Box(c).Size(28, 28).Radius(7).Clip().Border(1, pal.Border).Children(func() {
+					ui.Image(c, logoBitmap).Size(28, 28).Fit(ui.Cover)
+				})
 			}
-			ui.Box(c).Size(8, 8).Radius(9999).Background(dotColor)
 			ui.Text(c, "Airvoice").FontSize(15).Bold().TextColor(pal.PrimaryText)
 		})
-
-		ui.Row(c).AlignItems(ui.Center).Gap(4).Children(func() {
-			langLabel := "EN"
-			if lang == "en-US" {
-				langLabel = "中"
+		if v.iconButton(c, pal, "⚙", showSettings) {
+			v.mu.Lock()
+			v.showSettings = !v.showSettings
+			if v.showSettings {
+				v.syncFormFromSettings(v.app.GetSettings())
 			}
-			if v.smallIconButton(c, pal, langLabel, false) {
-				v.toggleLanguage()
-			}
-			themeLabel := "☾"
-			if dark {
-				themeLabel = "☀"
-			}
-			if v.smallIconButton(c, pal, themeLabel, false) {
-				v.mu.Lock()
-				v.dark = !v.dark
-				v.mu.Unlock()
-			}
-			if v.smallIconButton(c, pal, "⚙", showSettings) {
-				v.mu.Lock()
-				v.showSettings = !v.showSettings
-				if v.showSettings {
-					v.syncFormFromSettings(v.app.GetSettings())
-				}
-				v.mu.Unlock()
-			}
-			if v.smallIconButton(c, pal, "×", false) {
-				v.mu.Lock()
-				win := v.win
-				v.mu.Unlock()
-				if win != nil {
-					win.Hide()
-				}
-			}
-		})
+			v.mu.Unlock()
+		}
 	})
 }
 
-func (v *DesktopView) smallIconButton(c *ui.Context, pal palette, label string, active bool) bool {
+func (v *DesktopView) iconButton(c *ui.Context, pal palette, label string, active bool) bool {
 	bg := ui.Transparent
 	fg := pal.SecondaryText
 	if active {
 		bg = pal.BgSecondary
 		fg = pal.AccentBlue
 	}
-	btn := ui.ButtonBase(c).Size(28, 28).Radius(9999).Background(bg).Center().Cursor(ui.CursorPointer)
+	btn := ui.ButtonBase(c).Size(36, 36).Radius(9999).Background(bg).Center().Cursor(ui.CursorPointer)
 	if active {
 		btn.Border(1, pal.Border)
 	}
 	btn.Children(func() {
-		ui.Text(c, label).FontSize(12).TextColor(fg)
+		ui.Text(c, label).FontSize(18).TextColor(fg)
 	})
 	return btn.Clicked()
 }
 
-func (v *DesktopView) renderStatusStrip(c *ui.Context, pal palette, str uiStrings, status ConnectionStatus, settings Settings, isRelay bool) {
+func (v *DesktopView) renderStatusStrip(c *ui.Context, pal palette, str uiStrings, status ConnectionStatus, settings Settings, isRelay bool, hostIP string) {
 	dotColor := pal.Warning
 	label := str.StatusWaiting
 	switch status.State {
@@ -324,8 +329,15 @@ func (v *DesktopView) renderStatusStrip(c *ui.Context, pal palette, str uiString
 			ui.Box(c).Size(8, 8).Radius(9999).Background(dotColor).Shrink(0)
 			ui.Text(c, label).FontSize(12).TextColor(pal.PrimaryText).Ellipsis("…")
 		})
-		ui.Box(c).Padding(2, 6).Radius(6).Border(1, pal.Border).Shrink(0).Children(func() {
-			ui.Text(c, modeText).FontSize(11).TextColor(modeColor)
+		ui.Row(c).AlignItems(ui.Center).Gap(6).Shrink(0).Children(func() {
+			if !isRelay && hostIP != "" {
+				ui.Box(c).Padding(2, 6).Radius(6).Border(1, pal.Border).Children(func() {
+					ui.Text(c, "HOST:"+hostIP).FontSize(11).TextColor(pal.SecondaryText)
+				})
+			}
+			ui.Box(c).Padding(2, 6).Radius(6).Border(1, pal.Border).Children(func() {
+				ui.Text(c, modeText).FontSize(11).TextColor(modeColor)
+			})
 		})
 	})
 }
@@ -398,6 +410,7 @@ func (v *DesktopView) renderConnected(c *ui.Context, pal palette, str uiStrings,
 	})
 
 	ui.Scroll(c).Grow(1).FillWidth().Padding(12).Radius(12).
+		ScrollbarAxes(true, false).
 		Background(pal.BgSecondary).Border(1, pal.Border).Children(func() {
 		ui.Column(c).FillWidth().Gap(6).Children(func() {
 			for _, l := range logs {
@@ -409,8 +422,28 @@ func (v *DesktopView) renderConnected(c *ui.Context, pal palette, str uiStrings,
 }
 
 func (v *DesktopView) renderSettings(c *ui.Context, pal palette, str uiStrings) {
-	ui.Scroll(c).Fill().Children(func() {
+	ui.Scroll(c).Fill().ScrollbarAxes(true, false).Children(func() {
 		ui.Column(c).FillWidth().Gap(12).Children(func() {
+			ui.Column(c).FillWidth().Gap(6).Children(func() {
+				ui.Text(c, str.Language).FontSize(12).TextColor(pal.SecondaryText)
+				langCtl := ui.Segmented(c, &v.langIdx, str.LangZH, str.LangEN).FillWidth()
+				if langCtl.Changed() {
+					lang := "zh-CN"
+					if v.langIdx == 1 {
+						lang = "en-US"
+					}
+					v.applyLanguage(lang)
+				}
+			})
+			ui.Column(c).FillWidth().Gap(6).Children(func() {
+				ui.Text(c, str.Theme).FontSize(12).TextColor(pal.SecondaryText)
+				themeCtl := ui.Segmented(c, &v.themeIdx, str.ThemeLight, str.ThemeDark).FillWidth()
+				if themeCtl.Changed() {
+					v.mu.Lock()
+					v.dark = v.themeIdx == 1
+					v.mu.Unlock()
+				}
+			})
 			ui.Column(c).FillWidth().Gap(6).Children(func() {
 				ui.Text(c, str.ConnectionMode).FontSize(12).TextColor(pal.SecondaryText)
 				ui.Segmented(c, &v.formModeIdx, str.ModeLAN, str.ModeRelay).FillWidth()
@@ -477,7 +510,6 @@ func (v *DesktopView) renderFooter(c *ui.Context, pal palette, str uiStrings, sh
 			}
 		default:
 			ui.Text(c, "v"+v.version).FontSize(11).TextColor(pal.MutedText)
-			ui.Text(c, "MyGo Native").FontSize(11).TextColor(pal.MutedText)
 		}
 	})
 }
@@ -502,18 +534,21 @@ func (v *DesktopView) pillButton(c *ui.Context, pal palette, label string, prima
 	return btn.Clicked()
 }
 
-func (v *DesktopView) toggleLanguage() {
-	v.mu.Lock()
-	if v.lang == "en-US" {
-		v.lang = "zh-CN"
-	} else {
-		v.lang = "en-US"
+func langIndex(lang string) int {
+	if lang == "en-US" {
+		return 1
 	}
-	nextLang := v.lang
+	return 0
+}
+
+func (v *DesktopView) applyLanguage(lang string) {
+	v.mu.Lock()
+	v.lang = lang
+	v.langIdx = langIndex(lang)
 	v.mu.Unlock()
 
 	s := v.app.GetSettings()
-	s.Language = nextLang
+	s.Language = lang
 	go func() {
 		_ = v.app.SaveSettings(s)
 	}()

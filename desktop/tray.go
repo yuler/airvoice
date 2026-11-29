@@ -21,6 +21,8 @@ type TrayManager struct {
 	mu         sync.Mutex
 	tray       *mygo.Tray
 	statusItem *mygo.MenuItem
+	unread     int
+	pulseGen   int
 }
 
 func NewTrayManager(app *App) *TrayManager {
@@ -96,6 +98,7 @@ func (t *TrayManager) showWindow() {
 		win.Show()
 		win.Focus()
 	}
+	t.ClearAttention()
 }
 
 func (t *TrayManager) hideWindow() {

@@ -134,6 +134,7 @@ func (a *App) StartServer(port int) error {
 				_ = a.history.Add(content, device)
 			}
 			a.emitLog(content)
+			a.noteIncoming()
 		},
 		OnConnect: func(device string) {
 			host := ""
@@ -237,6 +238,7 @@ func (a *App) startRelay() error {
 				_ = a.history.Add(content, device)
 			}
 			a.emitLog(content)
+			a.noteIncoming()
 		},
 		OnStateChange: func(state relayclient.RelayState, detail string) {
 			a.mu.RLock()

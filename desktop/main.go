@@ -29,13 +29,19 @@ func main() {
 
 	mygo.App.WhenReady(func() {
 		win := mygo.NewWindow(mygo.WindowOptions{
-			Title:           "Airvoice",
-			Width:           320,
-			Height:          500,
-			DisableResize:   true,
-			Frameless:       true,
-			BackgroundColor: "light-dark(#ffffff, #000000)",
-			Content:         ui.View(view.Render),
+			Title:  "Airvoice",
+			Width:  320,
+			Height: 500,
+			// Fixed windowed size, but the style stays resizable so the
+			// green zoom button is the system one (close, minimize, zoom).
+			MinWidth:             320,
+			MinHeight:            500,
+			MaxWidth:             320,
+			MaxHeight:            500,
+			TitleBarStyle:        mygo.TitleBarHidden,
+			TrafficLightPosition: &mygo.Point{X: 12, Y: 14},
+			BackgroundColor:      "light-dark(#ffffff, #000000)",
+			Content:              ui.View(view.Render),
 		})
 
 		view.AttachWindow(win)
@@ -52,6 +58,12 @@ func main() {
 				win.Show()
 			}
 			win.Focus()
+			tray.ClearAttention()
+		})
+		mygo.App.OnDidBecomeActive(func() {
+			if win.IsVisible() {
+				tray.ClearAttention()
+			}
 		})
 
 		app.SetCallbacks(
