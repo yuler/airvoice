@@ -16,6 +16,9 @@ import (
 const (
 	ModeLAN         = "lan"
 	ModeRelay       = "relay"
+	DefaultPort     = 7654
+	MinPort         = 1024
+	MaxPort         = 65535
 	DefaultRelayURL = "wss://relay.airvoice.yuler.cc/ws"
 )
 
@@ -75,13 +78,31 @@ func ResolveRelayURL(override, saved string) string {
 	return DefaultRelayURL
 }
 
-// Path returns $HOME/.airvoice/settings.json.
-func Path() string {
+// ResolvePort returns saved if it is within [MinPort, MaxPort], otherwise DefaultPort.
+func ResolvePort(saved int) int {
+	if saved >= MinPort && saved <= MaxPort {
+		return saved
+	}
+	return DefaultPort
+}
+
+// DataDir returns $HOME/.airvoice.
+func DataDir() string {
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
 		home = "."
 	}
-	return filepath.Join(home, ".airvoice", "settings.json")
+	return filepath.Join(home, ".airvoice")
+}
+
+// Path returns $HOME/.airvoice/settings.json.
+func Path() string {
+	return filepath.Join(DataDir(), "settings.json")
+}
+
+// LockPath returns $HOME/.airvoice/instance.lock.
+func LockPath() string {
+	return filepath.Join(DataDir(), "instance.lock")
 }
 
 // Load reads settings. A missing file returns a zero Settings and nil error.

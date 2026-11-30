@@ -81,10 +81,10 @@ func NewApp() (*App, error) {
 
 	app := &App{
 		history:      history,
-		port:         7655,
+		port:         config.DefaultPort,
 		settingsPath: settingsPath,
 		settings: Settings{
-			Port:           7655,
+			Port:           config.DefaultPort,
 			Language:       "zh-CN",
 			ConnectionMode: config.ModeLAN,
 		},
@@ -178,7 +178,7 @@ func (a *App) Start(ctx context.Context) error {
 		a.applyCredentials(updated.Token, updated.RelayKey, true)
 	})
 
-	return a.startActiveTransport()
+	return a.startActiveTransport(true)
 }
 
 // GetPairingLink returns an airvoice://pair?... URI in Relay mode, or the v1 JSON payload in LAN mode.
@@ -333,10 +333,7 @@ func (a *App) loadSettings() error {
 			return fmt.Errorf("failed to ensure relay key: %w", err)
 		}
 	}
-	port := s.Port
-	if port < 1024 || port > 65535 {
-		port = 7655
-	}
+	port := config.ResolvePort(s.Port)
 	lang := s.Language
 	if lang == "" {
 		lang = "zh-CN"
@@ -401,7 +398,7 @@ func (a *App) SaveSettings(s Settings) error {
 	a.mu.RLock()
 	oldMode := config.NormalizeConnectionMode(a.settings.ConnectionMode)
 	modeChanged := oldMode != mode
-	portChanged := a.port != s.Port
+	portChanged := a.settings.Port != s.Port
 	relayChanged := a.settings.RelayURL != relayURL || a.settings.RelayAuthKey != relayAuthKey
 	wasRunning := a.server != nil || a.relayClient != nil
 	theme := config.NormalizeTheme(s.Theme)
@@ -410,7 +407,7 @@ func (a *App) SaveSettings(s Settings) error {
 	}
 	a.mu.RUnlock()
 
-	if mode == config.ModeLAN && (portChanged || modeChanged) {
+	if mode == config.ModeLAN && portChanged {
 		if err := server.CheckPortAvailable(s.Port); err != nil {
 			return fmt.Errorf("port %d is already in use: %w", s.Port, err)
 		}
@@ -458,7 +455,9 @@ func (a *App) SaveSettings(s Settings) error {
 		RelayAuthKey:   relayAuthKey,
 		Theme:          theme,
 	}
-	a.port = s.Port
+	if portChanged || modeChanged {
+		a.port = s.Port
+	}
 	a.token = disk.Token
 	a.relayKey = disk.RelayKey
 	srv := a.server
@@ -469,7 +468,7 @@ func (a *App) SaveSettings(s Settings) error {
 	transportChanged := modeChanged || (mode == config.ModeLAN && portChanged) || (mode == config.ModeRelay && relayChanged)
 	if transportChanged && (ctx != nil || wasRunning) {
 		_ = a.StopServer()
-		if err := a.startActiveTransport(); err != nil {
+		if err := a.startActiveTransport(!portChanged); err != nil {
 			return err
 		}
 		a.emitPairingChanged()

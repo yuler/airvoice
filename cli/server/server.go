@@ -143,8 +143,17 @@ func (s *Server) SetToken(token string) {
 	s.tokenMu.Unlock()
 }
 
-// ListenAndServe starts the HTTP/WS server.
+// ListenAndServe starts the HTTP/WS server on s.cfg.Addr.
 func (s *Server) ListenAndServe() error {
+	ln, err := net.Listen("tcp", s.cfg.Addr)
+	if err != nil {
+		return err
+	}
+	return s.Serve(ln)
+}
+
+// Serve starts the HTTP/WS server on an already-bound listener.
+func (s *Server) Serve(ln net.Listener) error {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", s.handleHealth)
 	mux.HandleFunc("/ws", s.handleWS)
@@ -158,7 +167,7 @@ func (s *Server) ListenAndServe() error {
 	s.mu.Lock()
 	s.httpServer = srv
 	s.mu.Unlock()
-	return srv.ListenAndServe()
+	return srv.Serve(ln)
 }
 
 // DisconnectClients closes active WebSocket connections without stopping the server.
@@ -238,6 +247,10 @@ func (s *Server) validToken(token string) bool {
 	return subtle.ConstantTimeCompare([]byte(token), []byte(expected)) == 1
 }
 
+// DefaultPortSearchLimit is the maximum number of consecutive ports tried
+// when auto-incrementing past occupied ports on startup.
+const DefaultPortSearchLimit = 100
+
 // CheckPortAvailable checks if a TCP port is available to listen on all interfaces.
 func CheckPortAvailable(port int) error {
 	ln, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
@@ -246,4 +259,34 @@ func CheckPortAvailable(port int) error {
 	}
 	ln.Close()
 	return nil
+}
+
+// ListenAvailable binds a TCP listener on startPort. When allowFallback is true
+// and startPort is occupied, it increments the port by 1 up to
+// DefaultPortSearchLimit times (capped at 65535) and returns the bound listener
+// together with the selected port.
+func ListenAvailable(startPort int, allowFallback bool) (net.Listener, int, error) {
+	if startPort < 1024 || startPort > 65535 {
+		return nil, 0, fmt.Errorf("invalid port %d: must be between 1024 and 65535", startPort)
+	}
+	if !allowFallback {
+		ln, err := net.Listen("tcp", fmt.Sprintf(":%d", startPort))
+		if err != nil {
+			return nil, 0, fmt.Errorf("port %d is already in use", startPort)
+		}
+		return ln, startPort, nil
+	}
+
+	limit := DefaultPortSearchLimit
+	for offset := 0; offset < limit; offset++ {
+		port := startPort + offset
+		if port > 65535 {
+			break
+		}
+		ln, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
+		if err == nil {
+			return ln, port, nil
+		}
+	}
+	return nil, 0, fmt.Errorf("no available port found starting from %d", startPort)
 }

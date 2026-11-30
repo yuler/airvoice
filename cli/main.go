@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"os/signal"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/yuler/airvoice/cli/config"
+	"github.com/yuler/airvoice/cli/instance"
 	"github.com/yuler/airvoice/cli/pairing"
 	"github.com/yuler/airvoice/cli/paste"
 	"github.com/yuler/airvoice/cli/relayclient"
@@ -32,6 +34,7 @@ var (
 
 type serveOptions struct {
 	port         int
+	portExplicit bool
 	relay        bool
 	relayURL     string
 	relayAuthKey string
@@ -46,14 +49,19 @@ func parseServeFlags(args []string, errOut io.Writer) (serveOptions, error) {
 	fs := flag.NewFlagSet("airvoice", flag.ContinueOnError)
 	fs.SetOutput(errOut)
 	fs.Usage = func() { writeUsage(errOut) }
-	fs.IntVar(&opts.port, "port", 7654, "port to listen on (LAN mode)")
-	fs.IntVar(&opts.port, "p", 7654, "port to listen on (shorthand)")
+	fs.IntVar(&opts.port, "port", config.DefaultPort, "port to listen on (LAN mode)")
+	fs.IntVar(&opts.port, "p", config.DefaultPort, "port to listen on (shorthand)")
 	fs.BoolVar(&opts.relay, "relay", false, "enable E2E cross-LAN relay mode")
 	fs.StringVar(&opts.relayURL, "relay-url", "", "relay WebSocket URL (implicitly enables relay mode)")
 	fs.StringVar(&opts.relayAuthKey, "relay-auth-key", "", "optional Bearer auth key for private relay server")
 	if err := fs.Parse(args); err != nil {
 		return serveOptions{}, err
 	}
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "port" || f.Name == "p" {
+			opts.portExplicit = true
+		}
+	})
 	return opts, nil
 }
 
@@ -163,17 +171,47 @@ func runServer(args []string) int {
 	if err != nil {
 		return 1
 	}
-	if opts.useRelay() {
-		return runRelayServer(opts)
-	}
-	return runLANServer(opts.port)
-}
 
-func runLANServer(port int) int {
-	if err := server.CheckPortAvailable(port); err != nil {
+	lock, err := instance.Acquire(config.LockPath(), instance.KindCLI)
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		return 1
 	}
+	defer lock.Release()
+
+	if opts.useRelay() {
+		return runRelayServer(opts)
+	}
+	return runLANServer(opts)
+}
+
+func resolveLANPort(opts serveOptions, savedPort int) (preferred int, allowFallback bool) {
+	if opts.portExplicit {
+		return opts.port, false
+	}
+	return config.ResolvePort(savedPort), true
+}
+
+func runLANServer(opts serveOptions) int {
+	s, err := config.EnsureToken(config.Path())
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error loading settings: %v\n", err)
+		return 1
+	}
+	token := s.Token
+
+	preferredPort, allowFallback := resolveLANPort(opts, s.Port)
+	ln, port, err := server.ListenAvailable(preferredPort, allowFallback)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		return 1
+	}
+	listenerClosed := false
+	defer func() {
+		if !listenerClosed {
+			_ = ln.Close()
+		}
+	}()
 
 	paster, err := paste.New()
 	if err != nil {
@@ -185,13 +223,6 @@ func runLANServer(port int) int {
 	if hostname == "" {
 		hostname = "PC"
 	}
-
-	s, err := config.EnsureToken(config.Path())
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error loading settings: %v\n", err)
-		return 1
-	}
-	token := s.Token
 
 	addr := fmt.Sprintf("0.0.0.0:%d", port)
 	srv := server.New(server.Config{
@@ -208,11 +239,14 @@ func runLANServer(port int) int {
 		return 1
 	}
 
+	if port != preferredPort {
+		fmt.Fprintf(os.Stderr, "  [airvoice] port %d is in use, listening on %d instead\n", preferredPort, port)
+	}
 	fmt.Fprintf(os.Stderr, "  Paste backend: %s\n", paster.Name())
 	fmt.Fprintf(os.Stderr, "  [airvoice] listening on %s (health: /health, ws: /ws)\n\n", addr)
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
 	startUpdateCheck(ctx)
 
@@ -225,7 +259,13 @@ func runLANServer(port int) int {
 		}
 	})
 
-	if err := srv.ListenAndServe(); err != nil {
+	go func() {
+		<-ctx.Done()
+		_ = srv.Close()
+	}()
+
+	listenerClosed = true
+	if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		fmt.Fprintf(os.Stderr, "Server failed: %v\n", err)
 		return 1
 	}

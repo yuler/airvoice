@@ -3,16 +3,31 @@ package main
 import (
 	"context"
 	"log"
+	"os"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/updater"
 	"github.com/egoist/mygo/ui"
+	"github.com/yuler/airvoice/cli/config"
+	"github.com/yuler/airvoice/cli/instance"
 )
 
 // version is injected at build time via -ldflags="-X main.version=...".
 var version = "0.0.0"
 
 func main() {
+	lock, lockErr := instance.Acquire(config.LockPath(), instance.KindDesktop)
+	if lockErr != nil {
+		log.Printf("Another Airvoice instance is already running: %v", lockErr)
+		mygo.App.WhenReady(func() {
+			mygo.Dialog.Error("Airvoice Already Running", lockErr.Error())
+			mygo.App.Quit()
+		})
+		_ = mygo.App.Run()
+		os.Exit(1)
+	}
+	defer lock.Release()
+
 	app, err := NewApp()
 	if err != nil {
 		log.Fatal("Failed to initialize app: ", err)
@@ -109,6 +124,7 @@ func main() {
 		cancelApp()
 		_ = app.StopServer()
 		tray.Destroy()
+		_ = lock.Release()
 	})
 
 	if err := mygo.App.Run(); err != nil {

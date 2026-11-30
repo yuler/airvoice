@@ -45,8 +45,8 @@ func TestNewApp(t *testing.T) {
 	if app.token == "" {
 		t.Error("token should not be empty")
 	}
-	if app.port != 7655 {
-		t.Errorf("port = %d, want 7655", app.port)
+	if app.port != config.DefaultPort {
+		t.Errorf("port = %d, want %d", app.port, config.DefaultPort)
 	}
 }
 
@@ -68,8 +68,8 @@ func TestGetSettings(t *testing.T) {
 	app, _ := NewApp()
 	settings := app.GetSettings()
 
-	if settings.Port != 7655 {
-		t.Errorf("settings.Port = %d, want 7655", settings.Port)
+	if settings.Port != config.DefaultPort {
+		t.Errorf("settings.Port = %d, want %d", settings.Port, config.DefaultPort)
 	}
 	if settings.Language != "zh-CN" {
 		t.Errorf("settings.Language = %s, want zh-CN", settings.Language)
@@ -227,7 +227,7 @@ func TestNewAppReusesPersistedToken(t *testing.T) {
 func TestSaveSettingsPreservesToken(t *testing.T) {
 	app := newTestApp(t)
 	token := app.token
-	if err := app.SaveSettings(Settings{Port: 7655, Language: "en-US"}); err != nil {
+	if err := app.SaveSettings(Settings{Port: config.DefaultPort, Language: "en-US"}); err != nil {
 		t.Fatal(err)
 	}
 	if app.token != token {
@@ -236,7 +236,7 @@ func TestSaveSettingsPreservesToken(t *testing.T) {
 	if app.GetSettings().Theme != "system" {
 		t.Fatalf("theme = %q, want system", app.GetSettings().Theme)
 	}
-	if err := app.SaveSettings(Settings{Port: 7655, Language: "en-US", Theme: "dark"}); err != nil {
+	if err := app.SaveSettings(Settings{Port: config.DefaultPort, Language: "en-US", Theme: "dark"}); err != nil {
 		t.Fatal(err)
 	}
 	if app.GetSettings().Theme != "dark" {
@@ -610,5 +610,87 @@ func TestDesktopRelayLifecycleAndModeSwitch(t *testing.T) {
 	}
 	if app.server == nil {
 		t.Fatal("expected LAN server to be running after switching back to LAN")
+	}
+}
+
+func TestDesktopStartupPortFallbackIsEphemeral(t *testing.T) {
+	// Occupy a base port before starting Desktop.
+	occupied, err := net.Listen("tcp", ":0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer occupied.Close()
+	basePort := occupied.Addr().(*net.TCPAddr).Port
+
+	app := newTestApp(t)
+	app.paster = stubPaster{}
+	app.settings.Port = basePort
+	app.port = basePort
+	if err := config.Save(app.settingsPath, config.Settings{
+		Port:           basePort,
+		Language:       "zh-CN",
+		ConnectionMode: config.ModeLAN,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	if err := app.Start(ctx); err != nil {
+		t.Fatalf("Start() with occupied port failed: %v", err)
+	}
+	defer func() { _ = app.StopServer() }()
+
+	status := app.GetConnectionStatus()
+	if status.Port <= basePort {
+		t.Fatalf("expected fallback status.Port > %d, got %d", basePort, status.Port)
+	}
+
+	// Configured port on disk and in settings must NOT be overwritten by ephemeral fallback.
+	if got := app.GetSettings().Port; got != basePort {
+		t.Fatalf("settings.Port = %d, want preserved %d", got, basePort)
+	}
+	disk, err := config.Load(app.settingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if disk.Port != basePort {
+		t.Fatalf("disk.Port = %d, want preserved %d", disk.Port, basePort)
+	}
+
+	// Pairing link must advertise the actual listening fallback port.
+	link, err := app.GetPairingLink()
+	if err != nil {
+		t.Fatalf("GetPairingLink: %v", err)
+	}
+	wantPortStr := fmt.Sprintf(":%d/ws", status.Port)
+	if !strings.Contains(link, wantPortStr) {
+		t.Fatalf("pairing link %q does not contain fallback port %q", link, wantPortStr)
+	}
+
+	// Saving an unrelated setting (Language) while on a fallback port must succeed.
+	if err := app.SaveSettings(Settings{
+		Port:           basePort,
+		Language:       "en-US",
+		ConnectionMode: config.ModeLAN,
+	}); err != nil {
+		t.Fatalf("SaveSettings(language only) failed while on fallback port: %v", err)
+	}
+
+	// Explicitly changing to another occupied port must fail fast.
+	occupied2, err := net.Listen("tcp", ":0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer occupied2.Close()
+	otherOccupiedPort := occupied2.Addr().(*net.TCPAddr).Port
+
+	if err := app.SaveSettings(Settings{
+		Port:           otherOccupiedPort,
+		Language:       "en-US",
+		ConnectionMode: config.ModeLAN,
+	}); err == nil {
+		t.Fatalf("expected SaveSettings with explicitly occupied port %d to fail", otherOccupiedPort)
 	}
 }

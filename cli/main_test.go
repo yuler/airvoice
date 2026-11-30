@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/yuler/airvoice/cli/config"
+	"github.com/yuler/airvoice/cli/instance"
 )
 
 func TestRunDefaultsToServe(t *testing.T) {
@@ -315,5 +316,70 @@ func TestRunRelayRejectsInsecurePublicWS(t *testing.T) {
 	})
 	if !strings.Contains(stderr, "wss://") {
 		t.Fatalf("expected wss:// error in stderr, got:\n%s", stderr)
+	}
+}
+
+func TestResolveLANPort(t *testing.T) {
+	// Default (no flag) uses saved settings port and allows fallback.
+	opts, err := parseServeFlags(nil, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opts.portExplicit {
+		t.Fatal("expected portExplicit=false when no flag passed")
+	}
+	if p, fb := resolveLANPort(opts, 0); p != config.DefaultPort || !fb {
+		t.Fatalf("resolveLANPort(saved=0) = (%d, %v), want (%d, true)", p, fb, config.DefaultPort)
+	}
+	if p, fb := resolveLANPort(opts, 8123); p != 8123 || !fb {
+		t.Fatalf("resolveLANPort(saved=8123) = (%d, %v), want (8123, true)", p, fb)
+	}
+
+	// Explicit --port or -p overrides saved port and disables fallback.
+	for _, args := range [][]string{{"--port", "9001"}, {"-p", "9001"}} {
+		opts, err := parseServeFlags(args, io.Discard)
+		if err != nil {
+			t.Fatalf("parseServeFlags(%v): %v", args, err)
+		}
+		if !opts.portExplicit {
+			t.Fatalf("parseServeFlags(%v): expected portExplicit=true", args)
+		}
+		if p, fb := resolveLANPort(opts, 8123); p != 9001 || fb {
+			t.Fatalf("resolveLANPort(%v) = (%d, %v), want (9001, false)", args, p, fb)
+		}
+	}
+}
+
+func TestRunServerRejectsWhenAnotherInstanceRunning(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+
+	lock, err := instance.Acquire(config.LockPath(), instance.KindDesktop)
+	if err != nil {
+		t.Fatalf("Acquire desktop lock: %v", err)
+	}
+	defer lock.Release()
+
+	// Both LAN and Relay modes must be blocked.
+	for _, args := range [][]string{nil, {"--relay"}} {
+		stderr := captureStderr(t, func() {
+			if code := runServer(args); code != 1 {
+				t.Fatalf("runServer(%v) code = %d, want 1", args, code)
+			}
+		})
+		if !strings.Contains(stderr, "Airvoice Desktop") {
+			t.Fatalf("runServer(%v) stderr = %q, want mention of Airvoice Desktop", args, stderr)
+		}
+	}
+
+	// Non-server subcommands (e.g. settings) must still work while another instance is running.
+	stdout := captureStdout(t, func() {
+		if code := run([]string{"settings"}); code != 0 {
+			t.Fatalf("run(settings) code = %d, want 0", code)
+		}
+	})
+	if !strings.Contains(stdout, "settings.json") {
+		t.Fatalf("unexpected settings output: %s", stdout)
 	}
 }
