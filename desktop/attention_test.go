@@ -50,16 +50,36 @@ func TestDockIconRounded(t *testing.T) {
 	}
 	tb := tray.Bounds()
 	opaque := 0
+	minX, minY, maxX, maxY := tb.Max.X, tb.Max.Y, tb.Min.X, tb.Min.Y
 	for y := tb.Min.Y; y < tb.Max.Y; y++ {
 		for x := tb.Min.X; x < tb.Max.X; x++ {
 			_, _, _, a := tray.At(x, y).RGBA()
 			if a > 0 {
 				opaque++
+				if x < minX {
+					minX = x
+				}
+				if x > maxX {
+					maxX = x
+				}
+				if y < minY {
+					minY = y
+				}
+				if y > maxY {
+					maxY = y
+				}
 			}
 		}
 	}
 	if opaque == 0 || opaque > tb.Dx()*tb.Dy()/2 {
 		t.Fatalf("tray glyph coverage = %d pixels", opaque)
+	}
+	if float64(maxX-minX+1)/float64(tb.Dx()) < 0.75 || float64(maxY-minY+1)/float64(tb.Dy()) < 0.75 {
+		t.Fatalf("tray waveform bbox (%d..%d, %d..%d) is too small for %v", minX, maxX, minY, maxY, tb)
+	}
+	// Top-right corner should stay clear (no status dot in tray icon).
+	if _, _, _, a := tray.At(tb.Max.X-tb.Dx()/5, tb.Min.Y+tb.Dy()/5).RGBA(); a != 0 {
+		t.Fatal("tray top-right corner should be transparent (no dot)")
 	}
 }
 
