@@ -29,6 +29,7 @@ func main() {
 	view := NewDesktopView(app, appVersion)
 	mygo.Theme.SetSource(mygo.ThemeSource(view.Theme()))
 	tray := NewTrayManager(app)
+	tray.SetAppearance(view.IsDark)
 	app.tray = tray
 
 	appCtx, cancelApp := context.WithCancel(context.Background())
@@ -59,6 +60,7 @@ func main() {
 			}
 			view.PaintWindow()
 			win.Invalidate()
+			tray.UpdateStatus()
 		})
 
 		// Hide to tray instead of quitting when the window close button is triggered.
