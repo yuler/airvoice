@@ -15,6 +15,7 @@ func TestAcquireConflictAndRelease(t *testing.T) {
 	if err != nil {
 		t.Fatalf("first Acquire failed: %v", err)
 	}
+	defer first.Release()
 	if first.Info().Kind != KindCLI || first.Info().PID != os.Getpid() {
 		t.Fatalf("unexpected first lock info: %+v", first.Info())
 	}
