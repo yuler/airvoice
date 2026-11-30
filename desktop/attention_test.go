@@ -61,6 +61,56 @@ func TestDockIconRounded(t *testing.T) {
 	if opaque == 0 || opaque > tb.Dx()*tb.Dy()/2 {
 		t.Fatalf("tray glyph coverage = %d pixels", opaque)
 	}
+	if tb.Dy() != 72 {
+		t.Fatalf("tray height = %d, want 72", tb.Dy())
+	}
+	// The plate's empty margin is gone: the bars reach both sides, and the
+	// canvas is only tall enough for the pulse, so it stays near square.
+	if !trayColumnInk(tray, 0) || !trayColumnInk(tray, tb.Dx()-1) {
+		t.Fatal("tray glyph should reach the left and right edges")
+	}
+	if tb.Dx()*100/tb.Dy() < 75 {
+		t.Fatalf("tray canvas %dx%d still has the app-icon margin", tb.Dx(), tb.Dy())
+	}
+	if trayRowInk(tray, 0) {
+		t.Fatal("idle tray icon should keep room above the bars for the pulse")
+	}
+	for i, frame := range trayFrames {
+		img, err := png.Decode(bytes.NewReader(frame))
+		if err != nil {
+			t.Fatalf("tray frame %d: %v", i, err)
+		}
+		if img.Bounds().Dx() != tb.Dx() || img.Bounds().Dy() != tb.Dy() {
+			t.Fatalf("tray frame %d size = %v", i, img.Bounds())
+		}
+	}
+	pulse, err := png.Decode(bytes.NewReader(trayFrames[3]))
+	if err != nil {
+		t.Fatalf("pulse frame: %v", err)
+	}
+	if !trayRowInk(pulse, 0) && !trayRowInk(pulse, 1) {
+		t.Fatal("pulse frame should reach the top of the tray slot")
+	}
+}
+
+func trayColumnInk(img image.Image, x int) bool {
+	b := img.Bounds()
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		if _, _, _, a := img.At(x, y).RGBA(); a > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func trayRowInk(img image.Image, y int) bool {
+	b := img.Bounds()
+	for x := b.Min.X; x < b.Max.X; x++ {
+		if _, _, _, a := img.At(x, y).RGBA(); a > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func TestQRAnimDissolvesThenRebuilds(t *testing.T) {
