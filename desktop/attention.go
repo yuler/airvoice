@@ -13,6 +13,9 @@ func (t *TrayManager) NoteIncoming() {
 	t.mu.Lock()
 	t.pulseGen++
 	gen := t.pulseGen
+	if !skipDock {
+		t.pulsing = true
+	}
 	t.mu.Unlock()
 	go t.playAttention(gen, skipDock)
 }
@@ -21,11 +24,12 @@ func (t *TrayManager) NoteIncoming() {
 func (t *TrayManager) ClearAttention() {
 	t.mu.Lock()
 	t.pulseGen++
+	t.pulsing = false
 	tr := t.tray
 	t.mu.Unlock()
 	mygo.App.Dock.SetBadge("")
-	if len(dockIdle) > 0 {
-		_ = mygo.App.Dock.SetIcon(dockIdle)
+	if _, idle := currentDockIcons(); len(idle) > 0 {
+		_ = mygo.App.Dock.SetIcon(idle)
 	}
 	if tr != nil && len(trayIcon) > 0 {
 		_ = tr.SetIcon(trayIcon, true)
@@ -44,8 +48,9 @@ func (t *TrayManager) windowInFront() bool {
 
 func (t *TrayManager) playAttention(gen int, skipDock bool) {
 	n := len(trayFrames)
-	if !skipDock && len(dockFrames) < n {
-		n = len(dockFrames)
+	frames, _ := currentDockIcons()
+	if !skipDock && len(frames) < n {
+		n = len(frames)
 	}
 	if n == 0 {
 		return
@@ -55,7 +60,10 @@ func (t *TrayManager) playAttention(gen int, skipDock bool) {
 			return
 		}
 		if !skipDock {
-			_ = mygo.App.Dock.SetIcon(dockFrames[i])
+			frames, _ = currentDockIcons()
+			if i < len(frames) {
+				_ = mygo.App.Dock.SetIcon(frames[i])
+			}
 		}
 		t.mu.Lock()
 		tr := t.tray
@@ -66,6 +74,17 @@ func (t *TrayManager) playAttention(gen int, skipDock bool) {
 		if i != n-1 {
 			time.Sleep(114 * time.Millisecond)
 		}
+	}
+	if skipDock || !t.pulseLive(gen) {
+		return
+	}
+	t.mu.Lock()
+	if t.pulseGen == gen {
+		t.pulsing = false
+	}
+	t.mu.Unlock()
+	if _, idle := currentDockIcons(); t.pulseLive(gen) && len(idle) > 0 {
+		_ = mygo.App.Dock.SetIcon(idle)
 	}
 }
 

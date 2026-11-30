@@ -14,6 +14,7 @@ const (
 )
 
 var (
+	logoSrc    *image.NRGBA
 	dockIdle   []byte
 	dockFrames [][]byte
 	trayIcon   []byte
@@ -21,19 +22,19 @@ var (
 )
 
 func init() {
-	src := decodeNRGBA(logoPNG)
-	if src == nil {
+	logoSrc = decodeNRGBA(logoPNG)
+	if logoSrc == nil {
 		return
 	}
+	measureStatusDot(logoSrc)
 	scales := []float64{0.72, 0.86, 1, 1.18, 1, 0.86, 0.72, 1}
-	dockFrames = make([][]byte, len(scales))
 	trayFrames = make([][]byte, len(scales))
 	for i, scale := range scales {
-		dockFrames[i] = dockPlate(src, scale)
-		trayFrames[i] = trayFrame(src, scale)
+		trayFrames[i] = trayFrame(logoSrc, scale)
 	}
-	dockIdle = dockFrames[len(dockFrames)-1]
 	trayIcon = trayFrames[len(trayFrames)-1]
+	// LAN with the server stopped is gray, which is also the app's initial state.
+	installDockIcons(dockDotNRGBA(ConnectionStatus{State: "disconnected", Mode: "lan"}, "lan", false))
 }
 
 func decodeNRGBA(src []byte) *image.NRGBA {
@@ -70,7 +71,8 @@ func trayFrame(src *image.NRGBA, barScale float64) []byte {
 			continue
 		}
 		for x := 0; x < w; x++ {
-			if isInk(src.NRGBAAt(x, barY)) {
+			c := src.NRGBAAt(x, barY)
+			if isWaveformPixel(c, x, barY) {
 				dst.SetNRGBA(x, y, color.NRGBA{R: 255, G: 255, B: 255, A: 255})
 			}
 		}
@@ -79,8 +81,9 @@ func trayFrame(src *image.NRGBA, barScale float64) []byte {
 }
 
 // dockPlate draws the logo inside 82% of the tile so it matches other Dock icons.
-// barScale stretches the light waveform vertically around its center.
-func dockPlate(src *image.NRGBA, barScale float64) []byte {
+// barScale stretches the light waveform vertically around its center. The status
+// dot is painted afterward so it stays a circle at its original position.
+func dockPlate(src *image.NRGBA, barScale float64, dot color.NRGBA) []byte {
 	if barScale <= 0 {
 		barScale = 1
 	}
@@ -109,14 +112,16 @@ func dockPlate(src *image.NRGBA, barScale float64) []byte {
 				barY = h - 1
 			}
 			c := src.NRGBAAt(sx, sy)
-			ink := src.NRGBAAt(sx, b.Min.Y+barY)
-			if isInk(ink) {
+			if statusDotContains(sx, sy) {
+				c = color.NRGBA{A: 255}
+			} else if ink := src.NRGBAAt(sx, b.Min.Y+barY); isWaveformPixel(ink, sx, b.Min.Y+barY) {
 				c = ink
 			}
 			c.A = 255
 			dst.SetNRGBA(margin+x, margin+y, c)
 		}
 	}
+	stampStatusDot(dst, w, h, dot)
 	return encodePNG(dst)
 }
 

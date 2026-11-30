@@ -18,6 +18,8 @@ type TrayManager struct {
 	tray       *mygo.Tray
 	statusItem *mygo.MenuItem
 	pulseGen   int
+	pulsing    bool
+	dark       func() bool
 }
 
 func NewTrayManager(app *App) *TrayManager {
@@ -30,12 +32,18 @@ func (t *TrayManager) AttachWindow(win *mygo.Window) {
 	t.mu.Unlock()
 }
 
+// SetAppearance reports whether the window is currently dark. The Dock dot
+// uses the same palette as the status strip.
+func (t *TrayManager) SetAppearance(dark func() bool) {
+	t.mu.Lock()
+	t.dark = dark
+	t.mu.Unlock()
+}
+
 // Start creates the native system tray icon and menu using MyGo's pure-Go Tray API.
 func (t *TrayManager) Start() {
 	t.once.Do(func() {
-		if len(dockIdle) > 0 {
-			_ = mygo.App.Dock.SetIcon(dockIdle)
-		}
+		t.pushDockIcon()
 		statusItem := &mygo.MenuItem{
 			Label: t.statusLabel(),
 		}
@@ -115,6 +123,31 @@ func (t *TrayManager) UpdateStatus() {
 	if item != nil {
 		item.SetLabel(t.statusLabel())
 	}
+	t.pushDockIcon()
+}
+
+func (t *TrayManager) appearanceDark() bool {
+	t.mu.Lock()
+	dark := t.dark
+	t.mu.Unlock()
+	if dark == nil {
+		return false
+	}
+	return dark()
+}
+
+func (t *TrayManager) pushDockIcon() {
+	if t.app == nil {
+		return
+	}
+	_, idle := installDockIcons(dockDotNRGBA(t.app.GetConnectionStatus(), t.app.GetSettings().ConnectionMode, t.appearanceDark()))
+	t.mu.Lock()
+	pulsing := t.pulsing
+	t.mu.Unlock()
+	if pulsing || len(idle) == 0 {
+		return
+	}
+	_ = mygo.App.Dock.SetIcon(idle)
 }
 
 func (t *TrayManager) Destroy() {
