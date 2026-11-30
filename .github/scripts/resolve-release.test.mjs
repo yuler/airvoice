@@ -76,14 +76,14 @@ test("auto release sets iosChanged=true when ios/ changes", () => {
   }
 });
 
-test("auto release skips docs, www, and Formula-only commits", () => {
+test("auto release skips docs and www-only commits", () => {
   const repo = createRepo();
   try {
     repo.commitFile("cli/main.go", "package main\n", "init");
     repo.run("tag", "v0.4.5");
     repo.commitFile("README.md", "# Airvoice\n", "📝 Update README");
     repo.commitFile("www/src/index.astro", "<div/>\n", "🎨 Update www");
-    repo.commitFile("Formula/airvoice.rb", "# formula\n", "🔖 [homebrew]: Update formula");
+    repo.commitFile("docs/notes.md", "# notes\n", "📝 Add docs note");
 
     const plan = resolveReleasePlan({ cwd: repo.dir, eventName: "workflow_run" });
     assert.equal(plan.skip, true);

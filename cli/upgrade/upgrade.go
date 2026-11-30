@@ -85,14 +85,8 @@ func Run(ctx context.Context, opts Options) error {
 		})
 	}
 
-	hint := UpgradeHint(execPath)
-
 	if opts.CheckOnly {
-		return printCheckStatus(out, current, target, hint, explicitVersion)
-	}
-
-	if IsHomebrewInstall(execPath) {
-		return fmt.Errorf("airvoice is installed via Homebrew; upgrade with:\n  brew upgrade airvoice")
+		return printCheckStatus(out, current, target, UpgradeCommand, explicitVersion)
 	}
 
 	if current == target {

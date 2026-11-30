@@ -28,16 +28,9 @@ Explore the detailed documentation to understand the project better:
 curl -fsSL https://airvoice.yuler.cc/install.sh | sh
 ```
 
-This installs the latest release binary to `~/.local/bin` and prints its version. To update later, run `airvoice upgrade` (or `airvoice upgrade --check` to check without installing).
+This installs the latest release binary to `~/.local/bin` and prints its version. To update later, run `airvoice upgrade` (or `airvoice upgrade --check` to check without installing). Set `AIRVOICE_NO_UPDATE_CHECK=1` to disable the daily background update check when running `airvoice`.
 
-Homebrew:
-
-```bash
-brew tap yuler/airvoice https://github.com/yuler/airvoice
-brew install airvoice
-```
-
-To update a Homebrew install, run `brew upgrade airvoice`. Set `AIRVOICE_NO_UPDATE_CHECK=1` to disable the daily background update check when running `airvoice`.
+If you previously installed Airvoice with Homebrew, run `brew uninstall airvoice` first, then reinstall with the curl script above. The Homebrew formula is no longer updated, and `airvoice upgrade` may overwrite the binary in the Cellar.
 
 ### Windows
 

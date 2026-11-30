@@ -16,14 +16,9 @@ curl -fsSL https://airvoice.yuler.cc/install.sh | sh
 
 脚本会下载最新的发布版，装到 `~/.local/bin`（root 则是 `/usr/local/bin`），并打印版本号。如果这个目录不在 `PATH` 里，按脚本提示加进去。
 
+如果之前用 Homebrew 安装过，请先运行 `brew uninstall airvoice`，再用上面的 curl 脚本重装。Homebrew 公式已不再更新，直接运行 `airvoice upgrade` 可能覆盖 Cellar 里的二进制。
+
 Windows 从 [GitHub Releases](https://github.com/yuler/airvoice/releases/latest) 下载 `airvoice-cli-windows-amd64.exe`，重命名为 `airvoice.exe` 后加入 `PATH`。
-
-已经在用 Homebrew 的话也可以：
-
-```bash
-brew tap yuler/airvoice https://github.com/yuler/airvoice
-brew install airvoice
-```
 
 ## 2. 启动服务器
 

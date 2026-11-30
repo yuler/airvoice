@@ -136,7 +136,7 @@ func TestRunUpgradeChecksumMismatchLeavesOriginalUntouched(t *testing.T) {
 	}
 }
 
-func TestRunUpgradeCheckOnlyAndHomebrewGuard(t *testing.T) {
+func TestRunUpgradeCheckOnlyAndUpToDate(t *testing.T) {
 	var downloads atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/releases/latest" {
@@ -152,12 +152,12 @@ func TestRunUpgradeCheckOnlyAndHomebrewGuard(t *testing.T) {
 	cachePath := filepath.Join(t.TempDir(), "update-check.json")
 	client := &Client{BaseURL: srv.URL, HTTPClient: srv.Client()}
 
-	// --check with update available on Homebrew install.
+	// --check with update available.
 	var out bytes.Buffer
 	err := Run(context.Background(), Options{
 		CurrentVersion: "0.4.7",
 		CheckOnly:      true,
-		ExecPath:       "/opt/homebrew/Cellar/airvoice/0.4.7/bin/airvoice",
+		ExecPath:       filepath.Join(t.TempDir(), "airvoice"),
 		CachePath:      cachePath,
 		Client:         client,
 		Out:            &out,
@@ -166,21 +166,8 @@ func TestRunUpgradeCheckOnlyAndHomebrewGuard(t *testing.T) {
 		t.Fatalf("check-only err: %v", err)
 	}
 	if !strings.Contains(out.String(), "Update available: v0.4.7 -> v0.4.8") ||
-		!strings.Contains(out.String(), "brew upgrade airvoice") {
+		!strings.Contains(out.String(), "airvoice upgrade") {
 		t.Fatalf("unexpected check-only output:\n%s", out.String())
-	}
-
-	// Full upgrade on Homebrew install refuses direct overwrite.
-	out.Reset()
-	err = Run(context.Background(), Options{
-		CurrentVersion: "0.4.7",
-		ExecPath:       "/opt/homebrew/Cellar/airvoice/0.4.7/bin/airvoice",
-		CachePath:      cachePath,
-		Client:         client,
-		Out:            &out,
-	})
-	if err == nil || !strings.Contains(err.Error(), "brew upgrade airvoice") {
-		t.Fatalf("expected Homebrew guard error, got %v", err)
 	}
 
 	// Already up to date skips download.
