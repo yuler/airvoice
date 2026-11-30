@@ -1,13 +1,7 @@
-import { ui, defaultLang, showDefaultLang } from './ui';
+import { ui, defaultLang, showDefaultLang, locales } from './ui';
 import type { Locale, UiKey } from './ui';
 
 export type { Locale, UiKey };
-
-export function getLangFromUrl(url: URL): Locale {
-  const [, lang] = url.pathname.split('/');
-  if (lang in ui) return lang as Locale;
-  return defaultLang;
-}
 
 export function useTranslations(lang: Locale) {
   return function t(key: UiKey): string {
@@ -38,14 +32,13 @@ export function stripLocaleFromPath(pathname: string): string {
   return parts.length > 0 ? `/${parts.join('/')}/` : '/';
 }
 
-export function getAlternateLocale(locale: Locale): Locale {
-  return locale === 'zh' ? 'en' : 'zh';
-}
+export type LocalePaths = Record<Locale, string>;
 
-/** Path to the same page in the other locale (for language toggle links). */
-export function getLangTogglePath(currentPath: string, locale: Locale): string {
+/** Path to the current page in every locale (for the language menu and hreflang links). */
+export function getLocalePaths(currentPath: string): LocalePaths {
   const subPath = stripLocaleFromPath(currentPath);
-  const other = getAlternateLocale(locale);
-  const translate = useTranslatedPath(other);
-  return translate(subPath, other);
+  const translate = useTranslatedPath(defaultLang);
+  return Object.fromEntries(
+    locales.map((locale) => [locale, translate(subPath, locale)]),
+  ) as LocalePaths;
 }

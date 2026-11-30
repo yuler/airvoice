@@ -2,20 +2,17 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Header from './react/Header';
 import Hero from './react/Hero';
-import Features from './react/Features';
-import WorksEverywhere from './react/WorksEverywhere';
-import Footer from './react/Footer';
-import GetStarted from './react/GetStarted';
 import HowItWorks from './react/HowItWorks';
-import IntroVideo from './react/IntroVideo';
-import { useTranslations, useTranslatedPath, getLangTogglePath } from '../i18n/utils';
+import Download from './react/Download';
+import Features from './react/Features';
+import Footer from './react/Footer';
+import { useTranslations, useTranslatedPath, getLocalePaths } from '../i18n/utils';
 import {
   headerMessages,
   heroMessages,
   howItWorksMessages,
-  getStartedMessages,
+  downloadMessages,
   featuresMessages,
-  worksEverywhereMessages,
   footerMessages,
 } from '../i18n/messages';
 import type { Locale } from '../i18n/ui';
@@ -23,31 +20,24 @@ import type { Locale } from '../i18n/ui';
 const lang = Astro.currentLocale as Locale;
 const t = useTranslations(lang);
 const path = useTranslatedPath(lang);
-const currentPath = Astro.url.pathname;
-const langToggle = getLangTogglePath(currentPath, lang);
 ---
 
 <BaseLayout title={t('meta.title')} description={t('meta.description')} lang={lang}>
   <Header
-    m={headerMessages(t, lang)}
+    m={headerMessages(t)}
     lang={lang}
     active="home"
     homeUrl={path('/')}
     docsUrl={path('/docs/background/')}
-    langTogglePath={langToggle}
+    localePaths={getLocalePaths(Astro.url.pathname)}
     client:load
   />
   <Hero m={heroMessages(t)} docsUrl={path('/docs/quick-start/')} client:load />
-  <IntroVideo title={t('intro.title')} label={t('intro.watch')} client:load />
-  <HowItWorks m={howItWorksMessages(t)} client:load />
-  <GetStarted
-    m={getStartedMessages(t)}
-    iosDocsUrl={`${path('/docs/quick-start/')}#ios`}
-    client:load
-  />
+  <HowItWorks m={howItWorksMessages(t)} />
+  <Download m={downloadMessages(t)} iosDocsUrl={`${path('/docs/quick-start/')}#ios`} client:load />
   <Features m={featuresMessages(t)} />
-  <WorksEverywhere m={worksEverywhereMessages(t)} />
   <Footer m={footerMessages(t)} paths={{
+    home: path('/'),
     docs: path('/docs/background/'),
     quickStart: path('/docs/quick-start/'),
     architecture: path('/docs/architecture/'),

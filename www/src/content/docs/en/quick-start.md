@@ -40,9 +40,11 @@ Choose your phone platform:
 
 ### iOS {#ios}
 
-We don't have an Apple Developer Account, so you build from source with your Mac. It's free — just a regular Apple ID. The app is **not on the App Store**.
+Install the beta from [TestFlight](https://testflight.apple.com/join/BUEW184x), then open Airvoice and scan the QR code from your terminal. The app is **not on the App Store**.
 
-**What you need:**
+Seats in the beta are limited. If it is full, build from source with your Mac instead. It's free — just a regular Apple ID.
+
+**What you need to build from source:**
 
 - Mac with **Xcode 15+** (free from Mac App Store)
 - Apple ID signed into Xcode

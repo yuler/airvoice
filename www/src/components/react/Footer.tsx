@@ -1,92 +1,72 @@
-import { ANDROID_APK_URL } from '../../lib/downloads';
+import { Logo } from './Logo';
+import { REPO_URL, RELEASES_URL } from '../../lib/downloads';
 import type { FooterMessages } from '../../i18n/messages';
 
 interface FooterProps {
   m: FooterMessages;
   paths: {
+    home: string;
     docs: string;
     quickStart: string;
     architecture: string;
   };
 }
 
-function SoundwaveIcon() {
+interface FooterLink {
+  href: string;
+  label: string;
+  external?: boolean;
+}
+
+function LinkColumn({ title, links }: { title: string; links: FooterLink[] }) {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M2 10v4" />
-      <path d="M6 6v12" />
-      <path d="M10 3v18" />
-      <path d="M14 6v12" />
-      <path d="M18 10v4" />
-      <path d="M22 12v0" />
-    </svg>
+    <div>
+      <h4 className="mb-3 text-xs font-semibold uppercase tracking-[0.08em] text-av-muted">{title}</h4>
+      <ul>
+        {links.map((link) => (
+          <li key={link.label}>
+            <a
+              href={link.href}
+              className="inline-flex min-h-9 items-center text-sm text-av-text-2 transition-colors hover:text-av-text"
+              {...(link.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+            >
+              {link.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
 export default function Footer({ m, paths }: FooterProps) {
-  const currentYear = new Date().getFullYear();
+  const product: FooterLink[] = [
+    { href: `${paths.home}#download`, label: m.downloadPc },
+    { href: `${paths.home}#download`, label: m.downloadMobile },
+    { href: RELEASES_URL, label: m.releases, external: true },
+  ];
+  const resources: FooterLink[] = [
+    { href: paths.docs, label: m.documentation },
+    { href: paths.quickStart, label: m.quickStart },
+    { href: paths.architecture, label: m.architecture },
+    { href: REPO_URL, label: 'GitHub', external: true },
+  ];
 
   return (
-    <footer className="border-t" style={{ backgroundColor: 'var(--background-secondary)', borderColor: 'var(--border-default)' }}>
-      <div className="mx-auto max-w-6xl px-4 md:px-6 py-12">
-        <div className="grid grid-cols-1 gap-10 sm:grid-cols-3">
-          <div className="order-2 sm:order-1">
-            <div className="flex items-center gap-2 mb-3" style={{ color: 'var(--primary-text)' }}>
-              <SoundwaveIcon />
-              <span className="font-semibold text-sm">Airvoice</span>
-            </div>
-            <p className="text-xs leading-relaxed" style={{ color: 'var(--muted-text)', maxWidth: '200px' }}>
-              {m.tagline}
-            </p>
-            <p className="mt-4 text-xs" style={{ color: 'var(--muted-text)' }}>
-              © {currentYear} Airvoice. {m.rights}
-            </p>
+    <footer className="bg-av-bg">
+      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-10 px-4 py-12 md:grid-cols-4 md:px-6">
+        <div className="order-last col-span-2 md:order-none">
+          <div className="flex items-center gap-2 text-av-text">
+            <Logo size={18} />
+            <span className="text-sm font-semibold">Airvoice</span>
           </div>
-          {/* Links Columns: 2 columns on mobile, spanning 2 columns on desktop */}
-          <div className="order-1 sm:order-2 grid grid-cols-2 gap-8 sm:col-span-2">
-            {/* Product Column */}
-            <div>
-              <h4 className="mb-4 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--muted-text)', letterSpacing: '0.08em' }}>
-                {m.product}
-              </h4>
-              <ul className="space-y-3">
-                {[
-                  { href: 'https://github.com/yuler/airvoice/releases/latest', label: m.downloadCli },
-                  { href: 'https://github.com/yuler/airvoice/releases/latest', label: m.downloadDesktop },
-                  { href: ANDROID_APK_URL, label: m.downloadApk },
-                  { href: 'https://github.com/yuler/airvoice/releases', label: m.releases },
-                ].map((l) => (
-                  <li key={l.label}>
-                    <a href={l.href} target="_blank" rel="noopener noreferrer" className="text-sm hover:underline transition-all" style={{ color: 'var(--secondary-text)' }}>
-                      {l.label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Resources Column */}
-            <div>
-              <h4 className="mb-4 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--muted-text)', letterSpacing: '0.08em' }}>
-                {m.resources}
-              </h4>
-              <ul className="space-y-3">
-                <li>
-                  <a href={paths.docs} className="text-sm hover:underline transition-all" style={{ color: 'var(--secondary-text)' }}>{m.documentation}</a>
-                </li>
-                <li>
-                  <a href={paths.quickStart} className="text-sm hover:underline transition-all" style={{ color: 'var(--secondary-text)' }}>{m.quickStart}</a>
-                </li>
-                <li>
-                  <a href={paths.architecture} className="text-sm hover:underline transition-all" style={{ color: 'var(--secondary-text)' }}>{m.architecture}</a>
-                </li>
-                <li>
-                  <a href="https://github.com/yuler/airvoice" target="_blank" rel="noopener noreferrer" className="text-sm hover:underline transition-all" style={{ color: 'var(--secondary-text)' }}>GitHub</a>
-                </li>
-              </ul>
-            </div>
-          </div>
+          <p className="mt-3 max-w-xs text-sm leading-relaxed text-av-text-2">{m.tagline}</p>
+          <p className="mt-4 text-xs text-av-muted">
+            © {new Date().getFullYear()} Airvoice. {m.rights}
+          </p>
         </div>
+        <LinkColumn title={m.product} links={product} />
+        <LinkColumn title={m.resources} links={resources} />
       </div>
     </footer>
   );
