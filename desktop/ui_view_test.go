@@ -64,7 +64,7 @@ func TestPersistFormKeepsAppearanceWhenPortIsInvalid(t *testing.T) {
 	if got.Theme != "dark" || got.Language != "en-US" || !got.AutoStart {
 		t.Fatalf("settings = %+v, want appearance saved beside the old port", got)
 	}
-	if got.Port != 7655 {
+	if got.Port != 7654 {
 		t.Fatalf("port = %d, want the previous port", got.Port)
 	}
 	if v.formErr != "invalid port" {

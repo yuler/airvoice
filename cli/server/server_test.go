@@ -261,3 +261,39 @@ func TestCheckPortAvailable(t *testing.T) {
 		t.Errorf("expected port %d to be occupied, got nil error", port)
 	}
 }
+
+func TestListenAvailable(t *testing.T) {
+	// Occupy a port and verify fallback increments to a higher free port.
+	occupied, err := net.Listen("tcp", ":0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer occupied.Close()
+	basePort := occupied.Addr().(*net.TCPAddr).Port
+
+	// Without fallback, must fail immediately.
+	if ln, _, err := ListenAvailable(basePort, false); err == nil {
+		ln.Close()
+		t.Fatalf("expected ListenAvailable(%d, false) to fail", basePort)
+	}
+
+	// With fallback, must pick a port > basePort within the search window.
+	ln, gotPort, err := ListenAvailable(basePort, true)
+	if err != nil {
+		t.Fatalf("ListenAvailable(%d, true) failed: %v", basePort, err)
+	}
+	defer ln.Close()
+	if gotPort <= basePort || gotPort >= basePort+DefaultPortSearchLimit {
+		t.Fatalf("gotPort = %d, want in (%d, %d)", gotPort, basePort, basePort+DefaultPortSearchLimit)
+	}
+
+	// Invalid ports must be rejected.
+	if ln, _, err := ListenAvailable(80, true); err == nil {
+		ln.Close()
+		t.Fatal("expected invalid low port to fail")
+	}
+	if ln, _, err := ListenAvailable(70000, true); err == nil {
+		ln.Close()
+		t.Fatal("expected invalid high port to fail")
+	}
+}

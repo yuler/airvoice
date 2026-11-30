@@ -372,7 +372,11 @@ func (v *DesktopView) renderStatusStrip(c *ui.Context, pal palette, str uiString
 		}
 	}
 
-	modeText := fmt.Sprintf("LAN :%d", settings.Port)
+	lanPort := status.Port
+	if lanPort <= 0 {
+		lanPort = settings.Port
+	}
+	modeText := fmt.Sprintf("LAN :%d", lanPort)
 	modeColor := pal.SecondaryText
 	if isRelay {
 		modeText = "Relay · E2E"
@@ -543,7 +547,7 @@ func (v *DesktopView) renderSettings(c *ui.Context, pal palette, str uiStrings) 
 			if v.formModeIdx == 0 {
 				ui.Column(c).FillWidth().Gap(6).Children(func() {
 					ui.Text(c, str.Port).FontSize(12).TextColor(pal.SecondaryText)
-					portIn := ui.TextInput(c, &v.formPort).FillWidth().Placeholder("7655")
+					portIn := ui.TextInput(c, &v.formPort).FillWidth().Placeholder("7654")
 					v.commitText(portIn, &v.portFocused)
 				})
 			} else {

@@ -44,16 +44,16 @@ func (a *App) ensurePaster() (paste.Paster, error) {
 	return created, nil
 }
 
-func (a *App) startActiveTransport() error {
+func (a *App) startActiveTransport(allowFallback bool) error {
 	a.mu.RLock()
 	mode := config.NormalizeConnectionMode(a.settings.ConnectionMode)
-	port := a.port
+	port := a.settings.Port
 	a.mu.RUnlock()
 
 	if mode == config.ModeRelay {
 		return a.startRelay()
 	}
-	return a.StartServer(port)
+	return a.startServer(port, allowFallback)
 }
 
 func (a *App) applyCredentials(newToken, newRelayKey string, disconnect bool) {
@@ -95,9 +95,20 @@ func (a *App) applyCredentials(newToken, newRelayKey string, disconnect bool) {
 }
 
 func (a *App) StartServer(port int) error {
-	if err := server.CheckPortAvailable(port); err != nil {
+	return a.startServer(port, false)
+}
+
+func (a *App) startServer(preferredPort int, allowFallback bool) error {
+	ln, port, err := server.ListenAvailable(preferredPort, allowFallback)
+	if err != nil {
 		return err
 	}
+	listenerOwned := true
+	defer func() {
+		if listenerOwned {
+			_ = ln.Close()
+		}
+	}()
 
 	a.mu.Lock()
 	if a.server != nil {
@@ -113,6 +124,10 @@ func (a *App) StartServer(port int) error {
 	a.mu.Unlock()
 	if a.tray != nil {
 		a.tray.UpdateStatus()
+	}
+	if port != preferredPort {
+		a.emitLog(fmt.Sprintf("[airvoice] port %d is in use, listening on %d instead", preferredPort, port))
+		a.emitPairingChanged()
 	}
 	a.notifyUI()
 
@@ -188,8 +203,9 @@ func (a *App) StartServer(port int) error {
 	a.mu.Unlock()
 	srv.SetToken(token)
 
+	listenerOwned = false
 	go func() {
-		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
 			a.mu.Lock()
 			if a.server == srv {
 				a.server = nil
