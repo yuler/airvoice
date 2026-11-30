@@ -104,13 +104,13 @@ func TestDockDotStaysPutWhileWaveformStretches(t *testing.T) {
 func TestTrayIconOmitsStatusDot(t *testing.T) {
 	img := decodePlate(t, trayIcon)
 	b := img.Bounds()
-	cx := int(statusDot.cx)
-	cy := int(statusDot.cy)
-	if cx < b.Min.X || cy < b.Min.Y || cx >= b.Max.X || cy >= b.Max.Y {
-		t.Fatalf("dot center outside tray icon: %d,%d", cx, cy)
+	if b.Dx() != trayCanvasSize || b.Dy() != trayCanvasSize {
+		t.Fatalf("tray icon size = %dx%d, want %dx%d", b.Dx(), b.Dy(), trayCanvasSize, trayCanvasSize)
 	}
-	_, _, _, a := img.At(cx, cy).RGBA()
-	if a != 0 {
+	// Tray is a procedural 72x72 waveform and does not sample logo.png,
+	// so logo status-dot coordinates do not apply. The top-right of the
+	// canvas should stay clear, as in TestDockIconRounded.
+	if _, _, _, a := img.At(b.Max.X-b.Dx()/5, b.Min.Y+b.Dy()/5).RGBA(); a != 0 {
 		t.Fatal("menu-bar icon should not draw the status dot")
 	}
 }

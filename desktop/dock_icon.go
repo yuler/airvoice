@@ -11,7 +11,17 @@ import (
 const (
 	dockCornerRatio = 0.22
 	dockInset       = 0.82
+
+	// Tray icon is rendered at 72x72 (4x of macOS 18pt menu bar height) using
+	// anti-aliased capsule geometry so the 5 waveform bars stay bold and crisp.
+	trayCanvasSize = 72
+	trayBarWidth   = 8.8
+	trayBarGap     = 6.0
+	trayMaxHeight  = 0.80
 )
+
+// Relative bar heights matching the Airvoice waveform logo proportions.
+var trayBarRatios = [5]float64{0.34, 0.66, 1.00, 0.58, 0.34}
 
 var (
 	logoSrc    *image.NRGBA
@@ -30,7 +40,7 @@ func init() {
 	scales := []float64{0.72, 0.86, 1, 1.18, 1, 0.86, 0.72, 1}
 	trayFrames = make([][]byte, len(scales))
 	for i, scale := range scales {
-		trayFrames[i] = trayFrame(logoSrc, scale)
+		trayFrames[i] = trayFrame(scale)
 	}
 	trayIcon = trayFrames[len(trayFrames)-1]
 	// LAN with the server stopped is gray, which is also the app's initial state.
@@ -56,28 +66,70 @@ func isInk(c color.NRGBA) bool {
 	return int(c.R)+int(c.G)+int(c.B) > 180
 }
 
-// trayFrame is the waveform in white on a clear background, stretched the same
-// way as the Dock frame so the menu bar can play the same pulse.
-func trayFrame(src *image.NRGBA, barScale float64) []byte {
+// trayFrame draws the 5 waveform bars as anti-aliased rounded capsules filling
+// the menu bar canvas (no dot, no dark plate padding), scaled vertically by
+// barScale for the incoming-message pulse animation.
+func trayFrame(barScale float64) []byte {
 	if barScale <= 0 {
 		barScale = 1
 	}
-	b := src.Bounds()
-	w, h := b.Dx(), b.Dy()
-	dst := image.NewNRGBA(image.Rect(0, 0, w, h))
-	for y := 0; y < h; y++ {
-		barY := h/2 + int(float64(y-h/2)/barScale)
-		if barY < 0 || barY >= h {
-			continue
-		}
-		for x := 0; x < w; x++ {
-			c := src.NRGBAAt(x, barY)
-			if isWaveformPixel(c, x, barY) {
-				dst.SetNRGBA(x, y, color.NRGBA{R: 255, G: 255, B: 255, A: 255})
+	const size = trayCanvasSize
+	dst := image.NewNRGBA(image.Rect(0, 0, size, size))
+
+	n := len(trayBarRatios)
+	totalW := float64(n)*trayBarWidth + float64(n-1)*trayBarGap
+	startX := (float64(size)-totalW)/2 + trayBarWidth/2
+	radius := trayBarWidth / 2
+	centerY := float64(size) / 2
+	maxHalfH := float64(size)/2 - 1.5
+
+	for y := 0; y < size; y++ {
+		py := float64(y) + 0.5
+		for x := 0; x < size; x++ {
+			px := float64(x) + 0.5
+			var cov float64
+			for i, ratio := range trayBarRatios {
+				cx := startX + float64(i)*(trayBarWidth+trayBarGap)
+				barH := float64(size) * trayMaxHeight * ratio * barScale
+				halfH := barH / 2
+				if halfH < radius {
+					halfH = radius
+				}
+				if halfH > maxHalfH {
+					halfH = maxHalfH
+				}
+				c := capsuleCoverage(px, py, cx, centerY-halfH+radius, centerY+halfH-radius, radius)
+				if c > cov {
+					cov = c
+				}
+			}
+			if cov > 0 {
+				a := uint8(math.Round(cov * 255))
+				if a > 0 {
+					dst.SetNRGBA(x, y, color.NRGBA{R: 255, G: 255, B: 255, A: a})
+				}
 			}
 		}
 	}
 	return encodePNG(dst)
+}
+
+func capsuleCoverage(px, py, cx, y0, y1, r float64) float64 {
+	cy := py
+	if cy < y0 {
+		cy = y0
+	} else if cy > y1 {
+		cy = y1
+	}
+	d := r - math.Hypot(px-cx, py-cy)
+	switch {
+	case d >= 0.5:
+		return 1
+	case d <= -0.5:
+		return 0
+	default:
+		return d + 0.5
+	}
 }
 
 // dockPlate draws the logo inside 82% of the tile so it matches other Dock icons.
