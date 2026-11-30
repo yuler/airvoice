@@ -30,6 +30,8 @@ curl -fsSL https://airvoice.yuler.cc/install.sh | sh
 
 This installs the latest release binary to `~/.local/bin` and prints its version. To update later, run `airvoice upgrade` (or `airvoice upgrade --check` to check without installing). Set `AIRVOICE_NO_UPDATE_CHECK=1` to disable the daily background update check when running `airvoice`.
 
+If you previously installed Airvoice with Homebrew, run `brew uninstall airvoice` first, then reinstall with the curl script above. The Homebrew formula is no longer updated, and `airvoice upgrade` may overwrite the binary in the Cellar.
+
 ### Windows
 
 Download `airvoice-cli-windows-amd64.exe` from [GitHub Releases](https://github.com/yuler/airvoice/releases), rename to `airvoice.exe`, and add to your PATH.

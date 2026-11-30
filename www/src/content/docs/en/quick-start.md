@@ -16,6 +16,8 @@ curl -fsSL https://airvoice.yuler.cc/install.sh | sh
 
 The script downloads the latest release into `~/.local/bin` (`/usr/local/bin` when run as root) and prints the version. If that directory is not on `PATH`, follow the hint it prints.
 
+If you previously installed Airvoice with Homebrew, run `brew uninstall airvoice` first, then reinstall with the curl script above. The Homebrew formula is no longer updated, and `airvoice upgrade` may overwrite the binary in the Cellar.
+
 On Windows, download `airvoice-cli-windows-amd64.exe` from [GitHub Releases](https://github.com/yuler/airvoice/releases/latest), rename it to `airvoice.exe`, and add it to `PATH`.
 
 ## 2. Start the Server
