@@ -14,7 +14,7 @@ Guidelines for coding agents working in this repository.
 
 ### Version & Release
 
-- **Single source of truth (Git tags)**: `vX.Y.Z` Git tags are the sole version source — do not keep a static `VERSION` file or duplicate versions in `package.json`, `wails.json`, `Info.plist`, or source constants. At build time, all platforms resolve the version via `AIRVOICE_VERSION` env override → highest `vX.Y.Z` Git tag → `0.0.0` fallback (`scripts/resolve-version.sh`, `scripts/lib.sh`, Android Gradle, Wails via `scripts/with-wails-version.sh`, www Vite define in `www/astro.config.mjs`).
+- **Single source of truth (Git tags)**: `vX.Y.Z` Git tags are the sole version source — do not keep a static `VERSION` file or duplicate versions in `package.json`, `Info.plist`, or source constants. At build time, all platforms resolve the version via `AIRVOICE_VERSION` env override → highest `vX.Y.Z` Git tag → `0.0.0` fallback (`scripts/resolve-version.sh`, `scripts/lib.sh`, Android Gradle, Go CLI/Desktop `-ldflags`, www Vite define in `www/astro.config.mjs`).
 - **Mobile build numbers**: iOS `CFBundleVersion` and Android `versionCode` are `major * 1000000 + minor * 1000 + patch` (minimum `1`).
 - **XcodeGen**: Never run `xcodegen` directly — `ios/project.yml` requires `APP_VERSION` / `APP_BUILD` from `load_app_version`. Always use `./scripts/ios-xcodegen.sh` (or `mise setup` / `mise ios:dev`).
 - **Automated trunk release**: Merging to `main` triggers `.github/workflows/release.yml` after `CI` succeeds to compute the next semver, tag `vX.Y.Z`, build/publish artifacts, and open the GitHub Release:

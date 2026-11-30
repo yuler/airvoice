@@ -45,7 +45,9 @@ func TestHubMultipleConnections(t *testing.T) {
 	if err := conn1.WriteMessage(websocket.TextMessage, ping); err != nil {
 		t.Fatal("conn1 should still be alive:", err)
 	}
-	var pong struct{ Type string `json:"type"` }
+	var pong struct {
+		Type string `json:"type"`
+	}
 	if err := conn1.ReadJSON(&pong); err != nil {
 		t.Fatal("conn1 read failed:", err)
 	}

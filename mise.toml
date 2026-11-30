@@ -1,7 +1,7 @@
 min_version = "2024.11.0"
 
 [tools]
-go = "1.25.0"
+go = "1.27.3"
 node = "24"
 gum = "0.17"
 swift = { version = "6.3", os = ["macos"] }
@@ -105,27 +105,23 @@ run = "rm -rf .build/ios build"
 description = "Build and install on a physical iOS device (macOS + Xcode)"
 run = "./scripts/ios-device.sh"
 
-# -- Desktop (Wails) --
-
-[tasks."desktop:install"]
-description = "Install Wails CLI"
-run = 'go install "github.com/wailsapp/wails/v2/cmd/wails@$(go list -m -f "{{.Version}}" github.com/wailsapp/wails/v2)"'
+# -- Desktop (MyGo Native UI) --
 
 [tasks."desktop:dev"]
 description = "Run desktop app in dev mode"
-run = "./scripts/with-wails-version.sh wails dev"
+run = 'CGO_ENABLED=0 go run -ldflags="-X main.version=$(./scripts/resolve-version.sh)" ./desktop'
 
 [tasks."desktop:build"]
 description = "Build desktop app"
-run = "./scripts/with-wails-version.sh wails build"
+run = 'CGO_ENABLED=0 go build -ldflags="-X main.version=$(./scripts/resolve-version.sh)" -o desktop/build/bin/Airvoice ./desktop'
 
 [tasks."desktop:build:prod"]
 description = "Build desktop app (production)"
-run = "./scripts/with-wails-version.sh wails build -production"
+run = 'CGO_ENABLED=0 go build -ldflags="-s -w -X main.version=$(./scripts/resolve-version.sh)" -o desktop/build/bin/Airvoice ./desktop'
 
 [tasks."desktop:clean"]
 description = "Clean desktop build outputs"
-run = "rm -rf build bin/dist"
+run = "rm -rf build release"
 dir = "./desktop"
 
 [tasks."desktop:test"]
