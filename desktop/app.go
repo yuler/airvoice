@@ -399,6 +399,7 @@ func (a *App) SaveSettings(s Settings) error {
 	oldMode := config.NormalizeConnectionMode(a.settings.ConnectionMode)
 	modeChanged := oldMode != mode
 	portChanged := a.settings.Port != s.Port
+	currentPort := a.port
 	relayChanged := a.settings.RelayURL != relayURL || a.settings.RelayAuthKey != relayAuthKey
 	wasRunning := a.server != nil || a.relayClient != nil
 	theme := config.NormalizeTheme(s.Theme)
@@ -407,7 +408,10 @@ func (a *App) SaveSettings(s Settings) error {
 	}
 	a.mu.RUnlock()
 
-	if mode == config.ModeLAN && portChanged {
+	// Skip the pre-check when this process already owns s.Port (e.g. after
+	// ephemeral startup fallback). CheckPortAvailable would otherwise
+	// false-positive and block saving the already-advertised LAN port.
+	if mode == config.ModeLAN && portChanged && s.Port != currentPort {
 		if err := server.CheckPortAvailable(s.Port); err != nil {
 			return fmt.Errorf("port %d is already in use: %w", s.Port, err)
 		}

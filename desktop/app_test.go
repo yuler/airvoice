@@ -678,6 +678,19 @@ func TestDesktopStartupPortFallbackIsEphemeral(t *testing.T) {
 		t.Fatalf("SaveSettings(language only) failed while on fallback port: %v", err)
 	}
 
+	// Persisting the already-advertised fallback port must succeed even though
+	// this process currently occupies it.
+	if err := app.SaveSettings(Settings{
+		Port:           status.Port,
+		Language:       "en-US",
+		ConnectionMode: config.ModeLAN,
+	}); err != nil {
+		t.Fatalf("SaveSettings(advertised fallback port %d) failed: %v", status.Port, err)
+	}
+	if got := app.GetSettings().Port; got != status.Port {
+		t.Fatalf("settings.Port = %d after persisting advertised port, want %d", got, status.Port)
+	}
+
 	// Explicitly changing to another occupied port must fail fast.
 	occupied2, err := net.Listen("tcp", ":0")
 	if err != nil {
