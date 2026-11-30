@@ -44,10 +44,14 @@ airvoice-release-secrets.env
 .env
 *.p8
 
-# Desktop frontend
+# Desktop
+.mygo/
+desktop/.mygo/
 desktop/airvoice
 desktop/desktop
 desktop/build/
+desktop/release/
+mygo-update.key
 desktop/frontend/node_modules
 desktop/frontend/dist
 desktop/frontend/wailsjs/

@@ -4,6 +4,8 @@ const HAS_RELEASE = VERSION.length > 0 && VERSION !== '0.0.0';
 const TAG = `v${VERSION}`;
 const BASE = `https://github.com/yuler/airvoice/releases/download/${TAG}`;
 export const RELEASES = 'https://github.com/yuler/airvoice/releases/latest';
+export const DESKTOP_INSTALL_SH_COMMAND =
+  'curl -fsSL https://github.com/yuler/airvoice/releases/latest/download/install.sh | sh';
 export const ANDROID_APK_URL = HAS_RELEASE
   ? `${BASE}/airvoice-android-${VERSION}.apk`
   : RELEASES;
@@ -84,11 +86,11 @@ export function getDesktopDownloadUrl(os: DesktopOS): string {
   if (!HAS_RELEASE) return RELEASES;
   switch (os) {
     case 'macos':
-      return `${BASE}/Airvoice-Desktop-${VERSION}-macOS.zip`;
+      return `${BASE}/airvoice-${VERSION}.dmg`;
     case 'linux':
-      return `${BASE}/Airvoice-Desktop-${VERSION}-Linux-x86_64.AppImage`;
+      return `${BASE}/airvoice_${VERSION}_amd64.deb`;
     default:
-      return `${BASE}/Airvoice-Desktop-${VERSION}-Windows.zip`;
+      return `${BASE}/airvoice-setup-${VERSION}-amd64.exe`;
   }
 }
 
@@ -97,22 +99,24 @@ export function getDownloadUrls(iosDocsUrl = 'docs/quick-start/#ios'): DownloadU
 
   let cli = RELEASES;
   let desktop = HAS_RELEASE
-    ? `${BASE}/Airvoice-Desktop-${VERSION}-Windows.zip`
-    : RELEASES; // Default to Windows ZIP
+    ? `${BASE}/airvoice-setup-${VERSION}-amd64.exe`
+    : RELEASES; // Default to Windows installer
   let mobile = RELEASES;
 
   if (HAS_RELEASE) {
     if (isWindows) {
       cli = `${BASE}/airvoice-cli-windows-amd64.exe`;
-      desktop = `${BASE}/Airvoice-Desktop-${VERSION}-Windows.zip`;
+      desktop = `${BASE}/airvoice-setup-${VERSION}-amd64.exe`;
     } else if (isMac) {
       cli = isARM
         ? `${BASE}/airvoice-cli-darwin-arm64`
         : `${BASE}/airvoice-cli-darwin-amd64`;
-      desktop = `${BASE}/Airvoice-Desktop-${VERSION}-macOS.zip`;
+      desktop = `${BASE}/airvoice-${VERSION}.dmg`;
     } else if (isLinux) {
       cli = `${BASE}/airvoice-cli-linux-amd64`;
-      desktop = `${BASE}/Airvoice-Desktop-${VERSION}-Linux-x86_64.AppImage`;
+      desktop = isARM
+        ? `${BASE}/airvoice_${VERSION}_arm64.deb`
+        : `${BASE}/airvoice_${VERSION}_amd64.deb`;
     }
   }
 

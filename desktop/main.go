@@ -21,7 +21,12 @@ func main() {
 
 	mygo.Use(updater.Plugin)
 
-	view := NewDesktopView(app, version)
+	appVersion := mygo.App.Version()
+	if appVersion == "" || appVersion == "0.0.0" {
+		appVersion = version
+	}
+
+	view := NewDesktopView(app, appVersion)
 	mygo.Theme.SetSource(mygo.ThemeSource(view.Theme()))
 	tray := NewTrayManager(app)
 	app.tray = tray

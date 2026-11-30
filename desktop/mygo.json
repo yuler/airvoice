@@ -1,0 +1,26 @@
+{
+  "name": "Airvoice",
+  "slug": "airvoice",
+  "identifier": "cc.yuler.airvoice.desktop",
+  "copyright": "© 2026 Yuler",
+  "license": "MIT",
+  "out": "build",
+  "updates": {
+    "publicKey": "0wu+A8StWlgM3Kjy/oIvjGwbObu81iYDAMyNIcL7EBM=",
+    "github": "yuler/airvoice"
+  },
+  "macos": {
+    "minimumSystemVersion": "13.0",
+    "dmgTitle": "Airvoice",
+    "infoPlist": {
+      "LSApplicationCategoryType": "public.app-category.productivity"
+    }
+  },
+  "linux": {
+    "maintainer": "Yuler <https://github.com/yuler>",
+    "comment": "Speak to your PC — bridge phone voice input to your desktop",
+    "categories": ["Utility"],
+    "webview": false,
+    "formats": ["deb", "rpm"]
+  }
+}
