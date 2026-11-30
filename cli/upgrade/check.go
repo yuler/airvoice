@@ -83,7 +83,7 @@ func StartBackgroundCheck(ctx context.Context, opts BackgroundOptions) <-chan st
 	if client == nil {
 		client = NewClient("airvoice/" + current)
 	}
-	hint := UpgradeHint(opts.ExecPath)
+	hint := UpgradeCommand
 
 	lastNotified := ""
 	var initialDelay time.Duration

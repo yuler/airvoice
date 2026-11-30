@@ -1,10 +1,6 @@
 package upgrade
 
-import (
-	"os"
-	"path/filepath"
-	"testing"
-)
+import "testing"
 
 func TestParseAndCompare(t *testing.T) {
 	valid := []struct {
@@ -72,55 +68,5 @@ func TestAssetName(t *testing.T) {
 	}
 	if _, err := AssetName("freebsd", "amd64"); err == nil {
 		t.Fatal("expected error for unsupported freebsd/amd64")
-	}
-}
-
-func TestHomebrewDetection(t *testing.T) {
-	brewPaths := []string{
-		"/opt/homebrew/Cellar/airvoice/0.4.8/bin/airvoice",
-		"/usr/local/Cellar/airvoice/0.4.8/bin/airvoice",
-		"/home/linuxbrew/.linuxbrew/Cellar/airvoice/0.4.8/bin/airvoice",
-	}
-	for _, p := range brewPaths {
-		if !IsHomebrewPath(p) {
-			t.Fatalf("expected Homebrew path for %q", p)
-		}
-		if got := UpgradeHint(p); got != "brew upgrade airvoice" {
-			t.Fatalf("UpgradeHint(%q) = %q, want brew upgrade airvoice", p, got)
-		}
-	}
-
-	nonBrewPaths := []string{
-		"/usr/local/bin/airvoice",
-		"/home/user/.local/bin/airvoice",
-		`C:\Users\user\bin\airvoice.exe`,
-	}
-	for _, p := range nonBrewPaths {
-		if IsHomebrewPath(p) {
-			t.Fatalf("did not expect Homebrew path for %q", p)
-		}
-		if got := UpgradeHint(p); got != "airvoice upgrade" {
-			t.Fatalf("UpgradeHint(%q) = %q, want airvoice upgrade", p, got)
-		}
-	}
-
-	// Verify symlink resolution detects /opt/homebrew/bin/airvoice -> .../Cellar/airvoice/...
-	root := t.TempDir()
-	cellarBin := filepath.Join(root, "Cellar", "airvoice", "0.4.8", "bin", "airvoice")
-	if err := os.MkdirAll(filepath.Dir(cellarBin), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(cellarBin, []byte("bin"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	linkPath := filepath.Join(root, "bin", "airvoice")
-	if err := os.MkdirAll(filepath.Dir(linkPath), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(cellarBin, linkPath); err != nil {
-		t.Skipf("symlink creation not permitted in this environment: %v", err)
-	}
-	if !IsHomebrewInstall(linkPath) {
-		t.Fatalf("expected symlink %q -> %q to be detected as Homebrew", linkPath, cellarBin)
 	}
 }

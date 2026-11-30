@@ -18,13 +18,6 @@ curl -fsSL https://airvoice.yuler.cc/install.sh | sh
 
 Windows 从 [GitHub Releases](https://github.com/yuler/airvoice/releases/latest) 下载 `airvoice-cli-windows-amd64.exe`，重命名为 `airvoice.exe` 后加入 `PATH`。
 
-已经在用 Homebrew 的话也可以：
-
-```bash
-brew tap yuler/airvoice https://github.com/yuler/airvoice
-brew install airvoice
-```
-
 ## 2. 启动服务器
 
 ```bash

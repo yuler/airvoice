@@ -18,13 +18,6 @@ The script downloads the latest release into `~/.local/bin` (`/usr/local/bin` wh
 
 On Windows, download `airvoice-cli-windows-amd64.exe` from [GitHub Releases](https://github.com/yuler/airvoice/releases/latest), rename it to `airvoice.exe`, and add it to `PATH`.
 
-Homebrew also works:
-
-```bash
-brew tap yuler/airvoice https://github.com/yuler/airvoice
-brew install airvoice
-```
-
 ## 2. Start the Server
 
 ```bash

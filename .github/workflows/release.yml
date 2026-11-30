@@ -118,7 +118,7 @@ jobs:
     secrets: inherit
 
   publish:
-    name: Tag, Release & Homebrew
+    name: Tag & Release
     needs: [plan, cli, desktop, android, ios]
     if: >-
       always() &&
@@ -197,86 +197,6 @@ jobs:
               --generate-notes \
               artifacts/*
           fi
-
-      - name: Update Homebrew formula
-        env:
-          VERSION_NUM: ${{ needs.plan.outputs.version }}
-        run: |
-          SHA256_ARM64=$(sha256sum artifacts/airvoice-cli-darwin-arm64 | cut -d' ' -f1)
-          SHA256_AMD64=$(sha256sum artifacts/airvoice-cli-darwin-amd64 | cut -d' ' -f1)
-          SHA256_LINUX_ARM64=$(sha256sum artifacts/airvoice-cli-linux-arm64 | cut -d' ' -f1)
-          SHA256_LINUX_AMD64=$(sha256sum artifacts/airvoice-cli-linux-amd64 | cut -d' ' -f1)
-
-          git fetch origin main
-          git checkout -B main origin/main
-
-          mkdir -p Formula
-          cat > Formula/airvoice.rb << 'FORMULA_EOF'
-          class Airvoice < Formula
-            desc "Voice-to-text CLI for Airvoice"
-            homepage "https://github.com/yuler/airvoice"
-            version "__VERSION__"
-            license "MIT"
-
-            on_macos do
-              if Hardware::CPU.arm?
-                url "https://github.com/yuler/airvoice/releases/download/v__VERSION__/airvoice-cli-darwin-arm64"
-                sha256 "__SHA256_ARM64__"
-              else
-                url "https://github.com/yuler/airvoice/releases/download/v__VERSION__/airvoice-cli-darwin-amd64"
-                sha256 "__SHA256_AMD64__"
-              end
-            end
-
-            on_linux do
-              if Hardware::CPU.arm?
-                url "https://github.com/yuler/airvoice/releases/download/v__VERSION__/airvoice-cli-linux-arm64"
-                sha256 "__SHA256_LINUX_ARM64__"
-              else
-                url "https://github.com/yuler/airvoice/releases/download/v__VERSION__/airvoice-cli-linux-amd64"
-                sha256 "__SHA256_LINUX_AMD64__"
-              end
-            end
-
-            def install
-              if OS.mac?
-                binary = Hardware::CPU.arm? ? "airvoice-cli-darwin-arm64" : "airvoice-cli-darwin-amd64"
-              else
-                binary = Hardware::CPU.arm? ? "airvoice-cli-linux-arm64" : "airvoice-cli-linux-amd64"
-              end
-              bin.install binary => "airvoice"
-            end
-
-            test do
-              assert_match "airvoice", shell_output("#{bin}/airvoice version")
-            end
-          end
-          FORMULA_EOF
-
-          sed -i "s/__VERSION__/${VERSION_NUM}/g" Formula/airvoice.rb
-          sed -i "s/__SHA256_ARM64__/${SHA256_ARM64}/g" Formula/airvoice.rb
-          sed -i "s/__SHA256_AMD64__/${SHA256_AMD64}/g" Formula/airvoice.rb
-          sed -i "s/__SHA256_LINUX_ARM64__/${SHA256_LINUX_ARM64}/g" Formula/airvoice.rb
-          sed -i "s/__SHA256_LINUX_AMD64__/${SHA256_LINUX_AMD64}/g" Formula/airvoice.rb
-
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add Formula/airvoice.rb
-          if git diff --cached --quiet; then
-            echo "No changes to Formula/airvoice.rb"
-            exit 0
-          fi
-          git commit -m "🔖 [homebrew]: Update formula to ${VERSION_NUM} [skip release]"
-
-          for attempt in 1 2 3; do
-            if git push origin main; then
-              exit 0
-            fi
-            echo "Push failed (attempt ${attempt}); rebasing onto origin/main..."
-            git pull --rebase origin main
-          done
-          echo "::error::Failed to push Formula/airvoice.rb after 3 attempts"
-          exit 1
 
       - name: Trigger WWW Deploy
         env:

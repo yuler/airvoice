@@ -73,7 +73,7 @@ func TestBackgroundCheckUsesFreshCacheWithoutNetwork(t *testing.T) {
 	var got []notice
 	done := StartBackgroundCheck(ctx, BackgroundOptions{
 		CurrentVersion: "0.4.7",
-		ExecPath:       "/opt/homebrew/Cellar/airvoice/0.4.7/bin/airvoice",
+		ExecPath:       "/home/user/.local/bin/airvoice",
 		CachePath:      cachePath,
 		Interval:       24 * time.Hour,
 		Client:         &Client{BaseURL: srv.URL, HTTPClient: srv.Client()},
@@ -89,7 +89,7 @@ func TestBackgroundCheckUsesFreshCacheWithoutNetwork(t *testing.T) {
 	if hits.Load() != 0 {
 		t.Fatalf("fresh cache should not hit network, hits=%d", hits.Load())
 	}
-	if len(got) != 1 || got[0] != (notice{"0.4.7", "0.4.8", "brew upgrade airvoice"}) {
+	if len(got) != 1 || got[0] != (notice{"0.4.7", "0.4.8", "airvoice upgrade"}) {
 		t.Fatalf("got notices %+v", got)
 	}
 }

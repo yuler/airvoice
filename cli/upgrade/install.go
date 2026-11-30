@@ -3,8 +3,10 @@ package upgrade
 import (
 	"fmt"
 	"path/filepath"
-	"strings"
 )
+
+// UpgradeCommand is the recommended command to upgrade an existing CLI install.
+const UpgradeCommand = "airvoice upgrade"
 
 // AssetName returns the GitHub Release asset filename for the given platform.
 func AssetName(goos, goarch string) (string, error) {
@@ -32,29 +34,4 @@ func ResolveExecutablePath(execPath string) string {
 		return execPath
 	}
 	return resolved
-}
-
-// IsHomebrewPath reports whether path points inside a Homebrew Cellar for airvoice.
-func IsHomebrewPath(path string) bool {
-	if path == "" {
-		return false
-	}
-	normalized := strings.ToLower(filepath.ToSlash(path))
-	return strings.Contains(normalized, "/cellar/airvoice/")
-}
-
-// IsHomebrewInstall reports whether execPath or its symlink target lives in Homebrew Cellar.
-func IsHomebrewInstall(execPath string) bool {
-	if IsHomebrewPath(execPath) {
-		return true
-	}
-	return IsHomebrewPath(ResolveExecutablePath(execPath))
-}
-
-// UpgradeHint returns the recommended upgrade command for the current installation.
-func UpgradeHint(execPath string) string {
-	if IsHomebrewInstall(execPath) {
-		return "brew upgrade airvoice"
-	}
-	return "airvoice upgrade"
 }

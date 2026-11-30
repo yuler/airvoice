@@ -8,8 +8,7 @@ export const INSTALL_FRAMES = sec(3.5);
 
 type Token = [string, string?];
 const LINES: Token[][] = [
-  [['$ ', color.terminalDim], ['brew tap '], ['yuler/airvoice ', '#93c5fd'], ['https://github.com/yuler/airvoice', '#86efac']],
-  [['$ ', color.terminalDim], ['brew install '], ['airvoice', '#93c5fd']],
+  [['$ ', color.terminalDim], ['curl ', '#93c5fd'], ['-fsSL '], ['https://airvoice.yuler.cc/install.sh', '#86efac'], [' | sh']],
   [['$ ', color.terminalDim], ['airvoice', '#93c5fd']]
 ];
 const CHARS_PER_FRAME = 1.1;
