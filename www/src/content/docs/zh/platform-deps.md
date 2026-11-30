@@ -9,16 +9,15 @@ order: 5
 - **相机权限**：配对扫码时需要相机权限。
 - **APK 安装**：从 [GitHub Releases](https://github.com/yuler/airvoice/releases/latest) 下载安装。如系统提示，请允许安装未知来源应用。
 
-## Desktop（Linux AppImage）
+## Desktop（Linux）
 
-优先从 [GitHub Releases](https://github.com/yuler/airvoice/releases/latest) 下载 `Airvoice-Desktop-*-Linux-x86_64.AppImage`。AppImage 已打包 WebKitGTK，**不需要**系统安装 `webkit2gtk-4.0` / `webkit2gtk-4.1`。
-
-赋予可执行权限后运行：
+Desktop 版基于 MyGo Native UI（仅依赖 GTK 3，**不需要** WebKitGTK）。可直接运行一键安装脚本（支持应用内自动更新）：
 
 ```bash
-chmod +x Airvoice-Desktop-*-Linux-x86_64.AppImage
-./Airvoice-Desktop-*-Linux-x86_64.AppImage
+curl -fsSL https://github.com/yuler/airvoice/releases/latest/download/install.sh | sh
 ```
+
+也可以从 [GitHub Releases](https://github.com/yuler/airvoice/releases/latest) 下载 `.deb`、`.rpm` 或 `.tar.gz` 安装包。
 
 使用 Desktop 或 CLI 时，剪贴板 / 模拟按键仍需要下方 X11 或 Wayland 工具。
 

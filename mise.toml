@@ -108,20 +108,20 @@ run = "./scripts/ios-device.sh"
 # -- Desktop (MyGo Native UI) --
 
 [tasks."desktop:dev"]
-description = "Run desktop app in dev mode"
-run = 'CGO_ENABLED=0 go run -ldflags="-X main.version=$(./scripts/resolve-version.sh)" ./desktop'
+description = "Run desktop app in dev mode (MyGo live reload)"
+run = "go tool mygo dev desktop"
 
 [tasks."desktop:build"]
-description = "Build desktop app"
-run = 'CGO_ENABLED=0 go build -ldflags="-X main.version=$(./scripts/resolve-version.sh)" -o desktop/build/bin/Airvoice ./desktop'
+description = "Build desktop app for current platform with MyGo"
+run = "./desktop/scripts/mygo-build.sh -skip-dmg -skip-installer"
 
 [tasks."desktop:build:prod"]
-description = "Build desktop app (production)"
-run = 'CGO_ENABLED=0 go build -ldflags="-s -w -X main.version=$(./scripts/resolve-version.sh)" -o desktop/build/bin/Airvoice ./desktop'
+description = "Build production desktop installer for current platform with MyGo"
+run = "./desktop/scripts/mygo-build.sh"
 
 [tasks."desktop:clean"]
 description = "Clean desktop build outputs"
-run = "rm -rf build release"
+run = "rm -rf build release .mygo"
 dir = "./desktop"
 
 [tasks."desktop:test"]

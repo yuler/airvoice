@@ -25,7 +25,7 @@ mise install
 ```
 airvoice/
 ├── cli/          # Go CLI — WebSocket 服务器 + 按键注入
-├── desktop/      # 桌面应用（Wails）
+├── desktop/      # 桌面应用（MyGo Native UI）
 ├── android/      # Android Kotlin/Compose 应用
 ├── ios/          # iOS SwiftUI 应用
 ├── www/          # 文档站点（Astro）

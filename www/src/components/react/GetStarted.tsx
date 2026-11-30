@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { ArrowSquareOut, CheckCircle, Copy } from '@phosphor-icons/react';
 import {
+  DESKTOP_INSTALL_SH_COMMAND,
   getDownloadUrls,
   getDesktopDownloadUrl,
   getDesktopOS,
@@ -186,6 +187,33 @@ export default function GetStarted({ m, iosDocsUrl }: GetStartedProps) {
                 })}
               </div>
               <p className="text-sm leading-relaxed text-kumo-subtle">{m.desktopDesc}</p>
+              {(desktopOS === 'macos' || desktopOS === 'linux') && (
+                <div className="space-y-1.5">
+                  <div
+                    className="flex items-center gap-2 rounded-lg p-2"
+                    style={{ backgroundColor: 'var(--color-kumo-control, #fafafa)', border: '1px solid var(--color-kumo-hairline, #eaeaea)' }}
+                  >
+                    <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-xs text-kumo-default" style={{ scrollbarWidth: 'none' }}>
+                      {DESKTOP_INSTALL_SH_COMMAND}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => copyCommand(DESKTOP_INSTALL_SH_COMMAND)}
+                      aria-label={copiedCommand === DESKTOP_INSTALL_SH_COMMAND ? m.copied : m.copyCommand}
+                      className="inline-flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md border border-kumo-hairline text-kumo-subtle transition-colors hover:bg-kumo-canvas hover:text-kumo-default cursor-pointer"
+                    >
+                      {copiedCommand === DESKTOP_INSTALL_SH_COMMAND ? (
+                        <CheckCircle size={15} weight="fill" style={{ color: 'var(--status-success, #28a948)' }} />
+                      ) : (
+                        <Copy size={14} />
+                      )}
+                    </button>
+                  </div>
+                  {desktopOS === 'macos' && (
+                    <p className="text-xs leading-relaxed text-kumo-subtle">{m.desktopMacosInstallHint}</p>
+                  )}
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-2">
                 <a
                   href={desktopDownloadUrl}

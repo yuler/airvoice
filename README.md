@@ -86,7 +86,13 @@ mise run menu
 
 ### 3. Desktop GUI (Optional)
 
-On Linux, prefer the self-contained AppImage from [GitHub Releases](https://github.com/yuler/airvoice/releases/latest) (`Airvoice-Desktop-*-Linux-x86_64.AppImage`) — it bundles WebKitGTK, so you do not need system `webkit2gtk`.
+Install the prebuilt Desktop app on macOS or Linux with the MyGo install script (verifies signature, skips macOS Gatekeeper quarantine, and enables in-app updates):
+
+```bash
+curl -fsSL https://github.com/yuler/airvoice/releases/latest/download/install.sh | sh
+```
+
+Or download platform installers (`.dmg`, Windows `.exe`, Linux `.deb` / `.rpm` / `.tar.gz`) directly from [GitHub Releases](https://github.com/yuler/airvoice/releases/latest).
 
 For a native GUI instead of CLI (dev / from source):
 

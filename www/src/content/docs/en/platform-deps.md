@@ -9,16 +9,15 @@ order: 5
 - **Camera permission**: Required for QR code scanning during pairing.
 - **Install from APK**: Download from [GitHub Releases](https://github.com/yuler/airvoice/releases/latest). Allow installation from unknown sources if prompted.
 
-## Desktop (Linux AppImage)
+## Desktop (Linux)
 
-Prefer the `Airvoice-Desktop-*-Linux-x86_64.AppImage` from [GitHub Releases](https://github.com/yuler/airvoice/releases/latest). It bundles WebKitGTK, so you do **not** need system `webkit2gtk-4.0` / `webkit2gtk-4.1` for the Desktop app.
-
-Make it executable and run:
+The Desktop app uses MyGo Native UI (GTK 3 only — **no** WebKitGTK required). Install with the one-line script (enables in-app auto-updates):
 
 ```bash
-chmod +x Airvoice-Desktop-*-Linux-x86_64.AppImage
-./Airvoice-Desktop-*-Linux-x86_64.AppImage
+curl -fsSL https://github.com/yuler/airvoice/releases/latest/download/install.sh | sh
 ```
+
+Or download `.deb`, `.rpm`, or `.tar.gz` packages from [GitHub Releases](https://github.com/yuler/airvoice/releases/latest).
 
 Clipboard / paste automation still needs the X11 or Wayland tools below when using Desktop or CLI.
 

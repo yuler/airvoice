@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       version:
-        description: 'Release version without leading v (e.g. 0.4.6)'
+        description: 'Release version without leading v (e.g. 0.5.6)'
         required: true
         type: string
       ref:
@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Optional version override (e.g. 0.4.6)'
+        description: 'Optional version override (e.g. 0.5.6)'
         required: false
         type: string
         default: ''
@@ -28,21 +28,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: darwin
+          - name: macos
             runner: macos-latest
-            arch: arm64
-            artifact: macOS
-          - platform: linux
+            platforms: darwin/universal
+          - name: linux-windows
             runner: ubuntu-24.04
-            arch: amd64
-            artifact: Linux
-          - platform: windows
-            runner: windows-latest
-            arch: amd64
-            artifact: Windows
+            platforms: windows/amd64,linux/amd64,linux/arm64
 
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
         with:
@@ -55,11 +49,11 @@ jobs:
           go-version-file: 'go.mod'
           cache-dependency-path: go.sum
 
-      - name: Install Linux AppImage helper
-        if: matrix.platform == 'linux'
+      - name: Install NSIS (for Windows installer)
+        if: matrix.name == 'linux-windows'
         run: |
           sudo apt-get update -o Acquire::Retries=3 -o Acquire::http::Timeout=10 -o Acquire::https::Timeout=10
-          sudo apt-get install -y desktop-file-utils
+          sudo apt-get install -y nsis
 
       - name: Determine version
         id: version
@@ -81,104 +75,110 @@ jobs:
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
-      - name: Build (${{ matrix.artifact }})
+      - name: Configure macOS signing and notarization (optional)
+        if: matrix.name == 'macos'
         shell: bash
         env:
-          VERSION: ${{ steps.version.outputs.version }}
-          PLATFORM: ${{ matrix.platform }}
-          ARCH: ${{ matrix.arch }}
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: |
           set -euo pipefail
-          mkdir -p desktop/build/bin
-          OUT="desktop/build/bin/Airvoice"
-          LDFLAGS="-s -w -X main.version=${VERSION}"
-          if [ "$PLATFORM" = "windows" ]; then
-            OUT="desktop/build/bin/Airvoice.exe"
-            LDFLAGS="${LDFLAGS} -H=windowsgui"
+          if [ -z "${MACOS_CERTIFICATE}" ]; then
+            echo "MACOS_CERTIFICATE not configured; building with MyGo ad-hoc signing."
+            exit 0
           fi
-          CGO_ENABLED=0 GOOS="${PLATFORM}" GOARCH="${ARCH}" \
-            go build -ldflags="${LDFLAGS}" -o "${OUT}" ./desktop
 
-      - name: Package macOS app bundle
-        if: matrix.platform == 'darwin'
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(openssl rand -base64 24)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+
+          echo "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" \
+            -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain"
+          security list-keychains -d user -s "$keychain" login.keychain
+
+          identity="${MACOS_SIGNING_IDENTITY}"
+          if [ -z "$identity" ]; then
+            identity="$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -n 1)"
+          fi
+          if [ -z "$identity" ]; then
+            echo "::error::MACOS_CERTIFICATE was provided, but no Developer ID Application identity was found." >&2
+            exit 1
+          fi
+          echo "MACOS_SIGNING_IDENTITY=${identity}" >> "$GITHUB_ENV"
+
+          if [ -n "${APP_STORE_CONNECT_API_KEY_BASE64}" ] && [ -n "${APP_STORE_CONNECT_KEY_ID}" ] && [ -n "${APP_STORE_CONNECT_ISSUER_ID}" ]; then
+            key_path="$RUNNER_TEMP/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
+            echo "$APP_STORE_CONNECT_API_KEY_BASE64" | base64 --decode > "$key_path"
+            xcrun notarytool store-credentials notary --keychain "$keychain" \
+              --key "$key_path" \
+              --key-id "$APP_STORE_CONNECT_KEY_ID" \
+              --issuer "$APP_STORE_CONNECT_ISSUER_ID"
+            rm -f "$key_path"
+            echo "NOTARY_KEYCHAIN_PROFILE=notary" >> "$GITHUB_ENV"
+            echo "NOTARY_KEYCHAIN=${keychain}" >> "$GITHUB_ENV"
+          elif [ -n "${APPLE_ID}" ] && [ -n "${APPLE_TEAM_ID}" ] && [ -n "${APPLE_APP_PASSWORD}" ]; then
+            xcrun notarytool store-credentials notary --keychain "$keychain" \
+              --apple-id "$APPLE_ID" \
+              --team-id "$APPLE_TEAM_ID" \
+              --password "$APPLE_APP_PASSWORD"
+            echo "NOTARY_KEYCHAIN_PROFILE=notary" >> "$GITHUB_ENV"
+            echo "NOTARY_KEYCHAIN=${keychain}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build with MyGo (${{ matrix.platforms }})
         shell: bash
-        working-directory: desktop
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          AIRVOICE_VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         run: |
           set -euo pipefail
-          mkdir -p release build/bin/Airvoice.app/Contents/MacOS build/bin/Airvoice.app/Contents/Resources
-          cp build/bin/Airvoice build/bin/Airvoice.app/Contents/MacOS/Airvoice
-          cat > build/bin/Airvoice.app/Contents/Info.plist <<EOF
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>CFBundleExecutable</key><string>Airvoice</string>
-            <key>CFBundleIdentifier</key><string>cc.yuler.airvoice.desktop</string>
-            <key>CFBundleName</key><string>Airvoice</string>
-            <key>CFBundlePackageType</key><string>APPL</string>
-            <key>CFBundleShortVersionString</key><string>${VERSION}</string>
-            <key>CFBundleVersion</key><string>${VERSION}</string>
-            <key>NSHighResolutionCapable</key><true/>
-          </dict>
-          </plist>
-          EOF
-          (cd build/bin && zip -r "../../release/Airvoice-Desktop-${VERSION}-macOS.zip" Airvoice.app)
+          ./desktop/scripts/mygo-build.sh -platform "${{ matrix.platforms }}"
 
-      - name: Package Linux AppImage
-        if: matrix.platform == 'linux'
-        working-directory: desktop
+      - name: Collect release artifacts
+        shell: bash
         env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          ./scripts/package-appimage.sh \
-            --binary build/bin/Airvoice \
-            --version "$VERSION" \
-            --output-dir release
-
-      - name: Verify Linux AppImage contents
-        if: matrix.platform == 'linux'
-        working-directory: desktop
+          JOB_NAME: ${{ matrix.name }}
         run: |
           set -euo pipefail
-          APPIMAGE=$(readlink -f release/Airvoice-Desktop-*-Linux-*.AppImage)
-          test -x "$APPIMAGE"
-          file "$APPIMAGE" | grep -qi 'executable\|ELF'
-          VERIFY_DIR=$(mktemp -d)
-          trap 'rm -rf "$VERIFY_DIR"' EXIT
-          (
-            cd "$VERIFY_DIR"
-            APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGE" --appimage-extract
-            test -x squashfs-root/AppRun
-            test -f squashfs-root/usr/bin/Airvoice
-            echo "AppImage extract checks passed"
-          )
+          mkdir -p desktop/release
 
-      - name: Package and verify Windows ZIP
-        if: matrix.platform == 'windows'
-        shell: pwsh
-        working-directory: desktop
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          New-Item -ItemType Directory -Force -Path release | Out-Null
-          $exePath = 'build/bin/Airvoice.exe'
-          if (-not (Test-Path $exePath)) {
-            throw "Expected Windows binary missing: $exePath"
-          }
-          $zipPath = "release/Airvoice-Desktop-$($env:VERSION)-Windows.zip"
-          Compress-Archive -Path $exePath -DestinationPath $zipPath -Force
-          $header = [System.IO.File]::ReadAllBytes((Resolve-Path $zipPath))[0..3]
-          if ($header[0] -ne 0x50 -or $header[1] -ne 0x4B -or $header[2] -ne 0x03 -or $header[3] -ne 0x04) {
-            throw "Generated archive is not a valid ZIP file: $zipPath"
-          }
-          Write-Host "Windows ZIP archive checks passed: $zipPath"
+          shopt -s nullglob
+          for f in \
+            desktop/build/*/*.dmg \
+            desktop/build/*/*-setup-*.exe \
+            desktop/build/*/*.deb \
+            desktop/build/*/*.rpm \
+            desktop/build/*/*.tar.gz \
+            desktop/build/*/*.delta \
+            desktop/build/*/update-*.json \
+            desktop/build/*/install.sh \
+            desktop/build/*/install.ps1; do
+            cp "$f" desktop/release/
+          done
+
+          if [ -f desktop/build/SHA256SUMS ]; then
+            cp desktop/build/SHA256SUMS "desktop/release/SHA256SUMS.${JOB_NAME}"
+          fi
+
+          echo "=== Collected ${JOB_NAME} desktop artifacts ==="
+          ls -lh desktop/release/
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v5
         with:
-          name: desktop-${{ matrix.platform }}-${{ matrix.arch }}
+          name: desktop-${{ matrix.name }}
           path: desktop/release/*
           if-no-files-found: error

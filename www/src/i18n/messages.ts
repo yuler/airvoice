@@ -53,6 +53,7 @@ export function getStartedMessages(t: Translator) {
     copyCommand: t('getStarted.copyCommand'),
     downloadCli: t('getStarted.downloadCli'),
     desktopDesc: t('getStarted.desktopDesc'),
+    desktopMacosInstallHint: t('getStarted.desktopMacosInstallHint'),
     downloadDesktop: t('getStarted.downloadDesktop'),
     downloadDesktopWindows: t('getStarted.downloadDesktopWindows'),
     downloadDesktopMacos: t('getStarted.downloadDesktopMacos'),
