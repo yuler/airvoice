@@ -4,7 +4,70 @@
 
 @custom-variant dark (&:where([data-mode="dark"], [data-mode="dark"] *));
 
-/* Lightbox dialog */
+/* DESIGN.md tokens as Tailwind colors: text-av-text, bg-av-bg-2, border-av-border, ... */
+@theme inline {
+  --color-av-text: var(--primary-text);
+  --color-av-text-2: var(--secondary-text);
+  --color-av-muted: var(--muted-text);
+  --color-av-bg: var(--background-primary);
+  --color-av-bg-2: var(--background-secondary);
+  --color-av-border: var(--border-default);
+  --color-av-accent: var(--accent-blue);
+}
+
+@layer components {
+  .av-h2 {
+    font-size: 1.75rem;
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: var(--primary-text);
+    text-wrap: balance;
+  }
+  @media (min-width: 768px) {
+    .av-h2 { font-size: 2.25rem; }
+  }
+
+  .av-card {
+    border: 1px solid var(--border-default);
+    border-radius: 16px;
+    background: var(--background-primary);
+  }
+
+  /* Pill buttons; 44px keeps touch targets comfortable on phones. */
+  .av-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 20px;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+  }
+  .av-btn-sm { height: 36px; padding: 0 16px; }
+  .av-btn-lg { height: 52px; padding: 0 28px; font-size: 1rem; }
+  .av-btn-primary { background: var(--accent-blue); color: #ffffff; }
+  .av-btn-primary:hover { opacity: 0.9; }
+  .av-btn-secondary { border-color: var(--border-default); color: var(--primary-text); }
+  .av-btn-secondary:hover { border-color: var(--muted-text); }
+
+  .av-no-scrollbar { scrollbar-width: none; }
+  .av-no-scrollbar::-webkit-scrollbar { display: none; }
+}
+
+/* Focus state from DESIGN.md: 2px gap + 2px accent ring */
+:focus-visible {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
+}
+
+/* Video dialog */
 .lightbox-dialog {
   opacity: 0;
   transition: all 0.25s ease;
@@ -42,22 +105,6 @@
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
   }
-}
-
-/* Airvoice — LAN badge pulse animation */
-@keyframes av-pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.4; transform: scale(0.85); }
-}
-
-.av-pulse-dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 9999px;
-  background-color: #00ac3a;
-  animation: av-pulse 2s ease-in-out infinite;
-  flex-shrink: 0;
 }
 
 html {

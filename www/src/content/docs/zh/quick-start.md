@@ -40,9 +40,11 @@ airvoice
 
 ### iOS {#ios}
 
-我们没有 Apple 开发者账号，所以你需要通过 Mac 从源代码构建。这是免费的 — 只需要一个普通的 Apple ID。应用**未上架 App Store**。
+通过 [TestFlight](https://testflight.apple.com/join/BUEW184x) 安装测试版，然后打开 Airvoice，扫描终端中的二维码。应用**未上架 App Store**。
 
-**前提条件：**
+测试名额有限。如果名额已满，可以改用 Mac 从源代码构建。这是免费的 — 只需要一个普通的 Apple ID。
+
+**从源代码构建的前提条件：**
 
 - 安装了 **Xcode 15+** 的 Mac（Mac App Store 免费下载）
 - 在 Xcode 中登录了 Apple ID

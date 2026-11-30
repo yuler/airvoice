@@ -1,6 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { BookOpen, DownloadSimple, GithubLogo, List, Moon, Sun, X } from '@phosphor-icons/react';
+import LanguageMenu from './LanguageMenu';
+import { Logo } from './Logo';
+import { REPO_URL } from '../../lib/downloads';
 import type { HeaderMessages } from '../../i18n/messages';
 import type { Locale } from '../../i18n/ui';
+import type { LocalePaths } from '../../i18n/utils';
 
 interface HeaderProps {
   m: HeaderMessages;
@@ -8,228 +13,114 @@ interface HeaderProps {
   active?: 'home' | 'docs';
   homeUrl: string;
   docsUrl: string;
-  langTogglePath: string;
+  localePaths: LocalePaths;
 }
 
-function SoundwaveIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M2 10v4" />
-      <path d="M6 6v12" />
-      <path d="M10 3v18" />
-      <path d="M14 6v12" />
-      <path d="M18 10v4" />
-      <path d="M22 12v0" />
-    </svg>
-  );
-}
+type Theme = 'light' | 'dark';
 
-function BookIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mr-1.5">
-      <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z" />
-      <path d="M6 6h10" />
-      <path d="M6 10h10" />
-    </svg>
-  );
-}
-
-function GithubIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="mr-1.5">
-      <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/>
-    </svg>
-  );
-}
-
-function HamburgerIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <line x1="3" y1="6" x2="21" y2="6" />
-      <line x1="3" y1="12" x2="21" y2="12" />
-      <line x1="3" y1="18" x2="21" y2="18" />
-    </svg>
-  );
-}
-
-function CloseIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <line x1="18" y1="6" x2="6" y2="18" />
-      <line x1="6" y1="6" x2="18" y2="18" />
-    </svg>
-  );
-}
-
-function SunIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2" />
-      <path d="M12 20v2" />
-      <path d="M4.93 4.93l1.41 1.41" />
-      <path d="M17.66 17.66l1.41 1.41" />
-      <path d="M2 12h2" />
-      <path d="M20 12h2" />
-      <path d="M6.34 17.66l-1.41 1.41" />
-      <path d="M19.07 4.93l-1.41 1.41" />
-    </svg>
-  );
-}
-
-function MoonIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-    </svg>
-  );
-}
-
-export default function Header({ m, lang, active = 'home', homeUrl, docsUrl, langTogglePath }: HeaderProps) {
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
-  const isZh = lang === 'zh';
+function useTheme(): [Theme, () => void] {
+  const [theme, setTheme] = useState<Theme>('light');
 
   useEffect(() => {
-    const htmlMode = document.documentElement.getAttribute('data-mode') as 'light' | 'dark' | null;
-    if (htmlMode) {
-      setTheme(htmlMode);
-    } else {
-      const stored = localStorage.getItem('theme');
-      if (stored) {
-        setTheme(stored as 'light' | 'dark');
-      } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-        setTheme('dark');
-      }
-    }
+    // BaseLayout's inline script has already resolved the stored or system theme.
+    setTheme(document.documentElement.getAttribute('data-mode') === 'dark' ? 'dark' : 'light');
   }, []);
 
-  const toggleTheme = () => {
-    const nextTheme = theme === 'light' ? 'dark' : 'light';
-    setTheme(nextTheme);
-    document.documentElement.setAttribute('data-mode', nextTheme);
-    localStorage.setItem('theme', nextTheme);
+  const toggle = () => {
+    const next = theme === 'light' ? 'dark' : 'light';
+    setTheme(next);
+    document.documentElement.setAttribute('data-mode', next);
+    localStorage.setItem('theme', next);
   };
 
+  return [theme, toggle];
+}
+
+const navLink = 'inline-flex items-center gap-1.5 text-sm text-av-text-2 transition-colors hover:text-av-text';
+const iconButton =
+  'inline-flex h-9 w-9 items-center justify-center rounded-full text-av-text-2 transition-colors hover:bg-av-bg-2 hover:text-av-text cursor-pointer';
+
+export default function Header({ m, lang, active = 'home', homeUrl, docsUrl, localePaths }: HeaderProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [theme, toggleTheme] = useTheme();
+  const isDocs = active === 'docs';
+  const downloadUrl = isDocs ? `${homeUrl}#download` : '#download';
+
   useEffect(() => {
-    if (!mobileOpen) return;
-    const handle = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (!target.closest('[data-mobile-nav]')) setMobileOpen(false);
-    };
-    document.addEventListener('mousedown', handle);
-    return () => document.removeEventListener('mousedown', handle);
-  }, [mobileOpen]);
-
-  const logoLink = (
-    <a href={homeUrl} className="flex items-center gap-2 text-kumo-default hover:opacity-80 transition-opacity shrink-0">
-      <SoundwaveIcon />
-      <span className="text-base font-semibold">Airvoice</span>
-    </a>
-  );
-
-  const desktopNav = (
-    <div className="hidden md:flex items-center gap-5 shrink-0">
-      {active !== 'docs' && (
-        <a
-          href={docsUrl}
-          className="flex items-center gap-1.5 text-sm transition-colors hover:opacity-80"
-          style={{ color: 'var(--secondary-text)' }}
-        >
-          <BookIcon />
-          {m.docs}
-        </a>
-      )}
-      <a
-        href="https://github.com/yuler/airvoice"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex items-center gap-1.5 text-sm transition-colors hover:opacity-80"
-        style={{ color: 'var(--secondary-text)' }}
-      >
-        <GithubIcon />
-        GitHub
-      </a>
-      <a
-        href={langTogglePath}
-        className="flex items-center justify-center w-6 h-6 text-sm transition-colors hover:opacity-80 cursor-pointer"
-        style={{ color: 'var(--secondary-text)' }}
-        title={m.switchLangTitle}
-      >
-        {isZh ? '🇺🇸' : '🇨🇳'}
-      </a>
-      <button
-        onClick={toggleTheme}
-        className="flex items-center justify-center w-6 h-6 transition-colors hover:opacity-80 cursor-pointer bg-transparent border-none outline-none p-0"
-        style={{ color: 'var(--secondary-text)' }}
-        title={m.toggleThemeTitle}
-      >
-        {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
-      </button>
-    </div>
-  );
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
 
   return (
-    <header className="sticky top-0 z-50 border-b backdrop-blur-sm" style={{ backgroundColor: 'var(--background-primary)', borderColor: 'var(--border-default)', opacity: 0.95 }} data-mobile-nav>
-      <div className="relative h-[52px]">
-        {active === 'docs' && (
-          <div
-            className="hidden md:flex absolute inset-y-0 left-0 z-10 w-64 items-center px-4 border-r"
-            style={{ borderColor: 'var(--border-default)', backgroundColor: 'var(--background-secondary)' }}
-          >
-            <a
-              href={docsUrl}
-              className="flex items-center gap-1.5 text-sm transition-colors hover:opacity-80"
-              style={{ color: 'var(--secondary-text)' }}
-            >
-              <BookIcon />
+    <header className="sticky top-0 z-50 border-b border-av-border bg-av-bg">
+      <div className="relative h-14">
+        {isDocs && (
+          <div className="absolute inset-y-0 left-0 z-10 hidden w-64 items-center border-r border-av-border bg-av-bg-2 px-4 md:flex">
+            <a href={docsUrl} className={navLink}>
+              <BookOpen size={16} />
               {m.docs}
             </a>
           </div>
         )}
-        <div className="mx-auto flex h-full max-w-6xl items-center justify-between px-4 md:px-6">
-          {logoLink}
-          {desktopNav}
-          <div className="flex md:hidden items-center gap-3">
-            <a
-              href={langTogglePath}
-              className="flex items-center justify-center w-6 h-6 text-sm transition-colors hover:opacity-80 cursor-pointer"
-              style={{ color: 'var(--secondary-text)' }}
-              title={m.switchLangTitle}
-            >
-              {isZh ? '🇺🇸' : '🇨🇳'}
+        <div
+          className={`mx-auto flex h-full max-w-6xl items-center justify-between gap-3 pr-3 md:px-6 ${
+            isDocs ? 'pl-14' : 'pl-4'
+          }`}
+        >
+          <a href={homeUrl} className="flex shrink-0 items-center gap-2 text-av-text transition-opacity hover:opacity-80">
+            <Logo size={20} />
+            <span className="text-base font-semibold">Airvoice</span>
+          </a>
+
+          <div className="flex items-center gap-1 md:gap-2">
+            <nav className="mr-2 hidden items-center gap-6 md:flex">
+              {!isDocs && (
+                <a href={docsUrl} className={navLink}>
+                  {m.docs}
+                </a>
+              )}
+              <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className={navLink}>
+                <GithubLogo size={16} />
+                GitHub
+              </a>
+            </nav>
+            <LanguageMenu lang={lang} label={m.language} localePaths={localePaths} />
+            <button type="button" onClick={toggleTheme} className={iconButton} aria-label={m.toggleTheme} title={m.toggleTheme}>
+              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
+            <a href={downloadUrl} className="av-btn av-btn-primary av-btn-sm ml-1 hidden md:inline-flex">
+              {m.download}
             </a>
             <button
-              onClick={toggleTheme}
-              className="flex items-center justify-center w-6 h-6 transition-colors hover:opacity-80 cursor-pointer bg-transparent border-none outline-none p-0"
-              style={{ color: 'var(--secondary-text)' }}
-              title={m.toggleThemeTitle}
-            >
-              {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
-            </button>
-            <button
-              className="flex items-center justify-center p-1.5 rounded-md text-kumo-subtle hover:text-kumo-default transition-colors shrink-0"
-              onClick={() => setMobileOpen(!mobileOpen)}
+              type="button"
+              className={`${iconButton} md:hidden`}
+              onClick={() => setMenuOpen(!menuOpen)}
               aria-label={m.menu}
+              aria-expanded={menuOpen}
             >
-              {mobileOpen ? <CloseIcon /> : <HamburgerIcon />}
+              {menuOpen ? <X size={20} /> : <List size={20} />}
             </button>
           </div>
         </div>
       </div>
-      {mobileOpen && (
-        <div className="md:hidden border-t px-4 py-4 space-y-3" style={{ backgroundColor: 'var(--background-primary)', borderColor: 'var(--border-default)' }}>
-          {active !== 'docs' && (
-            <a href={docsUrl} className="flex items-center gap-2 text-sm transition-colors py-1 hover:opacity-80" style={{ color: 'var(--secondary-text)' }} onClick={() => setMobileOpen(false)}>
-              <BookIcon />
-              {m.docs}
-            </a>
-          )}
-          <a href="https://github.com/yuler/airvoice" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm transition-colors py-1 hover:opacity-80" style={{ color: 'var(--secondary-text)' }} onClick={() => setMobileOpen(false)}>
-            <GithubIcon />
+
+      {menuOpen && (
+        <nav className="space-y-1 border-t border-av-border bg-av-bg px-4 py-3 md:hidden">
+          <a href={docsUrl} className={`${navLink} h-11 w-full`} onClick={() => setMenuOpen(false)}>
+            <BookOpen size={18} />
+            {m.docs}
+          </a>
+          <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className={`${navLink} h-11 w-full`}>
+            <GithubLogo size={18} />
             GitHub
           </a>
-        </div>
+          <a href={downloadUrl} className="av-btn av-btn-primary mt-2 w-full" onClick={() => setMenuOpen(false)}>
+            <DownloadSimple size={18} weight="bold" />
+            {m.download}
+          </a>
+        </nav>
       )}
     </header>
   );

@@ -6,7 +6,7 @@ import DocsSidebar from '../components/react/DocsSidebar';
 import TableOfContents from '../components/react/TableOfContents';
 import DocsPagination from '../components/react/DocsPagination';
 import Footer from '../components/react/Footer';
-import { useTranslations, useTranslatedPath, getLangTogglePath } from '../i18n/utils';
+import { useTranslations, useTranslatedPath, getLocalePaths } from '../i18n/utils';
 import { headerMessages, footerMessages, docsMessages } from '../i18n/messages';
 import type { Locale } from '../i18n/ui';
 
@@ -23,7 +23,6 @@ const t = useTranslations(lang);
 const path = useTranslatedPath(lang);
 const docs = docsMessages(t);
 const currentPath = Astro.url.pathname;
-const langToggle = getLangTogglePath(currentPath, lang);
 
 const docSlugs = ['background', 'quick-start', 'development', 'architecture', 'platform-deps'] as const;
 const docLabels: Record<typeof docSlugs[number], string> = {
@@ -48,6 +47,7 @@ const docPaths = {
 };
 
 const footerPaths = {
+  home: path('/'),
   docs: docPaths.background,
   quickStart: docPaths.quickStart,
   architecture: docPaths.architecture,
@@ -57,12 +57,12 @@ const footerPaths = {
 <BaseLayout title={title} description={description} lang={lang}>
   <DocsSidebar m={docs} currentPath={currentPath} paths={docPaths} client:load />
   <Header
-    m={headerMessages(t, lang)}
+    m={headerMessages(t)}
     lang={lang}
     active="docs"
     homeUrl={path('/')}
     docsUrl={docPaths.background}
-    langTogglePath={langToggle}
+    localePaths={getLocalePaths(currentPath)}
     client:load
   />
 

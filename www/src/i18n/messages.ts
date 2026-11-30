@@ -1,13 +1,12 @@
 import type { Translator } from './utils';
-import type { Locale } from './ui';
 
-export function headerMessages(t: Translator, lang: Locale) {
+export function headerMessages(t: Translator) {
   return {
     docs: t('nav.docs'),
+    download: t('nav.download'),
     menu: t('nav.menu'),
-    langTheme: t('nav.langTheme'),
-    switchLangTitle: lang === 'zh' ? t('nav.switchToEn') : t('nav.switchToZh'),
-    toggleThemeTitle: t('nav.toggleTheme'),
+    language: t('nav.language'),
+    toggleTheme: t('nav.toggleTheme'),
   };
 }
 
@@ -15,14 +14,18 @@ export function heroMessages(t: Translator) {
   return {
     title: t('hero.title'),
     subtitle: t('hero.subtitle'),
-    cta: t('hero.cta'),
+    download: t('hero.download'),
+    downloadMacos: t('hero.downloadMacos'),
+    downloadWindows: t('hero.downloadWindows'),
+    downloadLinux: t('hero.downloadLinux'),
+    downloadAndroid: t('hero.downloadAndroid'),
+    installIos: t('hero.installIos'),
     docs: t('hero.docs'),
-    tabCli: t('hero.tab.cli'),
-    tabDesktop: t('hero.tab.desktop'),
-    statusConnected: t('hero.status.connected'),
-    statusConnecting: t('hero.status.connecting'),
-    statusError: t('hero.status.error'),
-    statusOffline: t('hero.status.offline'),
+    allPlatforms: t('hero.allPlatforms'),
+    pcAlsoNeeded: t('hero.pcAlsoNeeded'),
+    points: [t('hero.point.local'), t('hero.point.noAccount'), t('hero.point.noCloud')],
+    watch: t('hero.watch'),
+    closeVideo: t('hero.closeVideo'),
   };
 }
 
@@ -40,32 +43,43 @@ export function howItWorksMessages(t: Translator) {
       lanOnly: t('howItWorks.diagram.lanOnly'),
       ariaLabel: t('howItWorks.diagram.ariaLabel'),
     },
+    steps: [
+      { title: t('howItWorks.step1.title'), desc: t('howItWorks.step1.desc') },
+      { title: t('howItWorks.step2.title'), desc: t('howItWorks.step2.desc') },
+      { title: t('howItWorks.step3.title'), desc: t('howItWorks.step3.desc') },
+    ],
   };
 }
 
-export function getStartedMessages(t: Translator) {
+export function downloadMessages(t: Translator) {
   return {
-    title: t('getStarted.title'),
-    subtitle: t('getStarted.subtitle'),
-    pc: t('getStarted.pc'),
-    or: t('getStarted.or'),
-    copied: t('getStarted.copied'),
-    copyCommand: t('getStarted.copyCommand'),
-    downloadCli: t('getStarted.downloadCli'),
-    desktopDesc: t('getStarted.desktopDesc'),
-    desktopMacosInstallHint: t('getStarted.desktopMacosInstallHint'),
-    downloadDesktop: t('getStarted.downloadDesktop'),
-    downloadDesktopWindows: t('getStarted.downloadDesktopWindows'),
-    downloadDesktopMacos: t('getStarted.downloadDesktopMacos'),
-    downloadDesktopLinux: t('getStarted.downloadDesktopLinux'),
-    downloadOtherDesktop: t('getStarted.downloadOtherDesktop'),
-    mobile: t('getStarted.mobile'),
-    mobileDesc: t('getStarted.mobileDesc'),
-    iosBanner: t('getStarted.iosBanner'),
-    androidDesc: t('getStarted.androidDesc'),
-    downloadApk: t('getStarted.downloadApk'),
-    iosDesc: t('getStarted.iosDesc'),
-    iosGuide: t('getStarted.iosGuide'),
+    title: t('download.title'),
+    subtitle: t('download.subtitle'),
+    latest: t('download.latest'),
+    pc: t('download.pc'),
+    osTabs: t('download.osTabs'),
+    desktopApp: t('download.desktopApp'),
+    desktopDesc: t('download.desktopDesc'),
+    macosHint: t('download.macosHint'),
+    downloadMacos: t('download.downloadMacos'),
+    downloadWindows: t('download.downloadWindows'),
+    downloadLinux: t('download.downloadLinux'),
+    format: t('download.format'),
+    arch: t('download.arch'),
+    cli: t('download.cli'),
+    cliDesc: t('download.cliDesc'),
+    downloadCliWindows: t('download.downloadCliWindows'),
+    copy: t('download.copy'),
+    copied: t('download.copied'),
+    onPhoneHint: t('download.onPhoneHint'),
+    copyLink: t('download.copyLink'),
+    mobile: t('download.mobile'),
+    mobileDesc: t('download.mobileDesc'),
+    androidDesc: t('download.androidDesc'),
+    downloadApk: t('download.downloadApk'),
+    iosDesc: t('download.iosDesc'),
+    installIos: t('download.installIos'),
+    iosSource: t('download.iosSource'),
   };
 }
 
@@ -77,14 +91,7 @@ export function featuresMessages(t: Translator) {
     secure: { title: t('features.secure.title'), desc: t('features.secure.desc') },
     cli: { title: t('features.cli.title'), desc: t('features.cli.desc') },
     desktop: { title: t('features.desktop.title'), desc: t('features.desktop.desc') },
-    step1: t('features.step1'),
-    step2: t('features.step2'),
-    step3: t('features.step3'),
   };
-}
-
-export function worksEverywhereMessages(t: Translator) {
-  return { title: t('worksEverywhere.title') };
 }
 
 export function footerMessages(t: Translator) {
@@ -93,9 +100,8 @@ export function footerMessages(t: Translator) {
     rights: t('footer.rights'),
     product: t('footer.product'),
     resources: t('footer.resources'),
-    downloadCli: t('footer.downloadCli'),
-    downloadDesktop: t('footer.downloadDesktop'),
-    downloadApk: t('footer.downloadApk'),
+    downloadPc: t('footer.downloadPc'),
+    downloadMobile: t('footer.downloadMobile'),
     releases: t('footer.releases'),
     documentation: t('footer.documentation'),
     quickStart: t('footer.quickStart'),
@@ -123,8 +129,7 @@ export function docsMessages(t: Translator) {
 export type HeaderMessages = ReturnType<typeof headerMessages>;
 export type HeroMessages = ReturnType<typeof heroMessages>;
 export type HowItWorksMessages = ReturnType<typeof howItWorksMessages>;
-export type GetStartedMessages = ReturnType<typeof getStartedMessages>;
+export type DownloadMessages = ReturnType<typeof downloadMessages>;
 export type FeaturesMessages = ReturnType<typeof featuresMessages>;
-export type WorksEverywhereMessages = ReturnType<typeof worksEverywhereMessages>;
 export type FooterMessages = ReturnType<typeof footerMessages>;
 export type DocsMessages = ReturnType<typeof docsMessages>;

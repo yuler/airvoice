@@ -1,6 +1,8 @@
 ---
 import '../styles/global.css';
+import { locales, defaultLang } from '../i18n/ui';
 import type { Locale } from '../i18n/ui';
+import { getLocalePaths } from '../i18n/utils';
 
 interface Props {
   title: string;
@@ -9,16 +11,23 @@ interface Props {
 }
 
 const { title, description, lang } = Astro.props;
+const localePaths = getLocalePaths(Astro.url.pathname);
+const absolute = (path: string) => new URL(path, Astro.site).href;
+const htmlLang = { zh: 'zh-Hans', en: 'en', ja: 'ja' }[lang];
 ---
 
 <!doctype html>
-<html lang={lang}>
+<html lang={htmlLang}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
     <meta name="color-scheme" content="light dark" />
     <title>{title}</title>
+    {locales.map((locale) => (
+      <link rel="alternate" hreflang={locale} href={absolute(localePaths[locale])} />
+    ))}
+    <link rel="alternate" hreflang="x-default" href={absolute(localePaths[defaultLang])} />
     <script is:inline>
       (function () {
         var stored = localStorage.getItem('theme');

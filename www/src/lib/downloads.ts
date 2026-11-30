@@ -1,130 +1,60 @@
+// Direct download links for the latest release. Device detection lives in ./device.ts.
+import type { Arch } from './device';
+
 export const APP_VERSION = __APP_VERSION__.trim();
-const VERSION = APP_VERSION;
-const HAS_RELEASE = VERSION.length > 0 && VERSION !== '0.0.0';
-const TAG = `v${VERSION}`;
-const BASE = `https://github.com/yuler/airvoice/releases/download/${TAG}`;
-export const RELEASES = 'https://github.com/yuler/airvoice/releases/latest';
-export const DESKTOP_INSTALL_SH_COMMAND =
-  'curl -fsSL https://github.com/yuler/airvoice/releases/latest/download/install.sh | sh';
-export const ANDROID_APK_URL = HAS_RELEASE
-  ? `${BASE}/airvoice-android-${VERSION}.apk`
-  : RELEASES;
+export const HAS_RELEASE = APP_VERSION.length > 0 && APP_VERSION !== '0.0.0';
+
+export const SITE_URL = 'https://airvoice.yuler.cc';
 export const REPO_URL = 'https://github.com/yuler/airvoice';
+export const RELEASES_URL = `${REPO_URL}/releases`;
+/** Public TestFlight invite for the iOS app (External beta group). */
+export const IOS_TESTFLIGHT_URL = 'https://testflight.apple.com/join/BUEW184x';
 
-export interface DownloadUrls {
-  cli: string;
-  desktop: string;
-  mobile: string;
+export const CLI_INSTALL_COMMAND = `curl -fsSL ${SITE_URL}/install.sh | sh`;
+export const DESKTOP_INSTALL_COMMAND = `curl -fsSL ${REPO_URL}/releases/latest/download/install.sh | sh`;
+
+/** Link straight to a release file; falls back to the release page for untagged dev builds. */
+function asset(name: string): string {
+  return HAS_RELEASE
+    ? `${RELEASES_URL}/download/v${APP_VERSION}/${name}`
+    : `${RELEASES_URL}/latest`;
 }
 
-export type MobilePlatform = 'android' | 'ios' | 'other';
+export type DesktopOS = 'macos' | 'windows' | 'linux';
+export type LinuxFormat = 'deb' | 'rpm' | 'tar.gz';
 
-export interface MobileDownloadInfo {
-  platform: MobilePlatform;
-  apkUrl: string;
-  iosDocsPath: string;
-}
+export const DESKTOP_OSES: DesktopOS[] = ['macos', 'windows', 'linux'];
+export const LINUX_FORMATS: LinuxFormat[] = ['deb', 'rpm', 'tar.gz'];
+export const ARCHES: Arch[] = ['amd64', 'arm64'];
 
-function detectPlatform(): {
-  isWindows: boolean;
-  isMac: boolean;
-  isLinux: boolean;
-  isAndroid: boolean;
-  isIOS: boolean;
-  isARM: boolean;
-} {
-  if (typeof navigator === 'undefined') {
-    return {
-      isWindows: false,
-      isMac: false,
-      isLinux: false,
-      isAndroid: false,
-      isIOS: false,
-      isARM: false,
-    };
+function linuxDesktopFile(format: LinuxFormat, arch: Arch): string {
+  switch (format) {
+    case 'rpm':
+      return `airvoice-${APP_VERSION}-1.${arch === 'arm64' ? 'aarch64' : 'x86_64'}.rpm`;
+    case 'tar.gz':
+      return `airvoice-${APP_VERSION}-linux-${arch}.tar.gz`;
+    default:
+      return `airvoice_${APP_VERSION}_${arch}.deb`;
   }
-
-  const ua = navigator.userAgent;
-  const platform = (navigator as Navigator & { userAgentData?: { platform: string } })
-    .userAgentData?.platform ?? navigator.platform ?? '';
-
-  return {
-    isWindows: /Win/i.test(platform) || /Windows/i.test(ua),
-    isMac: /Mac/i.test(platform) || /Macintosh/i.test(ua),
-    isLinux: /Linux/i.test(platform) && !/Android/i.test(ua),
-    isAndroid: /Android/i.test(ua),
-    isIOS: /iPhone|iPad|iPod/i.test(ua),
-    isARM: /arm64|aarch64/i.test(platform) || /arm64/i.test(ua),
-  };
 }
 
-export function getMobilePlatform(): MobilePlatform {
-  const { isAndroid, isIOS } = detectPlatform();
-  if (isAndroid) return 'android';
-  if (isIOS) return 'ios';
-  return 'other';
+export interface DesktopChoice {
+  os: DesktopOS;
+  format?: LinuxFormat;
+  arch?: Arch;
 }
 
-export function getMobileDownloadInfo(iosDocsUrl: string): MobileDownloadInfo {
-  return {
-    platform: getMobilePlatform(),
-    apkUrl: ANDROID_APK_URL,
-    iosDocsPath: iosDocsUrl,
-  };
-}
-
-export type DesktopOS = 'windows' | 'macos' | 'linux';
-
-export function getDesktopOS(): DesktopOS {
-  const { isWindows, isMac, isLinux } = detectPlatform();
-  if (isMac) return 'macos';
-  if (isLinux) return 'linux';
-  return 'windows'; // Default to Windows
-}
-
-export function getDesktopDownloadUrl(os: DesktopOS): string {
-  if (!HAS_RELEASE) return RELEASES;
+export function desktopDownloadUrl({ os, format = 'deb', arch = 'amd64' }: DesktopChoice): string {
   switch (os) {
     case 'macos':
-      return `${BASE}/airvoice-${VERSION}.dmg`;
+      return asset(`airvoice-${APP_VERSION}.dmg`);
     case 'linux':
-      return `${BASE}/airvoice_${VERSION}_amd64.deb`;
+      return asset(linuxDesktopFile(format, arch));
     default:
-      return `${BASE}/airvoice-setup-${VERSION}-amd64.exe`;
+      return asset(`airvoice-setup-${APP_VERSION}-amd64.exe`);
   }
 }
 
-export function getDownloadUrls(iosDocsUrl = 'docs/quick-start/#ios'): DownloadUrls {
-  const { isWindows, isMac, isLinux, isAndroid, isIOS, isARM } = detectPlatform();
-
-  let cli = RELEASES;
-  let desktop = HAS_RELEASE
-    ? `${BASE}/airvoice-setup-${VERSION}-amd64.exe`
-    : RELEASES; // Default to Windows installer
-  let mobile = RELEASES;
-
-  if (HAS_RELEASE) {
-    if (isWindows) {
-      cli = `${BASE}/airvoice-cli-windows-amd64.exe`;
-      desktop = `${BASE}/airvoice-setup-${VERSION}-amd64.exe`;
-    } else if (isMac) {
-      cli = isARM
-        ? `${BASE}/airvoice-cli-darwin-arm64`
-        : `${BASE}/airvoice-cli-darwin-amd64`;
-      desktop = `${BASE}/airvoice-${VERSION}.dmg`;
-    } else if (isLinux) {
-      cli = `${BASE}/airvoice-cli-linux-amd64`;
-      desktop = isARM
-        ? `${BASE}/airvoice_${VERSION}_arm64.deb`
-        : `${BASE}/airvoice_${VERSION}_amd64.deb`;
-    }
-  }
-
-  if (isAndroid) {
-    mobile = ANDROID_APK_URL;
-  } else if (isIOS) {
-    mobile = iosDocsUrl;
-  }
-
-  return { cli, desktop, mobile };
-}
+/** macOS and Linux install the CLI with CLI_INSTALL_COMMAND; Windows downloads the binary. */
+export const CLI_WINDOWS_URL = asset('airvoice-cli-windows-amd64.exe');
+export const ANDROID_APK_URL = asset(`airvoice-android-${APP_VERSION}.apk`);

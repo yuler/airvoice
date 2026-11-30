@@ -40,7 +40,7 @@ export default defineConfig({
   trailingSlash: 'always',
   i18n: {
     defaultLocale: 'zh',
-    locales: ['zh', 'en'],
+    locales: ['zh', 'en', 'ja'],
     routing: {
       prefixDefaultLocale: false,
     },

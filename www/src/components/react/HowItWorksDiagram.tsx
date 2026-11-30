@@ -7,7 +7,8 @@ interface HowItWorksDiagramProps {
 
 export default function HowItWorksDiagram({ labels }: HowItWorksDiagramProps) {
   const cycle = 5; // 5-second complete cycle
-  const isZh = labels.sampleText.includes('你好');
+  // CJK sample text is shorter but uses full-width glyphs.
+  const isZh = /[\u3040-\u30ff\u4e00-\u9fff]/.test(labels.sampleText);
   const rectWidth = isZh ? 68 : 84;
   const foWidth = isZh ? 58 : 74;
   const typedMaxWidth = isZh ? '54px' : '70px';
