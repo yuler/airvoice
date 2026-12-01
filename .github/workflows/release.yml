@@ -170,19 +170,9 @@ jobs:
       ref: ${{ needs.plan.outputs.sha }}
     secrets: inherit
 
-  ios:
-    name: Upload iOS TestFlight
-    needs: plan
-    if: needs.plan.outputs.skip != 'true' && needs.plan.outputs.ios_changed == 'true'
-    uses: ./.github/workflows/ios-release.yml
-    with:
-      version: ${{ needs.plan.outputs.version }}
-      ref: ${{ needs.plan.outputs.sha }}
-    secrets: inherit
-
   publish:
     name: Tag & Release
-    needs: [plan, cli, relay, desktop, android, ios]
+    needs: [plan, cli, relay, desktop, android]
     if: >-
       always() &&
       needs.plan.result == 'success' &&
@@ -190,8 +180,7 @@ jobs:
       needs.cli.result == 'success' &&
       needs.relay.result == 'success' &&
       needs.desktop.result == 'success' &&
-      needs.android.result == 'success' &&
-      (needs.ios.result == 'success' || needs.ios.result == 'skipped')
+      needs.android.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -289,3 +278,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh workflow run www-deploy.yml --ref main
+
+  ios:
+    name: Upload iOS TestFlight
+    needs: [plan, publish]
+    if: needs.plan.outputs.skip != 'true' && needs.plan.outputs.ios_changed == 'true'
+    uses: ./.github/workflows/ios-release.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+      ref: ${{ needs.plan.outputs.sha }}
+    secrets: inherit
