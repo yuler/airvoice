@@ -91,6 +91,8 @@ type uiStrings struct {
 	RelayTagCustom        string
 	RelayStatusConnecting string
 	RelayStatusError      string
+	ConnModeLAN           string
+	ConnModeRelay         string
 	Port                 string
 	RelayURL             string
 	RelayHint            string
@@ -151,6 +153,8 @@ var stringsZH = uiStrings{
 	RelayTagCustom:        "自定义",
 	RelayStatusConnecting: "连接中",
 	RelayStatusError:      "错误",
+	ConnModeLAN:           "局域网",
+	ConnModeRelay:         "中继 · E2E",
 	Port:                 "局域网监听端口",
 	RelayURL:             "中继服务器地址",
 	RelayHint:            "例如 wss://relay.example.com/ws",
@@ -211,6 +215,8 @@ var stringsEN = uiStrings{
 	RelayTagCustom:        "Custom",
 	RelayStatusConnecting: "Connecting",
 	RelayStatusError:      "Error",
+	ConnModeLAN:           "LAN",
+	ConnModeRelay:         "Relay · E2E",
 	Port:                 "LAN Port",
 	RelayURL:             "Relay Server URL",
 	RelayHint:            "e.g. wss://relay.example.com/ws",

@@ -206,3 +206,36 @@ func TestResolveAppVersion(t *testing.T) {
 		t.Fatalf("empty fallback = %q, want 0.0.0", got)
 	}
 }
+
+func TestFormatLogsAndConnectedModes(t *testing.T) {
+	if got := formatLogs(nil); got != "" {
+		t.Fatalf("empty formatLogs = %q, want empty", got)
+	}
+	got := formatLogs([]logEntry{
+		{Time: "12:00:01", Text: "hello"},
+		{Time: "12:00:02", Text: "world"},
+	})
+	if got != "[12:00:01] hello\n[12:00:02] world" {
+		t.Fatalf("formatLogs = %q", got)
+	}
+
+	app := newTestApp(t)
+	v := NewDesktopView(app, "0.0.0")
+	v.AddLog("first line")
+	v.AddLog("second line")
+
+	for _, mode := range []string{config.ModeLAN, config.ModeRelay} {
+		app.setStatus(ConnectionStatus{
+			State:      "connected",
+			Mode:       mode,
+			DeviceName: "iPhone 16 Pro",
+			Host:       "192.168.1.42",
+			Port:       7654,
+			RelayMode:  config.RelayModeOfficial,
+			RelayState: "connected",
+		})
+		if img := ui.Render(v.Render, 800, 500, 1); img == nil || img.Bounds().Dx() != 800 {
+			t.Fatalf("unexpected wide render for connected mode=%s", mode)
+		}
+	}
+}
