@@ -86,7 +86,7 @@ struct ValidatedPairing: Equatable {
 }
 
 struct PairingPayload: Codable, Equatable {
-    static let officialRelayHost = "relay.airvoice.yuler.cc"
+    static let officialRelayHost = "relay-airvoice.yuler.cc"
 
     let v: Int
     let mode: String?

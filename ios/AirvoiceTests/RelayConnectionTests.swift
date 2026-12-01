@@ -53,7 +53,7 @@ final class RelayConnectionTests: XCTestCase {
         let hybrid = PairingPayload(
             v: 2,
             mode: "relay",
-            ws: "wss://relay.airvoice.yuler.cc/ws",
+            ws: "wss://relay-airvoice.yuler.cc/ws",
             token: "lan-secret-token",
             key: key,
             auth: "relay-secret-auth",
@@ -64,7 +64,7 @@ final class RelayConnectionTests: XCTestCase {
         manager1.connect(payload: hybrid)
 
         XCTAssertEqual(manager1.pairedHost?.lan?.ws, "ws://192.168.1.5:7654/ws")
-        XCTAssertEqual(manager1.pairedHost?.relay?.ws, "wss://relay.airvoice.yuler.cc/ws")
+        XCTAssertEqual(manager1.pairedHost?.relay?.ws, "wss://relay-airvoice.yuler.cc/ws")
         XCTAssertEqual(tokenStore.storedToken, "lan-secret-token")
         XCTAssertEqual(tokenStore.secrets[PairingStore.relayKeyAccount], key)
         XCTAssertEqual(tokenStore.secrets[PairingStore.relayAuthKeyAccount], "relay-secret-auth")
@@ -90,7 +90,7 @@ final class RelayConnectionTests: XCTestCase {
         let official = PairingPayload(
             v: 2,
             mode: "relay",
-            ws: "wss://relay.airvoice.yuler.cc/ws",
+            ws: "wss://relay-airvoice.yuler.cc/ws",
             key: key,
             auth: "opt-auth"
         )
@@ -119,7 +119,7 @@ final class RelayConnectionTests: XCTestCase {
 
     func testRelayErrorsSurfaceLocalizedToastsWithoutWipingCredentials() async {
         let key = "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA"
-        let official = PairingPayload(v: 2, mode: "relay", ws: "wss://relay.airvoice.yuler.cc/ws", key: key)
+        let official = PairingPayload(v: 2, mode: "relay", ws: "wss://relay-airvoice.yuler.cc/ws", key: key)
 
         let settings = AppSettings(userDefaults: defaults)
         settings.language = .en

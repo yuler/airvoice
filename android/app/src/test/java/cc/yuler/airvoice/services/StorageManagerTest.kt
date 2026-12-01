@@ -148,7 +148,7 @@ class StorageManagerTest {
         val host = PairedHost(
             lan = LanChannel(ws = "ws://192.168.1.5:7654/ws", token = "lan-secret-tok"),
             relay = RelayChannel(
-                ws = "wss://relay.airvoice.yuler.cc/ws",
+                ws = "wss://relay-airvoice.yuler.cc/ws",
                 relayKey = relayKey,
                 authKey = "custom-auth-secret",
                 allowCustomHost = false

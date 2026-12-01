@@ -2,7 +2,7 @@ package cc.yuler.airvoice.models
 
 import kotlinx.serialization.Serializable
 
-const val OFFICIAL_RELAY_HOST = "relay.airvoice.yuler.cc"
+const val OFFICIAL_RELAY_HOST = "relay-airvoice.yuler.cc"
 
 @Serializable
 data class LanChannel(

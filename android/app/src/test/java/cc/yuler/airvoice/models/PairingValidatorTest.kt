@@ -126,7 +126,7 @@ class PairingValidatorTest {
             {
               "v": 2,
               "mode": "relay",
-              "ws": "wss://relay.airvoice.yuler.cc/ws",
+              "ws": "wss://relay-airvoice.yuler.cc/ws",
               "key": "$relayKey",
               "lanWs": "ws://192.168.1.5:7654/ws",
               "token": "lan-token-123"
@@ -139,10 +139,10 @@ class PairingValidatorTest {
         assertTrue(valid.isRelay)
         assertTrue(valid.isOfficialRelay)
         assertFalse(valid.requiresConfirmation)
-        assertEquals("relay.airvoice.yuler.cc", valid.host)
+        assertEquals("relay-airvoice.yuler.cc", valid.host)
         assertEquals("ws://192.168.1.5:7654/ws", valid.pairedHost.lan?.ws)
         assertEquals("lan-token-123", valid.pairedHost.lan?.token)
-        assertEquals("wss://relay.airvoice.yuler.cc/ws", valid.pairedHost.relay?.ws)
+        assertEquals("wss://relay-airvoice.yuler.cc/ws", valid.pairedHost.relay?.ws)
         assertEquals(relayKey, valid.pairedHost.relay?.relayKey)
 
         val uri = "airvoice://pair?v=2&mode=relay&ws=wss%3A%2F%2Frelay.example.com%2Fws" +
@@ -182,7 +182,7 @@ class PairingValidatorTest {
         assertEquals(
             PairingValidationResult.Invalid(PairingValidationError.INVALID_RELAY_KEY),
             PairingValidator.validate(
-                PairingPayload(v = 2, mode = "relay", ws = "wss://relay.airvoice.yuler.cc/ws", key = "bad-key")
+                PairingPayload(v = 2, mode = "relay", ws = "wss://relay-airvoice.yuler.cc/ws", key = "bad-key")
             )
         )
     }

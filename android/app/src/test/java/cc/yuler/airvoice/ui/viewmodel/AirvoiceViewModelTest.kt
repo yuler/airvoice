@@ -197,9 +197,9 @@ class AirvoiceViewModelTest {
         assertEquals("wss://custom.example.com/ws", storageManager.pairedHostFlow.first()?.relay?.ws)
 
         // Official relay connects directly without confirmation dialog
-        val officialUri = "airvoice://pair?v=2&mode=relay&ws=wss%3A%2F%2Frelay.airvoice.yuler.cc%2Fws&key=$relayKey"
+        val officialUri = "airvoice://pair?v=2&mode=relay&ws=wss%3A%2F%2Frelay-airvoice.yuler.cc%2Fws&key=$relayKey"
         assertTrue(viewModel.handlePairingInput(officialUri))
         assertNull(viewModel.pendingPairingConfirmation.value)
-        assertEquals("wss://relay.airvoice.yuler.cc/ws", viewModel.pairedHost.value?.relay?.ws)
+        assertEquals("wss://relay-airvoice.yuler.cc/ws", viewModel.pairedHost.value?.relay?.ws)
     }
 }
