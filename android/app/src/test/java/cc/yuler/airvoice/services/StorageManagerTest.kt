@@ -5,6 +5,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.test.core.app.ApplicationProvider
 import cc.yuler.airvoice.models.AppLanguage
 import cc.yuler.airvoice.models.AppSettings
+import cc.yuler.airvoice.models.LanChannel
+import cc.yuler.airvoice.models.PairedHost
+import cc.yuler.airvoice.models.RelayChannel
 import cc.yuler.airvoice.models.ThemeMode
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -137,5 +140,43 @@ class StorageManagerTest {
         val conn = storageManager.connectionInfoFlow.first()
         assertEquals("ws://192.168.1.5:7655/ws", conn.wsUrl)
         assertEquals("keep-token", conn.token)
+    }
+
+    @Test
+    fun testHybridPairedHostEncryptsAllSecretsAndMigratesLegacy() = runBlocking {
+        val relayKey = "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA"
+        val host = PairedHost(
+            lan = LanChannel(ws = "ws://192.168.1.5:7654/ws", token = "lan-secret-tok"),
+            relay = RelayChannel(
+                ws = "wss://relay.airvoice.yuler.cc/ws",
+                relayKey = relayKey,
+                authKey = "custom-auth-secret",
+                allowCustomHost = false
+            )
+        )
+        storageManager.savePairedHost(host)
+
+        val rawPrefs = context.dataStore.data.first()
+        val encHost = rawPrefs[StorageManager.KEY_PAIRED_HOST_ENC]
+        assertNotNull(encHost)
+        assertFalse(encHost!!.contains("lan-secret-tok"))
+        assertFalse(encHost.contains(relayKey))
+        assertFalse(encHost.contains("custom-auth-secret"))
+
+        val loaded = storageManager.pairedHostFlow.first()
+        assertEquals(host, loaded)
+
+        storageManager.clearConnection()
+        assertNull(storageManager.pairedHostFlow.first())
+
+        // Legacy LAN record migrates cleanly via readPairedHostAndMigrateLegacy
+        context.dataStore.edit { prefs ->
+            prefs[StorageManager.KEY_WS] = "ws://192.168.1.8:7654/ws"
+            prefs[StorageManager.KEY_LEGACY_TOKEN] = "legacy-tok"
+        }
+        val migrated = storageManager.readPairedHostAndMigrateLegacy()
+        assertEquals("ws://192.168.1.8:7654/ws", migrated?.lan?.ws)
+        assertEquals("legacy-tok", migrated?.lan?.token)
+        assertNull(migrated?.relay)
     }
 }

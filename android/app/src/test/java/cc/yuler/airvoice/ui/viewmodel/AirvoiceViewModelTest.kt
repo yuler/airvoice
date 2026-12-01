@@ -179,4 +179,27 @@ class AirvoiceViewModelTest {
         assertEquals(AppSettings(), viewModel.settings.value)
         assertEquals(AppSettings(), storageManager.settingsFlow.first())
     }
+
+    @Test
+    fun testOfficialRelayConnectsDirectlyAndCustomRelayPromptsConfirmation() = runBlocking {
+        val relayKey = "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA"
+
+        // Custom relay prompts confirmation and does not save until confirmed
+        val customUri = "airvoice://pair?v=2&mode=relay&ws=wss%3A%2F%2Fcustom.example.com%2Fws&key=$relayKey"
+        assertTrue(viewModel.handlePairingInput(customUri))
+        assertEquals("custom.example.com", viewModel.pendingPairingConfirmation.value?.host)
+        assertNull(viewModel.pairedHost.value)
+
+        viewModel.confirmPendingPairing()
+        assertNull(viewModel.pendingPairingConfirmation.value)
+        assertEquals("wss://custom.example.com/ws", viewModel.pairedHost.value?.relay?.ws)
+        viewModel.awaitPendingPersistence()
+        assertEquals("wss://custom.example.com/ws", storageManager.pairedHostFlow.first()?.relay?.ws)
+
+        // Official relay connects directly without confirmation dialog
+        val officialUri = "airvoice://pair?v=2&mode=relay&ws=wss%3A%2F%2Frelay.airvoice.yuler.cc%2Fws&key=$relayKey"
+        assertTrue(viewModel.handlePairingInput(officialUri))
+        assertNull(viewModel.pendingPairingConfirmation.value)
+        assertEquals("wss://relay.airvoice.yuler.cc/ws", viewModel.pairedHost.value?.relay?.ws)
+    }
 }

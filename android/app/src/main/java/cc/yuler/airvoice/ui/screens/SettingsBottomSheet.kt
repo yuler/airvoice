@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import cc.yuler.airvoice.models.AppLanguage
 import cc.yuler.airvoice.models.AppSettings
 import cc.yuler.airvoice.models.ThemeMode
+import cc.yuler.airvoice.services.ActiveTransport
 import cc.yuler.airvoice.ui.i18n.LocalAppStrings
 import cc.yuler.airvoice.ui.theme.*
 import cc.yuler.airvoice.ui.viewmodel.AirvoiceViewModel
@@ -44,6 +45,8 @@ fun SettingsBottomSheet(
     val strings = LocalAppStrings.current
     val settings by viewModel.settings.collectAsState()
     val pairedWsUrl by viewModel.pairedWsUrl.collectAsState()
+    val pairedHost by viewModel.pairedHost.collectAsState()
+    val activeTransport by viewModel.connectionManager.activeTransport.collectAsState()
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
 
@@ -203,6 +206,35 @@ fun SettingsBottomSheet(
 
                 // 3. Connection & Data
                 SettingsSection(title = strings.sectionConnection) {
+                    val transportLabel = when (val transport = activeTransport) {
+                        is ActiveTransport.Lan -> strings.badgeLan
+                        is ActiveTransport.Relay -> strings.activeTransportRelay(transport.host)
+                        ActiveTransport.None -> null
+                    }
+                    if (transportLabel != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = strings.activeTransportLabel,
+                                fontSize = 14.sp,
+                                color = primaryTextColor()
+                            )
+                            Text(
+                                text = transportLabel,
+                                fontSize = 13.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = if (activeTransport is ActiveTransport.Relay) AppColors.accent else secondaryTextColor(),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        SettingsDivider()
+                    }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -214,17 +246,42 @@ fun SettingsBottomSheet(
                             fontSize = 14.sp,
                             color = primaryTextColor()
                         )
-                        Text(
-                            text = pairedWsUrl ?: strings.notPaired,
-                            fontSize = 13.sp,
-                            fontFamily = if (pairedWsUrl != null) FontFamily.Monospace else FontFamily.Default,
-                            color = secondaryTextColor(),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        val lanWs = pairedHost?.lan?.ws
+                        val relayWs = pairedHost?.relay?.ws
+                        if (lanWs == null && relayWs == null) {
+                            Text(
+                                text = pairedWsUrl ?: strings.notPaired,
+                                fontSize = 13.sp,
+                                fontFamily = if (pairedWsUrl != null) FontFamily.Monospace else FontFamily.Default,
+                                color = secondaryTextColor(),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        } else {
+                            if (lanWs != null) {
+                                Text(
+                                    text = lanWs,
+                                    fontSize = 13.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = secondaryTextColor(),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (relayWs != null) {
+                                Text(
+                                    text = relayWs,
+                                    fontSize = 13.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = secondaryTextColor(),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                     SettingsDivider()
-                    val hasPairing = !pairedWsUrl.isNullOrEmpty()
+                    val hasPairing = pairedHost?.hasAnyChannel == true || !pairedWsUrl.isNullOrEmpty()
                     SettingsActionRow(
                         label = strings.disconnectAndClear,
                         textColor = AppColors.statusBarError,

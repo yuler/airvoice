@@ -27,7 +27,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import cc.yuler.airvoice.models.PairingValidationResult
 import cc.yuler.airvoice.models.ThemeMode
 import cc.yuler.airvoice.services.ConnectionStatus
 import cc.yuler.airvoice.ui.i18n.LocalAppStrings
@@ -48,10 +47,10 @@ fun MainScreen(viewModel: AirvoiceViewModel) {
     val status by viewModel.connectionManager.status.collectAsState()
     val toastMessage by viewModel.toastMessage.collectAsState()
     val isToastError by viewModel.isToastError.collectAsState()
+    val pendingConfirmation by viewModel.pendingPairingConfirmation.collectAsState()
 
     var currentScreen by rememberSaveable { mutableStateOf(Screen.HOME) }
     var showSettings by remember { mutableStateOf(false) }
-    var pendingRemotePairing by remember { mutableStateOf<PairingValidationResult.Valid?>(null) }
 
     val systemDark = isSystemInDarkTheme()
     val isDark = when (settings.themeMode) {
@@ -85,11 +84,7 @@ fun MainScreen(viewModel: AirvoiceViewModel) {
             when (currentScreen) {
                 Screen.SCANNER -> QRScannerScreen(
                     onQrCodeScanned = { validated ->
-                        if (validated.isLocal) {
-                            viewModel.pairAndConnect(validated.payload)
-                        } else {
-                            pendingRemotePairing = validated
-                        }
+                        viewModel.handleValidatedPairing(validated)
                         currentScreen = Screen.HOME
                     },
                     onScanError = { message ->
@@ -118,26 +113,31 @@ fun MainScreen(viewModel: AirvoiceViewModel) {
                 )
             }
 
-            pendingRemotePairing?.let { pending ->
+            pendingConfirmation?.let { pending ->
+                val title = if (pending.isRelay) {
+                    appStrings.customRelayAlertTitle
+                } else {
+                    appStrings.remoteAlertTitle
+                }
+                val body = if (pending.isRelay) {
+                    appStrings.customRelayAlertBody(pending.host)
+                } else {
+                    appStrings.remoteAlertBody(pending.host)
+                }
                 AlertDialog(
-                    onDismissRequest = { pendingRemotePairing = null },
+                    onDismissRequest = { viewModel.dismissPendingPairing() },
                     containerColor = secondaryBackgroundColor(),
                     titleContentColor = primaryTextColor(),
                     textContentColor = secondaryTextColor(),
-                    title = { Text(appStrings.remoteAlertTitle) },
-                    text = { Text(appStrings.remoteAlertBody(pending.host)) },
+                    title = { Text(title) },
+                    text = { Text(body) },
                     confirmButton = {
-                        TextButton(
-                            onClick = {
-                                viewModel.pairAndConnect(pending.payload, allowRemote = true)
-                                pendingRemotePairing = null
-                            }
-                        ) {
+                        TextButton(onClick = { viewModel.confirmPendingPairing() }) {
                             Text(appStrings.remoteAlertConfirm, color = AppColors.accent)
                         }
                     },
                     dismissButton = {
-                        TextButton(onClick = { pendingRemotePairing = null }) {
+                        TextButton(onClick = { viewModel.dismissPendingPairing() }) {
                             Text(appStrings.cancel, color = secondaryTextColor())
                         }
                     }
