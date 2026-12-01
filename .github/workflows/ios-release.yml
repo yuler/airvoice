@@ -156,10 +156,36 @@ jobs:
           printf '%s' "$APP_STORE_CONNECT_API_KEY_BASE64" | openssl base64 -d -A -out "$RUNNER_TEMP/AuthKey.p8"
           chmod 600 "$RUNNER_TEMP/AuthKey.p8"
 
-          curl -fsSL https://asccli.sh/install | INSTALL_DIR="$HOME/.local/bin" bash
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          # Self-hosted runners usually already have asc; only download as fallback.
+          ASC_BIN=""
+          if [[ -x "$HOME/.local/bin/asc" ]]; then
+            ASC_BIN="$HOME/.local/bin/asc"
+            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          elif command -v asc >/dev/null 2>&1; then
+            ASC_BIN="$(command -v asc)"
+          fi
 
-          "$HOME/.local/bin/asc" auth login --bypass-keychain \
+          if [[ -n "$ASC_BIN" ]]; then
+            echo "Using preinstalled asc: $ASC_BIN ($("$ASC_BIN" --version 2>/dev/null || true))"
+          else
+            for attempt in 1 2 3; do
+              if curl -fsSL --retry 3 --retry-delay 2 https://asccli.sh/install \
+                | INSTALL_DIR="$HOME/.local/bin" bash; then
+                break
+              fi
+              if [[ "$attempt" -eq 3 ]]; then
+                echo "::error::Failed to install asc CLI after 3 attempts"
+                exit 1
+              fi
+              echo "::warning::asc install attempt ${attempt}/3 failed; retrying in 15s..."
+              sleep 15
+            done
+            ASC_BIN="$HOME/.local/bin/asc"
+            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+            echo "Installed asc: $ASC_BIN ($("$ASC_BIN" --version 2>/dev/null || true))"
+          fi
+
+          "$ASC_BIN" auth login --bypass-keychain \
             --name "Airvoice CI" \
             --key-id "$APP_STORE_CONNECT_KEY_ID" \
             --issuer-id "$APP_STORE_CONNECT_ISSUER_ID" \
