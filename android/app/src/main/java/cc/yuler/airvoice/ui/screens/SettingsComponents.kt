@@ -1,11 +1,19 @@
 package cc.yuler.airvoice.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -164,5 +172,50 @@ internal fun SettingsActionRow(
             fontWeight = FontWeight.Medium,
             color = if (enabled) textColor else textColor.copy(alpha = 0.30f)
         )
+    }
+}
+
+@Composable
+internal fun SettingsNavigationRow(
+    label: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = label,
+            fontSize = 14.sp,
+            color = primaryTextColor()
+        )
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = secondaryTextColor(),
+            modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
+@Composable
+internal fun SheetToastOverlay(
+    message: String?,
+    modifier: Modifier = Modifier
+) {
+    Box(modifier = modifier) {
+        AnimatedVisibility(
+            visible = message != null,
+            enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
+            exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut()
+        ) {
+            message?.let { msg ->
+                ToastView(message = msg, isError = false)
+            }
+        }
     }
 }

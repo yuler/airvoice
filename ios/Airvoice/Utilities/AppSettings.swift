@@ -14,6 +14,8 @@ final class AppSettings: ObservableObject {
     static let keepScreenAwakeKey = "keepScreenAwake"
     static let showInputTipsKey = "showInputTips"
     static let sendTimeoutMsKey = "sendAckTimeoutMs"
+    static let showShortcutBarKey = "showShortcutBar"
+    static let defaultShortcutOSKey = "defaultShortcutOS"
 
     static let defaultAutoSendDelayMs = 1500
     static let defaultSendTimeoutMs = 5000.0
@@ -67,6 +69,14 @@ final class AppSettings: ObservableObject {
         }
     }
 
+    @Published var showShortcutBar: Bool {
+        didSet { userDefaults.set(showShortcutBar, forKey: Self.showShortcutBarKey) }
+    }
+
+    @Published var defaultShortcutOS: ShortcutOS {
+        didSet { userDefaults.set(defaultShortcutOS.rawValue, forKey: Self.defaultShortcutOSKey) }
+    }
+
     var autoSendDelaySeconds: TimeInterval {
         Double(autoSendDelayMs) / 1000.0
     }
@@ -85,6 +95,8 @@ final class AppSettings: ObservableObject {
         self.keepScreenAwake = userDefaults.object(forKey: Self.keepScreenAwakeKey) as? Bool ?? true
         self.showInputTips = userDefaults.object(forKey: Self.showInputTipsKey) as? Bool ?? true
         self.sendTimeoutMs = Self.sanitizeTimeoutMs(userDefaults.object(forKey: Self.sendTimeoutMsKey) as? Double)
+        self.showShortcutBar = userDefaults.object(forKey: Self.showShortcutBarKey) as? Bool ?? true
+        self.defaultShortcutOS = ShortcutOS.fromStorage(userDefaults.string(forKey: Self.defaultShortcutOSKey))
     }
 
     /// Resets user preferences to defaults without clearing saved pairing credentials.
@@ -97,6 +109,8 @@ final class AppSettings: ObservableObject {
         keepScreenAwake = true
         showInputTips = true
         sendTimeoutMs = Self.defaultSendTimeoutMs
+        showShortcutBar = true
+        defaultShortcutOS = .macos
 
         userDefaults.removeObject(forKey: Self.themeModeKey)
         userDefaults.removeObject(forKey: Self.languageKey)
@@ -106,6 +120,8 @@ final class AppSettings: ObservableObject {
         userDefaults.removeObject(forKey: Self.keepScreenAwakeKey)
         userDefaults.removeObject(forKey: Self.showInputTipsKey)
         userDefaults.removeObject(forKey: Self.sendTimeoutMsKey)
+        userDefaults.removeObject(forKey: Self.showShortcutBarKey)
+        userDefaults.removeObject(forKey: Self.defaultShortcutOSKey)
     }
 
     static func sanitizeDelayMs(_ value: Int?) -> Int {

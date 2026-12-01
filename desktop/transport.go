@@ -179,6 +179,18 @@ func (p *pasteObserver) Paste(text string) error {
 	return err
 }
 
+func (p *pasteObserver) SendKey(combo paste.KeyCombo) error {
+	ks, ok := p.inner.(paste.KeySender)
+	if !ok {
+		return fmt.Errorf("key input not supported by paster")
+	}
+	err := ks.SendKey(combo)
+	if err != nil && paste.IsKeystrokePermissionError(err) && p.onPermissionError != nil {
+		p.onPermissionError()
+	}
+	return err
+}
+
 func (p *pasteObserver) Name() string {
 	return p.inner.Name()
 }

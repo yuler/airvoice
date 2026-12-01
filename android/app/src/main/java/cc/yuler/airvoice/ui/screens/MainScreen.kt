@@ -45,12 +45,14 @@ fun MainScreen(viewModel: AirvoiceViewModel) {
 
     val settings by viewModel.settings.collectAsState()
     val status by viewModel.connectionManager.status.collectAsState()
+    val activeShortcutOS by viewModel.activeShortcutOS.collectAsState()
     val toastMessage by viewModel.toastMessage.collectAsState()
     val isToastError by viewModel.isToastError.collectAsState()
     val pendingConfirmation by viewModel.pendingPairingConfirmation.collectAsState()
 
     var currentScreen by rememberSaveable { mutableStateOf(Screen.HOME) }
     var showSettings by remember { mutableStateOf(false) }
+    var showShortcutEditor by remember { mutableStateOf(false) }
 
     val systemDark = isSystemInDarkTheme()
     val isDark = when (settings.themeMode) {
@@ -96,12 +98,15 @@ fun MainScreen(viewModel: AirvoiceViewModel) {
                 )
                 Screen.HOME -> HomeScreen(
                     viewModel = viewModel,
-                    isSettingsOpen = showSettings,
+                    isSettingsOpen = showSettings || showShortcutEditor,
                     onScanQr = {
                         currentScreen = Screen.SCANNER
                     },
                     onOpenSettings = {
                         showSettings = true
+                    },
+                    onOpenShortcutEditor = {
+                        showShortcutEditor = true
                     }
                 )
             }
@@ -109,7 +114,19 @@ fun MainScreen(viewModel: AirvoiceViewModel) {
             if (showSettings) {
                 SettingsBottomSheet(
                     viewModel = viewModel,
-                    onDismiss = { showSettings = false }
+                    onDismiss = { showSettings = false },
+                    onOpenShortcutEditor = {
+                        showSettings = false
+                        showShortcutEditor = true
+                    }
+                )
+            }
+
+            if (showShortcutEditor) {
+                ShortcutEditorSheet(
+                    viewModel = viewModel,
+                    initialOS = activeShortcutOS,
+                    onDismiss = { showShortcutEditor = false }
                 )
             }
 

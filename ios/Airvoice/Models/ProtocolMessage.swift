@@ -20,9 +20,31 @@ struct OutboundText: Encodable {
     let ts: Int
 }
 
+struct OutboundKey: Encodable {
+    let type = "key"
+    let id: String
+    let key: String
+    let modifiers: [String]
+    let ts: Int64
+
+    init(
+        id: String,
+        key: String,
+        modifiers: [String] = [],
+        ts: Int64 = Int64(Date().timeIntervalSince1970)
+    ) {
+        self.id = id
+        self.key = key
+        self.modifiers = modifiers
+        self.ts = ts
+    }
+}
+
 struct InboundMessage: Decodable {
     let type: String
     let host: String?
+    let os: String?
+    let capabilities: [String]?
     let message: String?
     let id: String?
     let ok: Bool?

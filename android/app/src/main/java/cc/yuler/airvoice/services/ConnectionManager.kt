@@ -9,6 +9,7 @@ import cc.yuler.airvoice.models.PairingValidationResult
 import cc.yuler.airvoice.models.PairingValidator
 import cc.yuler.airvoice.models.ProtocolMessage
 import cc.yuler.airvoice.models.RelayChannel
+import cc.yuler.airvoice.models.ShortcutOS
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -43,6 +44,12 @@ class ConnectionManager(
 
     private val _activeTransport = MutableStateFlow<ActiveTransport>(ActiveTransport.None)
     val activeTransport: StateFlow<ActiveTransport> = _activeTransport
+
+    private val _hostOS = MutableStateFlow<ShortcutOS?>(null)
+    val hostOS: StateFlow<ShortcutOS?> = _hostOS
+
+    private val _hostSupportsKey = MutableStateFlow(false)
+    val hostSupportsKey: StateFlow<Boolean> = _hostSupportsKey
 
     private val _incomingMessages = MutableSharedFlow<ProtocolMessage>(
         extraBufferCapacity = 64,
@@ -111,6 +118,7 @@ class ConnectionManager(
         closeSocketsLocked("Reconnecting")
         relaySession?.retire()
         relaySession = null
+        resetHostCapabilitiesLocked()
         _activeTransport.value = ActiveTransport.None
         _status.value = ConnectionStatus.Connecting
 
@@ -129,6 +137,7 @@ class ConnectionManager(
         relaySession?.retire()
         relaySession = null
         backoffMs = 2000L
+        resetHostCapabilitiesLocked()
         _activeTransport.value = ActiveTransport.None
         _status.value = ConnectionStatus.Disconnected
     }
@@ -195,6 +204,7 @@ class ConnectionManager(
                         relaySession = null
                         backoffMs = 2000L
                         _activeTransport.value = ActiveTransport.Lan
+                        applyHostHelloLocked(msg)
                         _status.value = ConnectionStatus.Connected(msg.host?.takeIf { it.isNotBlank() })
                         promoted = true
                     } else {
@@ -297,6 +307,7 @@ class ConnectionManager(
                     lanFallbackJob?.cancel()
                     lanFallbackJob = null
                     _activeTransport.value = ActiveTransport.Lan
+                    applyHostHelloLocked(msg)
                     _status.value = ConnectionStatus.Connected(msg.host?.takeIf { it.isNotBlank() })
                 }
             }
@@ -324,6 +335,7 @@ class ConnectionManager(
                 currentHost = null
                 activeSocket = null
                 backoffMs = 2000L
+                resetHostCapabilitiesLocked()
                 _activeTransport.value = ActiveTransport.None
                 _status.value = ConnectionStatus.Disconnected
                 authExpired = true
@@ -333,6 +345,7 @@ class ConnectionManager(
                 openRelaySocketLocked(fallbackRelay)
             } else {
                 activeSocket = null
+                resetHostCapabilitiesLocked()
                 _activeTransport.value = ActiveTransport.None
                 _status.value = ConnectionStatus.Error(t.message ?: "Connection Failure")
                 triggerReconnectLocked()
@@ -349,6 +362,7 @@ class ConnectionManager(
             lanFallbackJob?.cancel()
             lanFallbackJob = null
             activeSocket = null
+            resetHostCapabilitiesLocked()
             _activeTransport.value = ActiveTransport.None
             _status.value = ConnectionStatus.Disconnected
             triggerReconnectLocked()
@@ -417,7 +431,18 @@ class ConnectionManager(
         relaySession?.retire()
         relaySession = null
         activeSocket = null
+        resetHostCapabilitiesLocked()
         _activeTransport.value = ActiveTransport.None
+    }
+
+    private fun applyHostHelloLocked(msg: ProtocolMessage) {
+        _hostOS.value = ShortcutOS.fromWireOS(msg.os)
+        _hostSupportsKey.value = msg.capabilities?.contains("key") == true
+    }
+
+    private fun resetHostCapabilitiesLocked() {
+        _hostOS.value = null
+        _hostSupportsKey.value = false
     }
 
     private fun handleRelayMessage(webSocket: WebSocket, text: String) {
@@ -432,16 +457,19 @@ class ConnectionManager(
                     webSocket.send(action.wireJson)
                 }
                 RelayIncomingAction.HostOffline -> {
+                    resetHostCapabilitiesLocked()
                     _status.value = ConnectionStatus.WaitingForHost
                 }
                 is RelayIncomingAction.RelayError -> {
                     if (action.setWaitingForHost) {
+                        resetHostCapabilitiesLocked()
                         _status.value = ConnectionStatus.WaitingForHost
                     }
                     emitError = action.event
                 }
                 is RelayIncomingAction.AppMessage -> {
                     if (action.message.type == "hello") {
+                        applyHostHelloLocked(action.message)
                         _status.value = ConnectionStatus.Connected(action.connectedHost)
                     }
                     emitMessage = action.message
@@ -451,6 +479,7 @@ class ConnectionManager(
                     session.retire()
                     relaySession = null
                     activeSocket = null
+                    resetHostCapabilitiesLocked()
                     _activeTransport.value = ActiveTransport.None
                     _status.value = ConnectionStatus.Disconnected
                     webSocket.close(1008, "E2E verification failed")

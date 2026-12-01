@@ -5,6 +5,7 @@ struct HomeView: View {
     @Binding var incomingURL: URL?
 
     @ObservedObject private var settings = AppSettings.shared
+    @ObservedObject private var shortcutStore = ShortcutStore.shared
     @Environment(\.colorScheme) private var systemColorScheme
     @Environment(\.scenePhase) private var scenePhase
 
@@ -16,6 +17,7 @@ struct HomeView: View {
 
     @State private var showScanner = false
     @State private var showSettings = false
+    @State private var showShortcutEditor = false
     @State private var pendingRemotePairing: ValidatedPairing?
     @State private var isBreathing = false
 
@@ -29,6 +31,14 @@ struct HomeView: View {
 
     private var strings: AppStrings {
         settings.strings
+    }
+
+    private var activeShortcutOS: ShortcutOS {
+        connection.hostOS ?? settings.defaultShortcutOS
+    }
+
+    private var hasActiveSheet: Bool {
+        showScanner || showSettings || showShortcutEditor
     }
 
     var body: some View {
@@ -48,8 +58,23 @@ struct HomeView: View {
                 )
 
                 // — Main content
-                VStack(spacing: 20) {
+                VStack(spacing: 12) {
                     editorSection
+                    if settings.showShortcutBar {
+                        ShortcutBarView(
+                            keys: shortcutStore.keys(for: activeShortcutOS),
+                            os: activeShortcutOS,
+                            isConnected: connection.state == .connected,
+                            hapticEnabled: settings.hapticFeedbackEnabled,
+                            theme: theme,
+                            onTapKey: { shortcut in
+                                viewModel.sendKey(shortcut, connection: connection)
+                            },
+                            onEdit: {
+                                showShortcutEditor = true
+                            }
+                        )
+                    }
                     bottomControls
                 }
                 .padding(.top, 12)
@@ -64,6 +89,7 @@ struct HomeView: View {
             SettingsSheetView(
                 settings: settings,
                 connection: connection,
+                shortcutStore: shortcutStore,
                 theme: theme,
                 onDisconnectAndClear: {
                     viewModel.disconnectAndClear(connection: connection, autoSend: autoSend, showToast: false)
@@ -71,6 +97,14 @@ struct HomeView: View {
                 onSettingsReset: {
                     syncSettingsToControllers()
                 }
+            )
+        }
+        .sheet(isPresented: $showShortcutEditor) {
+            ShortcutEditorSheetView(
+                store: shortcutStore,
+                initialOS: activeShortcutOS,
+                settings: settings,
+                theme: theme
             )
         }
         .alert(
@@ -124,14 +158,21 @@ struct HomeView: View {
         .onChange(of: showScanner) { _, isShowing in
             if isShowing {
                 isEditorFocused = false
-            } else if !showSettings {
+            } else if !hasActiveSheet {
                 focusEditorForKeyboard()
             }
         }
         .onChange(of: showSettings) { _, isShowing in
             if isShowing {
                 isEditorFocused = false
-            } else if !showScanner {
+            } else if !hasActiveSheet {
+                focusEditorForKeyboard()
+            }
+        }
+        .onChange(of: showShortcutEditor) { _, isShowing in
+            if isShowing {
+                isEditorFocused = false
+            } else if !hasActiveSheet {
                 focusEditorForKeyboard()
             }
         }
@@ -144,7 +185,7 @@ struct HomeView: View {
         .onChange(of: scenePhase) { _, newPhase in
             switch newPhase {
             case .active:
-                if !showScanner && !showSettings {
+                if !hasActiveSheet {
                     focusEditorForKeyboard()
                 }
                 connection.resumeReconnect()
@@ -310,7 +351,7 @@ struct HomeView: View {
                 .padding(8)
                 .onChange(of: viewModel.text) { _, newValue in
                     autoSend.textDidChange(newValue)
-                    if newValue.isEmpty, !showScanner, !showSettings {
+                    if newValue.isEmpty, !hasActiveSheet {
                         isEditorFocused = true
                     }
                 }
@@ -403,7 +444,7 @@ struct HomeView: View {
 
     private func focusEditorForKeyboard() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-            if !showScanner && !showSettings {
+            if !hasActiveSheet {
                 isEditorFocused = true
             }
         }

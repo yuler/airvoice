@@ -115,4 +115,31 @@ func TestDarwinPasters(t *testing.T) {
 			t.Fatalf("expected osascript in targets: %+v", targets)
 		}
 	})
+
+	t.Run("darwinPaster SendKey success", func(t *testing.T) {
+		calls = nil
+		p := &darwinPaster{}
+		if err := p.SendKey(KeyCombo{Key: "c", Modifiers: []string{"cmd"}}); err != nil {
+			t.Fatalf("SendKey failed: %v", err)
+		}
+		expected := []commandCall{
+			{name: "osascript", stdin: "", args: []string{"-e", `tell application "System Events" to key code 8 using {command down}`}},
+		}
+		if !reflect.DeepEqual(calls, expected) {
+			t.Errorf("got calls %+v, expected %+v", calls, expected)
+		}
+	})
+
+	t.Run("darwinPaster SendKey permission error", func(t *testing.T) {
+		origRun := runCommand
+		defer func() { runCommand = origRun }()
+		runCommand = func(name string, stdin string, args ...string) error {
+			return fmt.Errorf(`osascript is not allowed to send keystrokes. (1002)`)
+		}
+		p := &darwinPaster{}
+		err := p.SendKey(KeyCombo{Key: "enter"})
+		if err == nil || !IsKeystrokePermissionError(err) {
+			t.Fatalf("expected permission error, got: %v", err)
+		}
+	})
 }
