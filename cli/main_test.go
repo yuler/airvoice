@@ -310,7 +310,7 @@ func TestRunRelayRejectsInsecurePublicWS(t *testing.T) {
 	t.Setenv("USERPROFILE", home)
 
 	stderr := captureStderr(t, func() {
-		if code := runServer([]string{"--relay-url", "ws://relay.airvoice.yuler.cc/ws"}); code != 1 {
+		if code := runServer([]string{"--relay-url", "ws://relay-airvoice.yuler.cc/ws"}); code != 1 {
 			t.Fatalf("code = %d, want 1", code)
 		}
 	})

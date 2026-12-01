@@ -2,7 +2,7 @@
 
 ## Overview
 
-Add an optional, end-to-end encrypted (E2E) **Relay Mode** to Airvoice so phones and computers can connect across LANs, cellular networks, or isolated corporate Wi-Fi — using either a free, quota-limited official relay hosted at `wss://relay.airvoice.yuler.cc/ws` or any self-hosted instance.
+Add an optional, end-to-end encrypted (E2E) **Relay Mode** to Airvoice so phones and computers can connect across LANs, cellular networks, or isolated corporate Wi-Fi — using either a free, quota-limited official relay hosted at `wss://relay-airvoice.yuler.cc/ws` or any self-hosted instance.
 
 LAN mode remains the default with zero external network traffic. Relay mode is explicitly opt-in, zero-knowledge (the relay never sees plaintext or encryption keys), and requires no user accounts.
 
@@ -18,11 +18,11 @@ LAN mode remains the default with zero external network traffic. Relay mode is e
 | Mobile Transport     | LAN-first (~1.5–2s timeout → fallback to Relay); on Wi-Fi return while idle, background-probe LAN and switch back seamlessly                          |
 | E2E Encryption       | 32-byte PSK (`relayKey`) + HKDF-SHA256 subkeys + AES-256-GCM (0-RTT, per-direction keys, replay guard, zero 3rd-party crypto libs)                    |
 | Server Packaging     | Standalone Go binary (`relay/`, `cmd/airvoice-relay`) + Docker/Caddy templates (`deploy/relay/`); Desktop `Custom` shows deploy command/docs link     |
-| Official Relay Host  | `wss://relay.airvoice.yuler.cc/ws` on Aliyun 99 ECS (2C2G / 3 Mbps), reverse-proxied behind existing OpenResty (1Panel)                               |
+| Official Relay Host  | `wss://relay-airvoice.yuler.cc/ws` on Aliyun 99 ECS (2C2G / 3 Mbps), reverse-proxied behind existing OpenResty (1Panel)                               |
 | Official Free Quotas | No accounts; in-memory quotas (16 KiB frame, 30 msg/min, 1,000 msg/day, 5 rooms/IP, 500 global rooms, 15m orphan timeout); all tunable                |
 | Self-Host Auth       | Optional `--auth-key` enables `Bearer` access control; included optionally in `v: 2` QR/link so phones need no manual entry                             |
 | Host Config Behavior | Bare `airvoice` always starts LAN-only; `airvoice --relay` starts LAN + Relay using `relayMode`/`relayUrl`/`relayAuthKey` in `settings.json`          |
-| Mobile Confirmation  | Official `relay.airvoice.yuler.cc` connects directly (`Relay · E2E` badge); custom domains prompt a lightweight one-time confirmation dialog          |
+| Mobile Confirmation  | Official `relay-airvoice.yuler.cc` connects directly (`Relay · E2E` badge); custom domains prompt a lightweight one-time confirmation dialog          |
 | Host Offline State   | Relay retains room up to 15m orphan timeout and emits `peer_status(online: false)`; phone shows "Waiting for PC" and auto-resumes on host reconnect   |
 | Backwards Compat     | LAN-only `v: 1` payload/transport unchanged; hybrid Relay uses `v: 2` so older mobile builds cleanly reject with `unsupportedVersion`                 |
 
@@ -49,7 +49,7 @@ Mobile (iOS / Android)  <--- WSS + E2E ciphertext --->  airvoice-relay (zero-kno
 {
   "v": 2,
   "mode": "relay",
-  "ws": "wss://relay.airvoice.yuler.cc/ws",
+  "ws": "wss://relay-airvoice.yuler.cc/ws",
   "key": "<43-char base64url raw 32-byte relayKey>",
   "auth": "<optional self-hosted relay auth key>",
   "lanWs": "ws://192.168.1.5:7654/ws",
@@ -63,7 +63,7 @@ Mobile (iOS / Android)  <--- WSS + E2E ciphertext --->  airvoice-relay (zero-kno
 ### Copyable Pairing Link & Deep Link
 
 ```text
-airvoice://pair?v=2&mode=relay&ws=wss%3A%2F%2Frelay.airvoice.yuler.cc%2Fws&key=<base64url>[&auth=<urlencoded>][&lanWs=<urlencoded>&token=<urlencoded>]
+airvoice://pair?v=2&mode=relay&ws=wss%3A%2F%2Frelay-airvoice.yuler.cc%2Fws&key=<base64url>[&auth=<urlencoded>][&lanWs=<urlencoded>&token=<urlencoded>]
 ```
 
 Mobile accepts `airvoice://pair?...` via system URL Scheme deep linking, clipboard paste, or raw JSON (`v: 1` / `v: 2`).
@@ -200,7 +200,7 @@ All limits live in memory (zero database, zero message logging) and are configur
 - `cli/relayclient/`: host outbound WebSocket relay transport.
 - `relay/` & `cmd/airvoice-relay/`: standalone zero-knowledge relay server.
 - `deploy/relay/`: `Dockerfile`, `docker-compose.yml`, and `Caddyfile`.
-- On Aliyun `ssh 99`: run `airvoice-relay` on `127.0.0.1:8787` (`AIRVOICE_RELAY_TRUST_PROXY=true`) behind the existing 1Panel OpenResty HTTPS/WebSocket reverse proxy for `relay.airvoice.yuler.cc`.
+- On Aliyun `ssh 99`: run `airvoice-relay` on `127.0.0.1:8787` (`AIRVOICE_RELAY_TRUST_PROXY=true`) behind the existing 1Panel OpenResty HTTPS/WebSocket reverse proxy for `relay-airvoice.yuler.cc`.
 - GitHub Releases builds `airvoice-relay-linux-{amd64,arm64}`.
 
 ---
@@ -236,7 +236,7 @@ airvoice settings
 
 - Bare `airvoice` always starts LAN-only (never unexpectedly connects to the internet even if Desktop has Relay enabled).
 - `--relay` (bool) or `--relay-url <url>` starts **LAN + Relay dual mode**: binds the local LAN port (with auto-increment fallback) and connects to the relay concurrently, printing a hybrid `v: 2` QR code + copyable `airvoice://pair?...` link. If LAN IP detection fails, it degrades gracefully to a relay-only `v: 2` QR.
-- URL precedence: `--relay-url` → `settings.json` `relayUrl` (when `relayMode == "custom"` or non-empty) → `wss://relay.airvoice.yuler.cc/ws`. Auth key precedence: `--relay-auth-key` → `settings.json` `relayAuthKey`.
+- URL precedence: `--relay-url` → `settings.json` `relayUrl` (when `relayMode == "custom"` or non-empty) → `wss://relay-airvoice.yuler.cc/ws`. Auth key precedence: `--relay-auth-key` → `settings.json` `relayAuthKey`.
 - Automatic exponential-backoff reconnect to the relay (2s → 30s) when network blips occur; stops on `401`/`403` auth errors without interrupting the LAN server.
 
 ### Desktop GUI (`desktop/`)
@@ -245,7 +245,7 @@ airvoice settings
   - Local Port input is always available (LAN is always on).
   - Relay 3-state segmented control: **关闭 / 官方中继 / 自建中继** (`Off / Official / Custom`).
     - `Off`: zero outbound network traffic.
-    - `Official`: zero configuration, connects to `wss://relay.airvoice.yuler.cc/ws` with a brief E2E + free quota hint.
+    - `Official`: zero configuration, connects to `wss://relay-airvoice.yuler.cc/ws` with a brief E2E + free quota hint.
     - `Custom`: reveals Relay URL input, optional Relay Auth Key input, and a one-click copy self-host deploy command / docs link.
 - **Status strip (main window)**: shows active connection (`Waiting`, `Connected · <Device> (LAN)`, `Connected · <Device> (Relay · E2E)`), plus a compact clickable Relay status pill (`LAN` / `Relay · E2E` / `Relay 重连中`) for quick visibility and toggling/jumping to Relay settings.
 - **QR card**: when Relay is enabled, renders the hybrid `v: 2` QR (LAN + Relay) and shows the "Copy Pairing Link" button next to Refresh.
@@ -257,7 +257,7 @@ airvoice settings
   - Persists a single `PairedHost` record holding both optional LAN (`ws`, `token`) and optional Relay (`ws`, `relayKey`, `authKey`) channels (secrets in iOS Keychain / Android `TokenCipher`), structured cleanly for future multi-pair switching.
   - Entry points: QR Scanner, bottom **"Paste Pairing Link"** button (reads clipboard or opens paste dialog), and OS **URL Scheme deep linking** (`airvoice://pair?...`).
 - **Confirmation**:
-  - Official host `relay.airvoice.yuler.cc` connects directly with `Relay · E2E` badge.
+  - Official host `relay-airvoice.yuler.cc` connects directly with `Relay · E2E` badge.
   - Custom self-hosted relay hosts display a concise one-time confirmation: *"Connect via custom relay `<host>` (end-to-end encrypted)?"*
 - **LAN-First Fallback & Wi-Fi Switch-Back**:
   - When a paired host has both LAN and Relay channels, try LAN first with a short connect timeout (~1.5–2s). If LAN fails or times out, immediately connect via Relay.
@@ -284,4 +284,4 @@ airvoice settings
 2. **Relay tests**: Room slot auth, `peer_status`, rate/daily limits, 16 KiB cap, idle timeouts, optional `--auth-key`.
 3. **Host tests**: `relayMode` migration, dual rotation, concurrent LAN + Relay lifecycle, hybrid `v: 2` QR/URI, Desktop 3-state UI.
 4. **Mobile tests**: `PairingPayload` v1/v2/URI, `PairedHost` storage, LAN-first fallback & Wi-Fi probe, custom domain confirmation, `waitingForHost`, encrypted round-trip.
-5. **Live smoke test**: `wss://relay.airvoice.yuler.cc/ws` on `ssh 99` with Wi-Fi → 4G/5G → Wi-Fi dictation.
+5. **Live smoke test**: `wss://relay-airvoice.yuler.cc/ws` on `ssh 99` with Wi-Fi → 4G/5G → Wi-Fi dictation.

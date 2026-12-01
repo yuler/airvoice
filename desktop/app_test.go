@@ -428,7 +428,7 @@ func TestRelayPairingLinkQRAndRefresh(t *testing.T) {
 		Port:           7655,
 		Language:       "en-US",
 		ConnectionMode: config.ModeRelay,
-		RelayURL:       "wss://relay.airvoice.yuler.cc/ws",
+		RelayURL:       "wss://relay-airvoice.yuler.cc/ws",
 		RelayAuthKey:   "my-secret",
 	}); err != nil {
 		t.Fatalf("SaveSettings(relay): %v", err)
@@ -438,7 +438,7 @@ func TestRelayPairingLinkQRAndRefresh(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetPairingLink(relay): %v", err)
 	}
-	if !strings.HasPrefix(link1, "airvoice://pair?v=2&mode=relay&ws=wss%3A%2F%2Frelay.airvoice.yuler.cc%2Fws&key=") {
+	if !strings.HasPrefix(link1, "airvoice://pair?v=2&mode=relay&ws=wss%3A%2F%2Frelay-airvoice.yuler.cc%2Fws&key=") {
 		t.Fatalf("unexpected relay pairing link: %q", link1)
 	}
 	if !strings.Contains(link1, "&auth=my-secret") {
@@ -476,7 +476,7 @@ func TestSaveSettingsRejectsInsecureRelayURL(t *testing.T) {
 		Port:           7655,
 		Language:       "en-US",
 		ConnectionMode: config.ModeRelay,
-		RelayURL:       "ws://relay.airvoice.yuler.cc/ws",
+		RelayURL:       "ws://relay-airvoice.yuler.cc/ws",
 	})
 	if err == nil {
 		t.Fatal("expected SaveSettings to reject public ws:// relay URL")
