@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cc.yuler.airvoice.services.ActiveTransport
 import cc.yuler.airvoice.services.ConnectionStatus
 import cc.yuler.airvoice.ui.i18n.LocalAppStrings
 import cc.yuler.airvoice.ui.theme.*
@@ -50,6 +51,7 @@ fun HomeScreen(
     val strings = LocalAppStrings.current
     val text by viewModel.inputText.collectAsState()
     val status by viewModel.connectionManager.status.collectAsState()
+    val activeTransport by viewModel.connectionManager.activeTransport.collectAsState()
     val countdownActive by viewModel.autoSendController.countdownActive.collectAsState()
     val countdownToken by viewModel.autoSendController.countdownToken.collectAsState()
     val inFlight by viewModel.autoSendController.inFlight.collectAsState()
@@ -134,12 +136,18 @@ fun HomeScreen(
                 val dotColor = when (status) {
                     is ConnectionStatus.Connected -> if (!sendTimedOut) AppColors.statusBarConnected else AppColors.statusBarConnecting
                     is ConnectionStatus.Connecting -> AppColors.statusBarConnecting
+                    is ConnectionStatus.WaitingForHost -> AppColors.statusBarConnecting
                     is ConnectionStatus.Error -> AppColors.statusBarError
                     ConnectionStatus.Disconnected -> AppColors.statusBarDisconnected
                 }
+                val isRelayTransport = activeTransport is ActiveTransport.Relay
                 val label = when (status) {
-                    is ConnectionStatus.Connected -> strings.statusConnected((status as ConnectionStatus.Connected).host)
+                    is ConnectionStatus.Connected -> strings.statusConnected(
+                        (status as ConnectionStatus.Connected).host,
+                        isRelay = isRelayTransport
+                    )
                     is ConnectionStatus.Connecting -> strings.statusConnecting
+                    is ConnectionStatus.WaitingForHost -> strings.statusWaitingForHost
                     is ConnectionStatus.Error -> strings.statusError
                     ConnectionStatus.Disconnected -> strings.statusDisconnected
                 }
@@ -167,6 +175,25 @@ fun HomeScreen(
                     fontWeight = FontWeight.Medium,
                     color = textColor.copy(alpha = 0.8f)
                 )
+
+                val transportBadgeText = when (activeTransport) {
+                    is ActiveTransport.Lan -> strings.badgeLan
+                    is ActiveTransport.Relay -> strings.badgeRelayE2E
+                    ActiveTransport.None -> null
+                }
+                if (transportBadgeText != null) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = transportBadgeText,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (isRelayTransport) AppColors.accent else subTextColor,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(chipBackgroundColor())
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
 
                 Spacer(modifier = Modifier.weight(1f))
 
@@ -290,6 +317,12 @@ fun HomeScreen(
                                 )
                             }
                         }
+                    } else if (status is ConnectionStatus.WaitingForHost) {
+                        Text(
+                            text = strings.waitingForHostHint,
+                            fontSize = 12.sp,
+                            color = subTextColor
+                        )
                     } else if (!isConnected) {
                         Text(
                             text = strings.promptScanQr,

@@ -71,10 +71,13 @@ class AutoSendController(
             }
         }
 
-        // Fail pending sends when connection drops
+        // Fail pending sends when connection drops or host goes offline
         connectionManager.status
             .onEach { status ->
-                if (status is ConnectionStatus.Disconnected || status is ConnectionStatus.Error) {
+                if (status is ConnectionStatus.Disconnected ||
+                    status is ConnectionStatus.Error ||
+                    status is ConnectionStatus.WaitingForHost
+                ) {
                     val acksToFail = pendingAcks.keys.toList()
                     if (acksToFail.isNotEmpty()) {
                         activeMsgId.set(null)

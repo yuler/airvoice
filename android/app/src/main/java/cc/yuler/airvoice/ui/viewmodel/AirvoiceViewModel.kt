@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import cc.yuler.airvoice.AirvoiceApplication
 import cc.yuler.airvoice.models.AppLanguage
 import cc.yuler.airvoice.models.AppSettings
+import cc.yuler.airvoice.models.PairedHost
 import cc.yuler.airvoice.models.PairingPayload
 import cc.yuler.airvoice.models.PairingValidationResult
 import cc.yuler.airvoice.models.PairingValidator
@@ -17,6 +18,7 @@ import cc.yuler.airvoice.services.ConnectionStatus
 import cc.yuler.airvoice.services.SendResult
 import cc.yuler.airvoice.services.SendTrigger
 import cc.yuler.airvoice.services.StorageManager
+import cc.yuler.airvoice.services.WifiNetworkMonitor
 import cc.yuler.airvoice.ui.i18n.AppStrings
 import cc.yuler.airvoice.ui.i18n.stringsFor
 import cc.yuler.airvoice.utils.VibratorHelper
@@ -40,12 +42,14 @@ enum class Screen {
 class AirvoiceViewModel internal constructor(
     application: Application,
     private val storage: StorageManager,
-    val connectionManager: ConnectionManager
+    val connectionManager: ConnectionManager,
+    enableWifiMonitor: Boolean = false
 ) : AndroidViewModel(application) {
     constructor(application: Application) : this(
         application = application,
         storage = StorageManager(application),
-        connectionManager = ConnectionManager((application as AirvoiceApplication).okHttpClient)
+        connectionManager = ConnectionManager((application as AirvoiceApplication).okHttpClient),
+        enableWifiMonitor = true
     )
 
     private val vibratorHelper = VibratorHelper(application)
@@ -56,8 +60,15 @@ class AirvoiceViewModel internal constructor(
     private val _settings = MutableStateFlow(AppSettings())
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
 
+    private val _pairedHost = MutableStateFlow<PairedHost?>(null)
+    val pairedHost: StateFlow<PairedHost?> = _pairedHost.asStateFlow()
+
     private val _pairedWsUrl = MutableStateFlow<String?>(null)
     val pairedWsUrl: StateFlow<String?> = _pairedWsUrl.asStateFlow()
+
+    private val _pendingPairingConfirmation = MutableStateFlow<PairingValidationResult.Valid?>(null)
+    val pendingPairingConfirmation: StateFlow<PairingValidationResult.Valid?> =
+        _pendingPairingConfirmation.asStateFlow()
 
     private val _inputText = MutableStateFlow("")
     val inputText: StateFlow<String> = _inputText.asStateFlow()
@@ -72,6 +83,7 @@ class AirvoiceViewModel internal constructor(
     val sendTimedOut: StateFlow<Boolean> = _sendTimedOut.asStateFlow()
 
     val autoSendController: AutoSendController
+    private var wifiMonitor: WifiNetworkMonitor? = null
 
     private var isRetry = false
     private var retryJob: Job? = null
@@ -90,12 +102,11 @@ class AirvoiceViewModel internal constructor(
                 _settings.value = loadedSettings
             }
 
-            val conn = storage.readConnectionAndMigrateLegacy()
-            if (!pairingTouched.get()) {
-                _pairedWsUrl.value = conn.wsUrl
-                if (!conn.wsUrl.isNullOrEmpty() && !conn.token.isNullOrEmpty()) {
-                    connectionManager.connect(conn.wsUrl, conn.token, allowRemote = conn.allowRemote)
-                }
+            val host = storage.readPairedHostAndMigrateLegacy()
+            if (!pairingTouched.get() && host != null && host.hasAnyChannel) {
+                _pairedHost.value = host
+                _pairedWsUrl.value = host.primaryDisplayUrl
+                connectionManager.connect(host)
             }
         }
 
@@ -103,9 +114,18 @@ class AirvoiceViewModel internal constructor(
             connectionManager.authExpiredEvents.collect {
                 cancelPendingRetry()
                 pairingTouched.set(true)
+                _pairedHost.value = null
                 _pairedWsUrl.value = null
                 persistenceQueue.trySend { storage.clearConnection() }
                 showToast(currentStrings().toastAuthExpired, isError = true)
+            }
+        }
+
+        viewModelScope.launch {
+            connectionManager.relayErrorEvents.collect { event ->
+                if (event.code != "peer_offline") {
+                    showToast(currentStrings().relayErrorToast(event.code, event.message), isError = true)
+                }
             }
         }
 
@@ -117,6 +137,14 @@ class AirvoiceViewModel internal constructor(
                 handleSentAck(result, sentText, trigger)
             }
         )
+
+        if (enableWifiMonitor) {
+            wifiMonitor = WifiNetworkMonitor(application) {
+                connectionManager.probeLanAndSwitchBack {
+                    !autoSendController.inFlight.value && _inputText.value.isBlank()
+                }
+            }.also { it.start() }
+        }
     }
 
     fun currentStrings(): AppStrings = stringsFor(_settings.value.language)
@@ -286,6 +314,42 @@ class AirvoiceViewModel internal constructor(
         }
     }
 
+    /**
+     * Handles an incoming pairing string (from deep link, QR code, or pasted link).
+     * Official relay and local LAN connect directly; custom relay and remote LAN prompt confirmation.
+     */
+    fun handlePairingInput(rawInput: String): Boolean {
+        val strings = currentStrings()
+        return when (val result = PairingValidator.parseAndValidate(rawInput)) {
+            is PairingValidationResult.Invalid -> {
+                showToast(PairingValidator.errorMessage(result.reason, strings), isError = true)
+                false
+            }
+            is PairingValidationResult.Valid -> {
+                handleValidatedPairing(result)
+                true
+            }
+        }
+    }
+
+    fun handleValidatedPairing(valid: PairingValidationResult.Valid) {
+        if (valid.requiresConfirmation) {
+            _pendingPairingConfirmation.value = valid
+        } else {
+            connectValidated(valid, confirmed = true)
+        }
+    }
+
+    fun confirmPendingPairing() {
+        val pending = _pendingPairingConfirmation.value ?: return
+        _pendingPairingConfirmation.value = null
+        connectValidated(pending, confirmed = true)
+    }
+
+    fun dismissPendingPairing() {
+        _pendingPairingConfirmation.value = null
+    }
+
     fun pairAndConnect(payload: PairingPayload, allowRemote: Boolean = false) {
         val strings = currentStrings()
         val validation = PairingValidator.validate(payload)
@@ -294,25 +358,32 @@ class AirvoiceViewModel internal constructor(
             return
         }
         val valid = validation as PairingValidationResult.Valid
-        if (!valid.isLocal && !allowRemote) {
+        if (valid.requiresConfirmation && !allowRemote) {
             showToast(strings.errUnconfirmedRemote, isError = true)
             return
         }
+        connectValidated(valid, confirmed = allowRemote)
+    }
 
+    private fun connectValidated(valid: PairingValidationResult.Valid, confirmed: Boolean) {
+        val host = valid.pairedHost.copy(
+            lan = valid.pairedHost.lan?.copy(allowRemote = confirmed || !valid.requiresConfirmation),
+            relay = valid.pairedHost.relay?.copy(allowCustomHost = confirmed || valid.isOfficialRelay)
+        )
         pairingTouched.set(true)
-        _pairedWsUrl.value = valid.normalizedUrl
+        _pairedHost.value = host
+        _pairedWsUrl.value = host.primaryDisplayUrl
         cancelPendingRetry()
         autoSendController.resetLastAcked()
-        val trimmedToken = payload.token.trim()
-        persistenceQueue.trySend {
-            storage.saveConnection(valid.normalizedUrl, trimmedToken, allowRemote = allowRemote)
-        }
-        connectionManager.connect(valid.normalizedUrl, trimmedToken, allowRemote = allowRemote)
+        persistenceQueue.trySend { storage.savePairedHost(host) }
+        connectionManager.connect(host)
     }
 
     fun disconnectAndClear(showToast: Boolean = true) {
         pairingTouched.set(true)
+        _pairedHost.value = null
         _pairedWsUrl.value = null
+        _pendingPairingConfirmation.value = null
         _inputText.value = ""
         _sendTimedOut.value = false
         cancelPendingRetry()
@@ -327,6 +398,8 @@ class AirvoiceViewModel internal constructor(
 
     override fun onCleared() {
         super.onCleared()
+        wifiMonitor?.stop()
+        wifiMonitor = null
         cancelPendingRetry()
         persistenceQueue.close()
         connectionManager.disconnect()

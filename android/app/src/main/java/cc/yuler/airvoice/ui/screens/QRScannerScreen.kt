@@ -12,35 +12,37 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import com.google.mlkit.vision.barcode.BarcodeScanning
-import com.google.mlkit.vision.common.InputImage
-import cc.yuler.airvoice.models.PairingPayload
 import cc.yuler.airvoice.models.PairingValidationResult
 import cc.yuler.airvoice.models.PairingValidator
 import cc.yuler.airvoice.ui.i18n.LocalAppStrings
 import cc.yuler.airvoice.ui.theme.AppColors
 import cc.yuler.airvoice.ui.theme.backgroundColor
+import cc.yuler.airvoice.ui.theme.borderColor
 import cc.yuler.airvoice.ui.theme.primaryTextColor
-import kotlinx.serialization.json.Json
+import cc.yuler.airvoice.ui.theme.secondaryBackgroundColor
+import cc.yuler.airvoice.ui.theme.secondaryTextColor
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
-
-private val lenientJson = Json { ignoreUnknownKeys = true }
 
 @OptIn(ExperimentalGetImage::class)
 @Composable
@@ -51,6 +53,7 @@ fun QRScannerScreen(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val clipboardManager = LocalClipboardManager.current
     val strings = LocalAppStrings.current
     val currentStrings by rememberUpdatedState(strings)
     val currentOnQrCodeScanned by rememberUpdatedState(onQrCodeScanned)
@@ -59,6 +62,9 @@ fun QRScannerScreen(
     val barcodeScanner = remember { BarcodeScanning.getClient() }
     var cameraProviderState by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     val isActive = remember { mutableStateOf(true) }
+    var showPasteDialog by remember { mutableStateOf(false) }
+    var pasteInput by remember { mutableStateOf("") }
+
     val textColor = primaryTextColor()
     val bgColor = backgroundColor()
 
@@ -94,7 +100,7 @@ fun QRScannerScreen(
                 factory = { ctx ->
                     val previewView = PreviewView(ctx)
                     val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
-                    
+
                     cameraProviderFuture.addListener({
                         if (!isActive.value) return@addListener
                         val provider = try {
@@ -128,31 +134,30 @@ fun QRScannerScreen(
                                     .addOnSuccessListener { barcodes ->
                                         for (barcode in barcodes) {
                                             val rawValue = barcode.rawValue ?: continue
-                                            try {
-                                                val payload = lenientJson.decodeFromString<PairingPayload>(rawValue)
-                                                when (val validation = PairingValidator.validate(payload)) {
-                                                    is PairingValidationResult.Valid -> {
-                                                        if (isActive.value && isScanned.compareAndSet(false, true)) {
-                                                            previewView.post {
-                                                                currentOnQrCodeScanned(validation)
-                                                            }
-                                                        }
-                                                    }
-                                                    is PairingValidationResult.Invalid -> {
-                                                        val now = System.currentTimeMillis()
-                                                        val prev = lastErrorToastAt.get()
-                                                        if (isActive.value && now - prev > 2000L && lastErrorToastAt.compareAndSet(prev, now)) {
-                                                            val msg = PairingValidator.errorMessage(validation.reason, currentStrings)
-                                                            previewView.post {
-                                                                currentOnScanError(msg)
-                                                            }
+                                            val trimmed = rawValue.trim()
+                                            if (!trimmed.startsWith("{") && !trimmed.startsWith("airvoice://", ignoreCase = true)) {
+                                                continue
+                                            }
+                                            when (val validation = PairingValidator.parseAndValidate(trimmed)) {
+                                                is PairingValidationResult.Valid -> {
+                                                    if (isActive.value && isScanned.compareAndSet(false, true)) {
+                                                        previewView.post {
+                                                            currentOnQrCodeScanned(validation)
                                                         }
                                                     }
                                                 }
-                                                break
-                                            } catch (e: Exception) {
-                                                // Ignore invalid barcodes
+                                                is PairingValidationResult.Invalid -> {
+                                                    val now = System.currentTimeMillis()
+                                                    val prev = lastErrorToastAt.get()
+                                                    if (isActive.value && now - prev > 2000L && lastErrorToastAt.compareAndSet(prev, now)) {
+                                                        val msg = PairingValidator.errorMessage(validation.reason, currentStrings)
+                                                        previewView.post {
+                                                            currentOnScanError(msg)
+                                                        }
+                                                    }
+                                                }
                                             }
+                                            break
                                         }
                                     }
                                     .addOnCompleteListener {
@@ -201,15 +206,92 @@ fun QRScannerScreen(
             }
         }
 
-        Button(
-            onClick = onCancel,
+        Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 48.dp),
-            shape = RoundedCornerShape(28.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent)
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(strings.cancel, color = Color.White)
+            OutlinedButton(
+                onClick = {
+                    val clipText = clipboardManager.getText()?.text?.trim().orEmpty()
+                    if (clipText.isNotEmpty()) {
+                        val result = PairingValidator.parseAndValidate(clipText)
+                        if (result is PairingValidationResult.Valid) {
+                            onQrCodeScanned(result)
+                            return@OutlinedButton
+                        }
+                    }
+                    pasteInput = ""
+                    showPasteDialog = true
+                },
+                shape = RoundedCornerShape(28.dp),
+                border = BorderStroke(1.dp, borderColor()),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = secondaryBackgroundColor().copy(alpha = 0.88f),
+                    contentColor = primaryTextColor()
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ContentPaste,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(strings.pastePairingLink)
+            }
+
+            Button(
+                onClick = onCancel,
+                shape = RoundedCornerShape(28.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent)
+            ) {
+                Text(strings.cancel, color = Color.White)
+            }
+        }
+
+        if (showPasteDialog) {
+            AlertDialog(
+                onDismissRequest = { showPasteDialog = false },
+                containerColor = secondaryBackgroundColor(),
+                titleContentColor = primaryTextColor(),
+                textContentColor = secondaryTextColor(),
+                title = { Text(strings.pasteDialogTitle) },
+                text = {
+                    OutlinedTextField(
+                        value = pasteInput,
+                        onValueChange = { pasteInput = it },
+                        placeholder = { Text(strings.pasteDialogPlaceholder) },
+                        singleLine = false,
+                        maxLines = 4,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            when (val result = PairingValidator.parseAndValidate(pasteInput)) {
+                                is PairingValidationResult.Valid -> {
+                                    showPasteDialog = false
+                                    onQrCodeScanned(result)
+                                }
+                                is PairingValidationResult.Invalid -> {
+                                    onScanError(PairingValidator.errorMessage(result.reason, strings))
+                                }
+                            }
+                        }
+                    ) {
+                        Text(strings.pasteDialogConnect, color = AppColors.accent)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showPasteDialog = false }) {
+                        Text(strings.cancel, color = secondaryTextColor())
+                    }
+                }
+            )
         }
     }
 }

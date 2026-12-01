@@ -9,14 +9,18 @@ data class AppStrings(
     // Status bar
     val statusDisconnected: String,
     val statusConnecting: String,
+    val statusWaitingForHost: String,
     val statusError: String,
     val defaultHostName: String,
     val statusConnectedPrefix: String,
+    val badgeLan: String,
+    val badgeRelayE2E: String,
     // Home screen
     val editorPlaceholder: String,
     val sending: String,
     val cancel: String,
     val promptScanQr: String,
+    val waitingForHostHint: String,
     val sendToPc: String,
     val cdSettings: String,
     val cdScanQr: String,
@@ -26,13 +30,19 @@ data class AppStrings(
     val tipsInstallHint: String,
     val doubaoIme: String,
     val wetypeIme: String,
-    // QR scanner
+    // QR scanner & Paste link
     val cameraPermissionNeeded: String,
     val grantPermission: String,
-    // Remote pairing confirmation
+    val pastePairingLink: String,
+    val pasteDialogTitle: String,
+    val pasteDialogPlaceholder: String,
+    val pasteDialogConnect: String,
+    // Remote & custom relay pairing confirmation
     val remoteAlertTitle: String,
     val remoteAlertConfirm: String,
     val remoteAlertBodyTemplate: String,
+    val customRelayAlertTitle: String,
+    val customRelayAlertBodyTemplate: String,
     // Pairing validation errors
     val errUnsupportedVersion: String,
     val errEmptyToken: String,
@@ -40,6 +50,9 @@ data class AppStrings(
     val errUnsupportedScheme: String,
     val errCleartextRemote: String,
     val errUnconfirmedRemote: String,
+    val errUnsupportedMode: String,
+    val errInvalidRelayKey: String,
+    val errInvalidPairingInput: String,
     // Toasts
     val toastAuthExpired: String,
     val toastEnterText: String,
@@ -51,6 +64,10 @@ data class AppStrings(
     val toastPairingCleared: String,
     val toastSettingsReset: String,
     val toastVersionCopied: String,
+    val toastRelayRateLimited: String,
+    val toastRelayQuotaExceeded: String,
+    val toastRelayMessageTooLarge: String,
+    val toastRelayErrorFallback: String,
     // Settings sheet
     val settingsTitle: String,
     val done: String,
@@ -72,6 +89,7 @@ data class AppStrings(
     val keepScreenAwakeLabel: String,
     val showInputTipsLabel: String,
     val sendTimeoutLabel: String,
+    val activeTransportLabel: String,
     val pairedServerLabel: String,
     val notPaired: String,
     val disconnectAndClear: String,
@@ -86,23 +104,44 @@ data class AppStrings(
     val systemVersionLabel: String,
     val tapToCopyHint: String
 ) {
-    fun statusConnected(host: String?): String =
-        "$statusConnectedPrefix: ${host?.takeIf { it.isNotBlank() } ?: defaultHostName}"
+    fun statusConnected(host: String?, isRelay: Boolean = false): String {
+        val name = host?.takeIf { it.isNotBlank() } ?: defaultHostName
+        return if (isRelay) {
+            "$statusConnectedPrefix · E2E: $name"
+        } else {
+            "$statusConnectedPrefix: $name"
+        }
+    }
 
     fun remoteAlertBody(host: String): String = remoteAlertBodyTemplate.replace("%HOST%", host)
+
+    fun customRelayAlertBody(host: String): String = customRelayAlertBodyTemplate.replace("%HOST%", host)
+
+    fun activeTransportRelay(host: String): String = "Relay · E2E: $host"
+
+    fun relayErrorToast(code: String, message: String): String = when (code) {
+        "rate_limited" -> toastRelayRateLimited
+        "quota_exceeded" -> toastRelayQuotaExceeded
+        "message_too_large" -> toastRelayMessageTooLarge
+        else -> message.takeIf { it.isNotBlank() } ?: toastRelayErrorFallback
+    }
 }
 
 val ZhStrings = AppStrings(
     isChinese = true,
     statusDisconnected = "未连接",
     statusConnecting = "连接中...",
+    statusWaitingForHost = "等待电脑上线",
     statusError = "连接失败，正在重试",
     defaultHostName = "电脑",
     statusConnectedPrefix = "已连接",
+    badgeLan = "LAN",
+    badgeRelayE2E = "Relay · E2E",
     editorPlaceholder = "在此输入，或使用键盘麦克风语音输入...",
     sending = "发送中",
     cancel = "取消",
     promptScanQr = "请先扫码连接电脑",
+    waitingForHostHint = "电脑未上线，上线后将自动恢复",
     sendToPc = "发送到电脑",
     cdSettings = "设置",
     cdScanQr = "扫描二维码",
@@ -113,15 +152,24 @@ val ZhStrings = AppStrings(
     wetypeIme = "微信输入法",
     cameraPermissionNeeded = "需要相机权限来扫描二维码",
     grantPermission = "授予权限",
+    pastePairingLink = "粘贴配对链接",
+    pasteDialogTitle = "粘贴配对链接",
+    pasteDialogPlaceholder = "airvoice://pair?... 或配对 JSON",
+    pasteDialogConnect = "连接",
     remoteAlertTitle = "确认连接外部服务器",
     remoteAlertConfirm = "确认连接",
     remoteAlertBodyTemplate = "该二维码指向非局域网地址：\n\n%HOST%\n\n确认连接后，您的输入将自动发送到该服务器。请仅在信任该服务器时继续。",
+    customRelayAlertTitle = "确认自定义中继",
+    customRelayAlertBodyTemplate = "通过自定义中继 %HOST% 连接（端到端加密）？",
     errUnsupportedVersion = "不支持的二维码协议版本",
     errEmptyToken = "二维码缺少认证令牌",
     errInvalidUrl = "无效的服务器地址",
     errUnsupportedScheme = "仅支持 ws:// 或 wss:// 协议",
     errCleartextRemote = "拒绝连接：非局域网地址不支持明文 ws://",
     errUnconfirmedRemote = "非局域网地址未经确认",
+    errUnsupportedMode = "不支持的配对模式",
+    errInvalidRelayKey = "无效的中继加密密钥",
+    errInvalidPairingInput = "无效的配对链接或二维码",
     toastAuthExpired = "配对已失效，请重新扫码",
     toastEnterText = "请输入文字",
     toastConnectFirst = "请先连接电脑",
@@ -132,6 +180,10 @@ val ZhStrings = AppStrings(
     toastPairingCleared = "已断开并清除配对",
     toastSettingsReset = "已恢复默认设置",
     toastVersionCopied = "已复制版本信息",
+    toastRelayRateLimited = "发送过于频繁，请稍后再试",
+    toastRelayQuotaExceeded = "已达到中继每日消息上限",
+    toastRelayMessageTooLarge = "消息过长，超过中继单条限制",
+    toastRelayErrorFallback = "中继服务返回错误",
     settingsTitle = "设置",
     done = "完成",
     sectionAppearance = "外观与语言",
@@ -152,6 +204,7 @@ val ZhStrings = AppStrings(
     keepScreenAwakeLabel = "连接时保持屏幕常亮",
     showInputTipsLabel = "显示输入法提示卡片",
     sendTimeoutLabel = "发送超时时间",
+    activeTransportLabel = "当前传输",
     pairedServerLabel = "已配对服务器",
     notPaired = "未配对",
     disconnectAndClear = "断开并清除配对",
@@ -171,13 +224,17 @@ val EnStrings = AppStrings(
     isChinese = false,
     statusDisconnected = "Disconnected",
     statusConnecting = "Connecting...",
+    statusWaitingForHost = "Waiting for PC",
     statusError = "Connection failed, retrying...",
     defaultHostName = "Computer",
     statusConnectedPrefix = "Connected",
+    badgeLan = "LAN",
+    badgeRelayE2E = "Relay · E2E",
     editorPlaceholder = "Type here, or tap the keyboard mic for voice input...",
     sending = "Sending...",
     cancel = "Cancel",
     promptScanQr = "Scan QR code to connect",
+    waitingForHostHint = "Waiting for PC to come online",
     sendToPc = "Send to PC",
     cdSettings = "Settings",
     cdScanQr = "Scan QR",
@@ -188,15 +245,24 @@ val EnStrings = AppStrings(
     wetypeIme = "WeType",
     cameraPermissionNeeded = "Camera permission is required to scan QR codes",
     grantPermission = "Grant Permission",
+    pastePairingLink = "Paste Pairing Link",
+    pasteDialogTitle = "Paste Pairing Link",
+    pasteDialogPlaceholder = "airvoice://pair?... or pairing JSON",
+    pasteDialogConnect = "Connect",
     remoteAlertTitle = "Connect to External Server",
     remoteAlertConfirm = "Connect",
     remoteAlertBodyTemplate = "This QR code points to a non-LAN address:\n\n%HOST%\n\nOnce connected, your input will be sent to this server. Continue only if you trust it.",
+    customRelayAlertTitle = "Confirm Custom Relay",
+    customRelayAlertBodyTemplate = "Connect via custom relay %HOST% (end-to-end encrypted)?",
     errUnsupportedVersion = "Unsupported QR protocol version",
     errEmptyToken = "QR code is missing authentication token",
     errInvalidUrl = "Invalid server address",
     errUnsupportedScheme = "Only ws:// and wss:// are supported",
     errCleartextRemote = "Blocked: cleartext ws:// is not allowed for remote hosts",
     errUnconfirmedRemote = "Remote host not confirmed",
+    errUnsupportedMode = "Unsupported pairing mode",
+    errInvalidRelayKey = "Invalid relay encryption key",
+    errInvalidPairingInput = "Invalid pairing link or QR code",
     toastAuthExpired = "Pairing expired, scan QR again",
     toastEnterText = "Enter text first",
     toastConnectFirst = "Connect to PC first",
@@ -207,6 +273,10 @@ val EnStrings = AppStrings(
     toastPairingCleared = "Disconnected and cleared pairing",
     toastSettingsReset = "Settings reset to defaults",
     toastVersionCopied = "Version info copied",
+    toastRelayRateLimited = "Rate limited; try again shortly",
+    toastRelayQuotaExceeded = "Daily relay message quota reached",
+    toastRelayMessageTooLarge = "Message exceeds relay size limit",
+    toastRelayErrorFallback = "Relay server error",
     settingsTitle = "Settings",
     done = "Done",
     sectionAppearance = "Appearance & Language",
@@ -227,6 +297,7 @@ val EnStrings = AppStrings(
     keepScreenAwakeLabel = "Keep screen awake",
     showInputTipsLabel = "Show input method tip",
     sendTimeoutLabel = "Send timeout",
+    activeTransportLabel = "Active transport",
     pairedServerLabel = "Paired server",
     notPaired = "Not paired",
     disconnectAndClear = "Disconnect & Clear Pairing",
