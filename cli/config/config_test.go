@@ -468,3 +468,33 @@ func TestSavePreservesThemeWhenOmitted(t *testing.T) {
 		t.Fatalf("theme not preserved: %+v", got)
 	}
 }
+
+func TestEffectiveRelayModeAndResolveURL(t *testing.T) {
+	cases := []struct {
+		name string
+		s    Settings
+		want string
+	}{
+		{"default off", Settings{}, RelayModeOff},
+		{"explicit official", Settings{RelayMode: "OFFICIAL", RelayURL: "wss://custom.example/ws"}, RelayModeOfficial},
+		{"explicit custom", Settings{RelayMode: "custom", RelayURL: "wss://custom.example/ws"}, RelayModeCustom},
+		{"legacy relay official", Settings{ConnectionMode: ModeRelay}, RelayModeOfficial},
+		{"legacy relay default url", Settings{ConnectionMode: ModeRelay, RelayURL: DefaultRelayURL}, RelayModeOfficial},
+		{"legacy relay custom url", Settings{ConnectionMode: ModeRelay, RelayURL: "wss://my.relay/ws"}, RelayModeCustom},
+	}
+	for _, tc := range cases {
+		if got := EffectiveRelayMode(tc.s); got != tc.want {
+			t.Errorf("%s: EffectiveRelayMode = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+
+	if got := ResolveRelayURLForMode(RelayModeOfficial, "", "wss://my.relay/ws"); got != DefaultRelayURL {
+		t.Fatalf("official mode should use DefaultRelayURL, got %q", got)
+	}
+	if got := ResolveRelayURLForMode(RelayModeCustom, "", "wss://my.relay/ws"); got != "wss://my.relay/ws" {
+		t.Fatalf("custom mode should use saved URL, got %q", got)
+	}
+	if got := ResolveRelayURLForMode(RelayModeOfficial, "wss://flag.relay/ws", "wss://my.relay/ws"); got != "wss://flag.relay/ws" {
+		t.Fatalf("override should win, got %q", got)
+	}
+}

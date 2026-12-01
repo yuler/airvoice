@@ -14,12 +14,15 @@ import (
 )
 
 const (
-	ModeLAN         = "lan"
-	ModeRelay       = "relay"
-	DefaultPort     = 7654
-	MinPort         = 1024
-	MaxPort         = 65535
-	DefaultRelayURL = "wss://relay-airvoice.yuler.cc/ws"
+	ModeLAN           = "lan"
+	ModeRelay         = "relay"
+	RelayModeOff      = "off"
+	RelayModeOfficial = "official"
+	RelayModeCustom   = "custom"
+	DefaultPort       = 7654
+	MinPort           = 1024
+	MaxPort           = 65535
+	DefaultRelayURL   = "wss://relay-airvoice.yuler.cc/ws"
 )
 
 // Settings is the on-disk ~/.airvoice/settings.json document.
@@ -30,6 +33,7 @@ type Settings struct {
 	AutoStart      bool   `json:"autoStart,omitempty"`
 	Language       string `json:"language,omitempty"`
 	ConnectionMode string `json:"connectionMode,omitempty"`
+	RelayMode      string `json:"relayMode,omitempty"`
 	RelayURL       string `json:"relayUrl,omitempty"`
 	RelayAuthKey   string `json:"relayAuthKey,omitempty"`
 	// Theme is "light", "dark", or "system". Empty means system.
@@ -44,6 +48,7 @@ var knownSettingKeys = []string{
 	"autoStart",
 	"language",
 	"connectionMode",
+	"relayMode",
 	"relayUrl",
 	"relayAuthKey",
 }
@@ -67,6 +72,34 @@ func NormalizeConnectionMode(mode string) string {
 	return ModeLAN
 }
 
+// NormalizeRelayMode returns "official", "custom", or "off".
+func NormalizeRelayMode(mode string) string {
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case RelayModeOfficial:
+		return RelayModeOfficial
+	case RelayModeCustom:
+		return RelayModeCustom
+	default:
+		return RelayModeOff
+	}
+}
+
+// EffectiveRelayMode resolves the 3-state relay mode from Settings,
+// automatically migrating legacy connectionMode="relay" entries.
+func EffectiveRelayMode(s Settings) string {
+	if strings.TrimSpace(s.RelayMode) != "" {
+		return NormalizeRelayMode(s.RelayMode)
+	}
+	if NormalizeConnectionMode(s.ConnectionMode) == ModeRelay {
+		u := strings.TrimSpace(s.RelayURL)
+		if u != "" && u != DefaultRelayURL {
+			return RelayModeCustom
+		}
+		return RelayModeOfficial
+	}
+	return RelayModeOff
+}
+
 // ResolveRelayURL applies precedence: override -> saved -> DefaultRelayURL.
 func ResolveRelayURL(override, saved string) string {
 	if u := strings.TrimSpace(override); u != "" {
@@ -76,6 +109,17 @@ func ResolveRelayURL(override, saved string) string {
 		return u
 	}
 	return DefaultRelayURL
+}
+
+// ResolveRelayURLForMode returns the relay WebSocket URL for the given relayMode.
+func ResolveRelayURLForMode(relayMode, override, saved string) string {
+	if u := strings.TrimSpace(override); u != "" {
+		return u
+	}
+	if NormalizeRelayMode(relayMode) == RelayModeOfficial {
+		return DefaultRelayURL
+	}
+	return ResolveRelayURL("", saved)
 }
 
 // ResolvePort returns saved if it is within [MinPort, MaxPort], otherwise DefaultPort.

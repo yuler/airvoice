@@ -5,9 +5,34 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/updater"
 	"github.com/egoist/mygo/ui"
 	"github.com/yuler/airvoice/cli/config"
 )
+
+const selfHostDeployCommand = "git clone https://github.com/yuler/airvoice.git && cd airvoice/deploy/relay && docker compose up -d"
+
+func relayModeIndex(mode string) int {
+	switch config.NormalizeRelayMode(mode) {
+	case config.RelayModeOfficial:
+		return 1
+	case config.RelayModeCustom:
+		return 2
+	default:
+		return 0
+	}
+}
+
+func relayModeFromIndex(idx int) string {
+	switch idx {
+	case 1:
+		return config.RelayModeOfficial
+	case 2:
+		return config.RelayModeCustom
+	default:
+		return config.RelayModeOff
+	}
+}
 
 func (v *DesktopView) handleKeys(c *ui.Context) {
 	if c.Shortcut(ui.Cmd, ui.KeyComma) && !c.ShortcutRepeated() {
@@ -103,9 +128,19 @@ func (v *DesktopView) persistForm() {
 		port = cur.Port
 		portErr = "invalid port"
 	}
-	mode := config.ModeLAN
-	if v.formModeIdx == 1 {
-		mode = config.ModeRelay
+	relayMode := relayModeFromIndex(v.formModeIdx)
+	relayURL := strings.TrimSpace(v.formRelayURL)
+	relayAuth := strings.TrimSpace(v.formRelayAuth)
+
+	// Allow user to switch to "Custom" and type a URL before validating/saving.
+	if relayMode == config.RelayModeCustom && relayURL == "" {
+		v.formErr = portErr
+		return
+	}
+
+	connMode := config.ModeLAN
+	if relayMode != config.RelayModeOff {
+		connMode = config.ModeRelay
 	}
 	v.mu.Lock()
 	theme := v.theme
@@ -115,13 +150,15 @@ func (v *DesktopView) persistForm() {
 		Port:           port,
 		AutoStart:      v.formAutoStart,
 		Language:       lang,
-		ConnectionMode: mode,
-		RelayURL:       strings.TrimSpace(v.formRelayURL),
-		RelayAuthKey:   strings.TrimSpace(v.formRelayAuth),
+		ConnectionMode: connMode,
+		RelayMode:      relayMode,
+		RelayURL:       relayURL,
+		RelayAuthKey:   relayAuth,
 		Theme:          theme,
 	}
+	curRelayMode := resolveDesktopRelayMode(cur)
 	if cur.Port == next.Port && cur.AutoStart == next.AutoStart && cur.Language == next.Language &&
-		cur.ConnectionMode == next.ConnectionMode && cur.RelayURL == next.RelayURL &&
+		curRelayMode == next.RelayMode && cur.RelayURL == next.RelayURL &&
 		cur.RelayAuthKey == next.RelayAuthKey && cur.Theme == next.Theme {
 		v.formErr = portErr
 		return
@@ -133,8 +170,92 @@ func (v *DesktopView) persistForm() {
 	v.formErr = portErr
 	autoStart := next.AutoStart
 	go func() { _ = mygo.App.SetOpenAtLogin(autoStart) }()
-	if cur.Port != next.Port || cur.ConnectionMode != next.ConnectionMode ||
+	if cur.Port != next.Port || curRelayMode != next.RelayMode ||
 		cur.RelayURL != next.RelayURL || cur.RelayAuthKey != next.RelayAuthKey {
 		v.ReloadPairing()
 	}
+}
+
+func (v *DesktopView) renderSettings(c *ui.Context, pal palette, str uiStrings) {
+	ui.Scroll(c).Fill().ScrollbarAxes(true, false).Children(func() {
+		ui.Column(c).FillWidth().Gap(12).Children(func() {
+			ui.Column(c).FillWidth().Gap(6).Children(func() {
+				ui.Text(c, str.Language).FontSize(12).TextColor(pal.SecondaryText)
+				langCtl := ui.Segmented(c, &v.langIdx, str.LangSystem, str.LangEN, str.LangZH).FillWidth()
+				if langCtl.Changed() {
+					v.applyLanguage(langFromIndex(v.langIdx))
+				}
+			})
+			ui.Column(c).FillWidth().Gap(6).Children(func() {
+				ui.Text(c, str.Theme).FontSize(12).TextColor(pal.SecondaryText)
+				themeCtl := ui.Segmented(c, &v.themeIdx, str.ThemeSystem, str.ThemeLight, str.ThemeDark).FillWidth()
+				if themeCtl.Changed() {
+					v.applyTheme(themeFromIndex(v.themeIdx))
+				}
+			})
+
+			ui.Column(c).FillWidth().Gap(6).Children(func() {
+				ui.Text(c, str.Port).FontSize(12).TextColor(pal.SecondaryText)
+				portIn := ui.TextInput(c, &v.formPort).FillWidth().Placeholder("7654")
+				v.commitText(portIn, &v.portFocused)
+			})
+
+			ui.Column(c).FillWidth().Gap(6).Children(func() {
+				ui.Text(c, str.RelaySection).FontSize(12).TextColor(pal.SecondaryText)
+				modeCtl := ui.Segmented(c, &v.formModeIdx, str.RelayOff, str.RelayOfficial, str.RelayCustom).FillWidth()
+				if modeCtl.Changed() {
+					v.persistForm()
+				}
+			})
+
+			switch v.formModeIdx {
+			case 1:
+				ui.Box(c).FillWidth().Padding(8, 10).Radius(10).
+					Background(pal.BgSecondary).Border(1, pal.Border).Children(func() {
+					ui.Text(c, str.RelayOfficialHint).FontSize(11).TextColor(pal.SecondaryText).Wrap()
+				})
+			case 2:
+				ui.Column(c).FillWidth().Gap(6).Children(func() {
+					ui.Text(c, str.RelayURL).FontSize(12).TextColor(pal.SecondaryText)
+					urlIn := ui.TextInput(c, &v.formRelayURL).FillWidth().Placeholder(str.RelayHint)
+					v.commitText(urlIn, &v.relayFocused)
+					ui.Text(c, str.RelayCustomHint).FontSize(11).TextColor(pal.MutedText).Wrap()
+				})
+				ui.Column(c).FillWidth().Gap(6).Children(func() {
+					ui.Text(c, str.RelayAuthKey).FontSize(12).TextColor(pal.SecondaryText)
+					authIn := ui.TextInput(c, &v.formRelayAuth).FillWidth().Password().Placeholder("Optional")
+					v.commitText(authIn, &v.authFocused)
+				})
+				ui.Row(c).FillWidth().Children(func() {
+					if v.button(c, pal, str.RelayCopyDeploy, "normal") {
+						mygo.Clipboard.WriteText(selfHostDeployCommand)
+						v.ShowToast(str.RelayDeployCopied, "success")
+					}
+				})
+			}
+
+			ui.Row(c).FillWidth().Padding(10, 12).Radius(12).
+				Background(pal.BgSecondary).Border(1, pal.Border).
+				AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
+				ui.Text(c, str.AutoStart).FontSize(12).TextColor(pal.PrimaryText)
+				auto := ui.Switch(c, &v.formAutoStart)
+				if auto.Changed() {
+					v.persistForm()
+				}
+			})
+
+			ui.Row(c).FillWidth().Padding(10, 12).Radius(12).
+				Background(pal.BgSecondary).Border(1, pal.Border).
+				AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
+				ui.Text(c, str.Updates).FontSize(12).TextColor(pal.PrimaryText)
+				if v.button(c, pal, str.CheckUpdate, "normal") {
+					updater.CheckForUpdates()
+				}
+			})
+
+			if v.formErr != "" {
+				ui.Text(c, v.formErr).FontSize(11).TextColor(pal.Error).Wrap()
+			}
+		})
+	})
 }

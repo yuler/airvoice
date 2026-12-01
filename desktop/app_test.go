@@ -425,11 +425,11 @@ func TestRelayPairingLinkQRAndRefresh(t *testing.T) {
 	app := newTestApp(t)
 
 	if err := app.SaveSettings(Settings{
-		Port:           7655,
-		Language:       "en-US",
-		ConnectionMode: config.ModeRelay,
-		RelayURL:       "wss://relay-airvoice.yuler.cc/ws",
-		RelayAuthKey:   "my-secret",
+		Port:         7655,
+		Language:     "en-US",
+		RelayMode:    config.RelayModeCustom,
+		RelayURL:     "wss://relay.example.com/ws",
+		RelayAuthKey: "my-secret",
 	}); err != nil {
 		t.Fatalf("SaveSettings(relay): %v", err)
 	}
@@ -438,11 +438,14 @@ func TestRelayPairingLinkQRAndRefresh(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetPairingLink(relay): %v", err)
 	}
-	if !strings.HasPrefix(link1, "airvoice://pair?v=2&mode=relay&ws=wss%3A%2F%2Frelay-airvoice.yuler.cc%2Fws&key=") {
+	if !strings.HasPrefix(link1, "airvoice://pair?v=2&mode=relay&ws=wss%3A%2F%2Frelay.example.com%2Fws&key=") {
 		t.Fatalf("unexpected relay pairing link: %q", link1)
 	}
 	if !strings.Contains(link1, "&auth=my-secret") {
 		t.Fatalf("expected auth query param in relay pairing link: %q", link1)
+	}
+	if !strings.Contains(link1, "&lanWs=") || !strings.Contains(link1, "&token=") {
+		t.Fatalf("expected hybrid lanWs/token in relay pairing link: %q", link1)
 	}
 
 	qrData, err := app.GetQRCode()
@@ -506,25 +509,28 @@ func TestDesktopRelayLifecycleAndModeSwitch(t *testing.T) {
 	defer func() { _ = app.StopServer() }()
 
 	if err := app.SaveSettings(Settings{
-		Port:           lanPort,
-		Language:       "en-US",
-		ConnectionMode: config.ModeRelay,
-		RelayURL:       wsURL,
+		Port:      lanPort,
+		Language:  "en-US",
+		RelayMode: config.RelayModeCustom,
+		RelayURL:  wsURL,
 	}); err != nil {
 		t.Fatalf("SaveSettings(relay): %v", err)
 	}
 
-	// Wait until Desktop relay client connects and enters waiting state.
+	// Wait until Desktop relay client connects and enters waiting state alongside LAN.
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		st := app.GetConnectionStatus()
-		if st.Mode == config.ModeRelay && st.State == "waiting" {
+		if st.RelayState == "waiting" && st.State == "waiting" {
 			break
 		}
 		time.Sleep(15 * time.Millisecond)
 	}
-	if st := app.GetConnectionStatus(); st.Mode != config.ModeRelay || st.State != "waiting" {
-		t.Fatalf("status = %+v, want mode=relay state=waiting", st)
+	if st := app.GetConnectionStatus(); st.RelayMode != config.RelayModeCustom || st.RelayState != "waiting" || st.State != "waiting" {
+		t.Fatalf("status = %+v, want relayMode=custom relayState=waiting state=waiting", st)
+	}
+	if app.server == nil || app.relayClient == nil {
+		t.Fatalf("expected both LAN server and relay client to run concurrently")
 	}
 
 	// Simulate an encrypted phone connecting through the relay.

@@ -75,9 +75,17 @@ type uiStrings struct {
 	ThemeDark            string
 	ThemeSystem          string
 	EmptyLog             string
-	ConnectionMode       string
-	ModeLAN              string
-	ModeRelay            string
+	RelaySection         string
+	RelayOff             string
+	RelayOfficial        string
+	RelayCustom          string
+	RelayOfficialHint    string
+	RelayCustomHint      string
+	RelayCopyDeploy      string
+	RelayDeployCopied    string
+	RelayPillOff         string
+	RelayPillConnecting  string
+	RelayPillError       string
 	Port                 string
 	RelayURL             string
 	RelayHint            string
@@ -122,12 +130,20 @@ var stringsZH = uiStrings{
 	ThemeDark:            "深色",
 	ThemeSystem:          "跟随系统",
 	EmptyLog:             "暂无记录",
-	ConnectionMode:       "连接模式",
-	ModeLAN:              "局域网",
-	ModeRelay:            "中继 · E2E",
-	Port:                 "监听端口",
+	RelaySection:         "跨网中继（与局域网同时运行）",
+	RelayOff:             "关闭",
+	RelayOfficial:        "官方中继",
+	RelayCustom:          "自建中继",
+	RelayOfficialHint:    "官方免费中继 (relay-airvoice.yuler.cc)，全程 E2E 加密，局域网不通时手机自动切换",
+	RelayCustomHint:      "填写你的自建中继地址（wss://...），扫码自动带入手机端",
+	RelayCopyDeploy:      "复制自建部署命令",
+	RelayDeployCopied:    "自建部署命令已复制",
+	RelayPillOff:         "中继: 关",
+	RelayPillConnecting:  "中继连接中",
+	RelayPillError:       "中继错误",
+	Port:                 "局域网监听端口",
 	RelayURL:             "中继服务器地址",
-	RelayHint:            "留空使用官方免费中继",
+	RelayHint:            "例如 wss://relay.example.com/ws",
 	RelayAuthKey:         "访问密钥（可选）",
 	AutoStart:            "开机自启",
 	Updates:              "软件更新 (OTA)",
@@ -169,12 +185,20 @@ var stringsEN = uiStrings{
 	ThemeDark:            "Dark",
 	ThemeSystem:          "System",
 	EmptyLog:             "No activity",
-	ConnectionMode:       "Connection Mode",
-	ModeLAN:              "LAN",
-	ModeRelay:            "Relay · E2E",
-	Port:                 "Port",
+	RelaySection:         "Relay (runs alongside LAN)",
+	RelayOff:             "Off",
+	RelayOfficial:        "Official",
+	RelayCustom:          "Custom",
+	RelayOfficialHint:    "Free official relay (relay-airvoice.yuler.cc), end-to-end encrypted; phone falls back automatically",
+	RelayCustomHint:      "Enter your self-hosted relay URL (wss://...); embedded in QR for phone",
+	RelayCopyDeploy:      "Copy self-host command",
+	RelayDeployCopied:    "Self-host command copied",
+	RelayPillOff:         "Relay: Off",
+	RelayPillConnecting:  "Relay…",
+	RelayPillError:       "Relay error",
+	Port:                 "LAN Port",
 	RelayURL:             "Relay Server URL",
-	RelayHint:            "Leave blank for public relay",
+	RelayHint:            "e.g. wss://relay.example.com/ws",
 	RelayAuthKey:         "Relay Auth Key (optional)",
 	AutoStart:            "Launch at Login",
 	Updates:              "App Updates (OTA)",
