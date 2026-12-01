@@ -498,3 +498,39 @@ func TestEffectiveRelayModeAndResolveURL(t *testing.T) {
 		t.Fatalf("override should win, got %q", got)
 	}
 }
+
+func TestPreferredRelayModeAndSaveLastRelayMode(t *testing.T) {
+	if got := PreferredRelayMode(Settings{}); got != RelayModeOfficial {
+		t.Fatalf("default PreferredRelayMode = %q, want %q", got, RelayModeOfficial)
+	}
+	if got := PreferredRelayMode(Settings{LastRelayMode: RelayModeCustom, RelayURL: "wss://my.relay/ws"}); got != RelayModeCustom {
+		t.Fatalf("custom PreferredRelayMode = %q, want %q", got, RelayModeCustom)
+	}
+	if got := PreferredRelayMode(Settings{LastRelayMode: RelayModeCustom}); got != RelayModeOfficial {
+		t.Fatalf("custom without URL PreferredRelayMode = %q, want %q", got, RelayModeOfficial)
+	}
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "settings.json")
+	if err := Save(path, Settings{
+		Port:      7654,
+		RelayMode: RelayModeCustom,
+		RelayURL:  "wss://my.relay/ws",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := Save(path, Settings{
+		Port:      7654,
+		RelayMode: RelayModeOff,
+		RelayURL:  "wss://my.relay/ws",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.LastRelayMode != RelayModeCustom {
+		t.Fatalf("LastRelayMode = %q, want %q", got.LastRelayMode, RelayModeCustom)
+	}
+}

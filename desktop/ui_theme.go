@@ -83,9 +83,14 @@ type uiStrings struct {
 	RelayCustomHint      string
 	RelayCopyDeploy      string
 	RelayDeployCopied    string
-	RelayPillOff         string
-	RelayPillConnecting  string
-	RelayPillError       string
+	RelayPillOff          string
+	RelayPillConnecting   string
+	RelayPillError        string
+	RelayRowLabel         string
+	RelayTagOfficial      string
+	RelayTagCustom        string
+	RelayStatusConnecting string
+	RelayStatusError      string
 	Port                 string
 	RelayURL             string
 	RelayHint            string
@@ -138,9 +143,14 @@ var stringsZH = uiStrings{
 	RelayCustomHint:      "填写你的自建中继地址（wss://...），扫码自动带入手机端",
 	RelayCopyDeploy:      "复制自建部署命令",
 	RelayDeployCopied:    "自建部署命令已复制",
-	RelayPillOff:         "中继: 关",
-	RelayPillConnecting:  "中继连接中",
-	RelayPillError:       "中继错误",
+	RelayPillOff:          "中继: 关",
+	RelayPillConnecting:   "中继连接中",
+	RelayPillError:        "中继错误",
+	RelayRowLabel:         "中继 · E2E",
+	RelayTagOfficial:      "官方",
+	RelayTagCustom:        "自定义",
+	RelayStatusConnecting: "连接中",
+	RelayStatusError:      "错误",
 	Port:                 "局域网监听端口",
 	RelayURL:             "中继服务器地址",
 	RelayHint:            "例如 wss://relay.example.com/ws",
@@ -193,9 +203,14 @@ var stringsEN = uiStrings{
 	RelayCustomHint:      "Enter your self-hosted relay URL (wss://...); embedded in QR for phone",
 	RelayCopyDeploy:      "Copy self-host command",
 	RelayDeployCopied:    "Self-host command copied",
-	RelayPillOff:         "Relay: Off",
-	RelayPillConnecting:  "Relay…",
-	RelayPillError:       "Relay error",
+	RelayPillOff:          "Relay: Off",
+	RelayPillConnecting:   "Relay…",
+	RelayPillError:        "Relay error",
+	RelayRowLabel:         "Relay · E2E",
+	RelayTagOfficial:      "Official",
+	RelayTagCustom:        "Custom",
+	RelayStatusConnecting: "Connecting",
+	RelayStatusError:      "Error",
 	Port:                 "LAN Port",
 	RelayURL:             "Relay Server URL",
 	RelayHint:            "e.g. wss://relay.example.com/ws",

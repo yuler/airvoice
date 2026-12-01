@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"os"
+	"runtime"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/updater"
@@ -11,6 +12,12 @@ import (
 	"github.com/yuler/airvoice/cli/config"
 	"github.com/yuler/airvoice/cli/instance"
 )
+
+// shouldHideOnWindowClose reports whether closing the main window should hide
+// to the system tray instead of quitting the process.
+func shouldHideOnWindowClose(goos string) bool {
+	return goos != "linux"
+}
 
 // version is injected at build time via -ldflags="-X main.version=...".
 var version = "0.0.0"
@@ -48,6 +55,13 @@ func main() {
 	app.tray = tray
 
 	appCtx, cancelApp := context.WithCancel(context.Background())
+	quitting := false
+	mygo.App.OnBeforeQuit(func(_ *mygo.QuitEvent) {
+		quitting = true
+	})
+	mygo.App.OnQuitCanceled(func() {
+		quitting = false
+	})
 
 	mygo.App.WhenReady(func() {
 		view.SyncSystem(mygo.Theme.IsDark())
@@ -78,10 +92,13 @@ func main() {
 			tray.UpdateStatus()
 		})
 
-		// Hide to tray instead of quitting when the window close button is triggered.
+		// On Linux, closing the window quits the app directly instead of hiding
+		// to a system tray. On macOS and Windows, hide to tray unless quitting.
 		win.OnClose(func(e *mygo.CloseEvent) {
-			e.PreventDefault()
-			win.Hide()
+			if shouldHideOnWindowClose(runtime.GOOS) && !quitting {
+				e.PreventDefault()
+				win.Hide()
+			}
 		})
 
 		mygo.App.OnActivate(func(hasVisibleWindows bool) {

@@ -45,6 +45,7 @@ type Settings struct {
 	RelayURL       string `json:"relayUrl"`
 	RelayAuthKey   string `json:"relayAuthKey"`
 	Theme          string `json:"theme,omitempty"`
+	LastRelayMode  string `json:"lastRelayMode,omitempty"`
 }
 
 type App struct {
@@ -386,6 +387,12 @@ func (a *App) loadSettings() error {
 	if relayMode != config.RelayModeOff {
 		connMode = config.ModeRelay
 	}
+	lastRelayMode := config.NormalizeRelayMode(s.LastRelayMode)
+	if relayMode == config.RelayModeOfficial || relayMode == config.RelayModeCustom {
+		lastRelayMode = relayMode
+	} else if lastRelayMode == config.RelayModeOff {
+		lastRelayMode = ""
+	}
 	a.settings = Settings{
 		Token:          s.Token,
 		RelayKey:       s.RelayKey,
@@ -397,6 +404,7 @@ func (a *App) loadSettings() error {
 		RelayURL:       strings.TrimSpace(s.RelayURL),
 		RelayAuthKey:   strings.TrimSpace(s.RelayAuthKey),
 		Theme:          config.NormalizeTheme(s.Theme),
+		LastRelayMode:  lastRelayMode,
 	}
 	a.token = s.Token
 	a.relayKey = s.RelayKey
@@ -483,6 +491,7 @@ func (a *App) SaveSettings(s Settings) error {
 		RelayURL:       relayURL,
 		RelayAuthKey:   relayAuthKey,
 		Theme:          theme,
+		LastRelayMode:  s.LastRelayMode,
 	}); err != nil {
 		return err
 	}
@@ -517,6 +526,7 @@ func (a *App) SaveSettings(s Settings) error {
 		RelayURL:       relayURL,
 		RelayAuthKey:   relayAuthKey,
 		Theme:          theme,
+		LastRelayMode:  disk.LastRelayMode,
 	}
 	if portChanged {
 		a.port = s.Port
@@ -561,6 +571,24 @@ func (a *App) SaveSettings(s Settings) error {
 	a.notifyUI()
 
 	return nil
+}
+
+// ToggleRelay switches Relay E2E on or off from the main UI, restoring the last
+// active relay mode (official or custom) when turning it back on.
+func (a *App) ToggleRelay(enabled bool) error {
+	cur := a.GetSettings()
+	next := cur
+	if enabled {
+		next.RelayMode = config.PreferredRelayMode(config.Settings{
+			LastRelayMode: cur.LastRelayMode,
+			RelayURL:      cur.RelayURL,
+		})
+		next.ConnectionMode = config.ModeRelay
+	} else {
+		next.RelayMode = config.RelayModeOff
+		next.ConnectionMode = config.ModeLAN
+	}
+	return a.SaveSettings(next)
 }
 
 func (a *App) GetHistory(limit int) ([]HistoryEntry, error) {

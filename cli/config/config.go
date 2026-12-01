@@ -39,6 +39,10 @@ type Settings struct {
 	// Theme is "light", "dark", or "system". Empty means system.
 	// It is not a knownSettingKey: saves that omit it keep the value on disk.
 	Theme string `json:"theme,omitempty"`
+	// LastRelayMode remembers the last active relay mode ("official" or "custom")
+	// so toggling Relay back on restores the user's previous choice.
+	// It is not a knownSettingKey: saves that omit it keep the value on disk.
+	LastRelayMode string `json:"lastRelayMode,omitempty"`
 }
 
 var knownSettingKeys = []string{
@@ -98,6 +102,16 @@ func EffectiveRelayMode(s Settings) string {
 		return RelayModeOfficial
 	}
 	return RelayModeOff
+}
+
+// PreferredRelayMode returns the active relay mode ("official" or "custom")
+// to restore when turning Relay on from an off state. It falls back to
+// RelayModeOfficial if the remembered mode is custom without a saved URL.
+func PreferredRelayMode(s Settings) string {
+	if NormalizeRelayMode(s.LastRelayMode) == RelayModeCustom && strings.TrimSpace(s.RelayURL) != "" {
+		return RelayModeCustom
+	}
+	return RelayModeOfficial
 }
 
 // ResolveRelayURL applies precedence: override -> saved -> DefaultRelayURL.
@@ -241,6 +255,13 @@ func Save(path string, incoming Settings) error {
 	}
 	if strings.TrimSpace(incoming.RelayKey) == "" {
 		incoming.RelayKey = existing.RelayKey
+	}
+	if mode := NormalizeRelayMode(incoming.RelayMode); mode == RelayModeOfficial || mode == RelayModeCustom {
+		incoming.LastRelayMode = mode
+	} else if strings.TrimSpace(incoming.LastRelayMode) == "" {
+		if prev := NormalizeRelayMode(existing.LastRelayMode); prev == RelayModeOfficial || prev == RelayModeCustom {
+			incoming.LastRelayMode = prev
+		}
 	}
 	return writeFile(path, incoming)
 }

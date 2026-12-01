@@ -46,6 +46,19 @@ func (v *DesktopView) handleKeys(c *ui.Context) {
 	}
 }
 
+func (v *DesktopView) openSettings() {
+	v.mu.Lock()
+	wasOpen := v.showSettings
+	v.showSettings = true
+	if !wasOpen {
+		v.portFocused = false
+		v.relayFocused = false
+		v.authFocused = false
+		v.syncFormFromSettings(v.app.GetSettings())
+	}
+	v.mu.Unlock()
+}
+
 func (v *DesktopView) toggleSettings() {
 	v.mu.Lock()
 	v.showSettings = !v.showSettings
