@@ -90,6 +90,10 @@ class RelayConnectionManagerTest {
                         }
                     }
                 }
+
+                override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                    webSocket.close(1000, null)
+                }
             })
         )
 
@@ -210,9 +214,9 @@ class RelayConnectionManagerTest {
         connectionManager.probeLanAndSwitchBack(isIdle = { true })
 
         withTimeout(3000L) {
-            connectionManager.activeTransport.first { it is ActiveTransport.Lan }
+            connectionManager.status.first { it == ConnectionStatus.Connected("lan-pc") }
         }
-        assertEquals(ConnectionStatus.Connected("lan-pc"), connectionManager.status.value)
+        assertTrue(connectionManager.activeTransport.value is ActiveTransport.Lan)
         assertEquals(1000, withTimeout(3000L) { relayClosed.await() })
     }
 }
