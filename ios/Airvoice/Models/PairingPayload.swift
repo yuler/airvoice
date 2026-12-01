@@ -3,7 +3,9 @@ import Darwin
 
 enum PairingValidationError: LocalizedError, Equatable {
     case unsupportedVersion(Int)
+    case invalidMode
     case emptyToken
+    case invalidRelayKey
     case invalidURL
     case unsupportedScheme(String)
     case cleartextRemoteNotAllowed(host: String)
@@ -16,8 +18,12 @@ enum PairingValidationError: LocalizedError, Equatable {
         switch self {
         case .unsupportedVersion:
             return strings.errUnsupportedVersion
+        case .invalidMode:
+            return strings.errInvalidMode
         case .emptyToken:
             return strings.errEmptyToken
+        case .invalidRelayKey:
+            return strings.errInvalidRelayKey
         case .invalidURL:
             return strings.errInvalidUrl
         case .unsupportedScheme:
@@ -28,21 +34,105 @@ enum PairingValidationError: LocalizedError, Equatable {
     }
 }
 
-struct ValidatedPairing: Equatable {
-    let payload: PairingPayload
+struct ValidatedLANChannel: Equatable {
     let url: URL
     let host: String
+    let token: String
     let isLocal: Bool
     let isSecure: Bool
 }
 
+struct ValidatedRelayChannel: Equatable {
+    let url: URL
+    let host: String
+    let relayKey: String
+    let authKey: String?
+    let isLocal: Bool
+    let isSecure: Bool
+    let isOfficial: Bool
+}
+
+struct ValidatedPairing: Equatable {
+    let payload: PairingPayload
+    let lanChannel: ValidatedLANChannel?
+    let relayChannel: ValidatedRelayChannel?
+
+    /// Primary URL/host/locality flags (for display and v1 compatibility).
+    let url: URL
+    let host: String
+    let isLocal: Bool
+    let isSecure: Bool
+
+    /// Whether the user must explicitly confirm before connecting.
+    var needsConfirmation: Bool {
+        if let relay = relayChannel {
+            return !relay.isOfficial
+        }
+        return !isLocal
+    }
+
+    /// True when confirmation is for a custom self-hosted relay domain.
+    var isCustomRelay: Bool {
+        if let relay = relayChannel {
+            return !relay.isOfficial
+        }
+        return false
+    }
+
+    /// Hostname to display in confirmation alerts.
+    var confirmationHost: String {
+        relayChannel?.host ?? host
+    }
+}
+
 struct PairingPayload: Codable, Equatable {
+    static let officialRelayHost = "relay.airvoice.yuler.cc"
+
     let v: Int
+    let mode: String?
     let ws: String
-    let token: String
+    let token: String?
+    let key: String?
+    let auth: String?
+    let lanWs: String?
+
+    init(v: Int = 1, ws: String, token: String) {
+        self.v = v
+        self.mode = nil
+        self.ws = ws
+        self.token = token
+        self.key = nil
+        self.auth = nil
+        self.lanWs = nil
+    }
+
+    init(
+        v: Int,
+        mode: String?,
+        ws: String,
+        token: String? = nil,
+        key: String? = nil,
+        auth: String? = nil,
+        lanWs: String? = nil
+    ) {
+        self.v = v
+        self.mode = mode
+        self.ws = ws
+        self.token = token
+        self.key = key
+        self.auth = auth
+        self.lanWs = lanWs
+    }
 
     static func decode(from string: String) throws -> PairingPayload {
-        guard let data = string.data(using: .utf8) else {
+        let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.lowercased().hasPrefix("airvoice://") {
+            let payload = try decodePairingURI(trimmed)
+            _ = try payload.validate()
+            return payload
+        }
+
+        guard let data = trimmed.data(using: .utf8) else {
             throw DecodingError.dataCorrupted(DecodingError.Context(
                 codingPath: [],
                 debugDescription: "Failed to convert string to UTF-8 data"
@@ -53,17 +143,139 @@ struct PairingPayload: Codable, Equatable {
         return payload
     }
 
-    func validate() throws -> ValidatedPairing {
-        guard v == 1 else {
-            throw PairingValidationError.unsupportedVersion(v)
+    private static func decodePairingURI(_ rawURI: String) throws -> PairingPayload {
+        guard let components = URLComponents(string: rawURI),
+              components.scheme?.lowercased() == "airvoice",
+              components.host?.lowercased() == "pair",
+              let queryItems = components.queryItems else {
+            throw PairingValidationError.invalidURL
         }
 
-        let trimmedToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        var params: [String: String] = [:]
+        for item in queryItems {
+            if let value = item.value {
+                params[item.name] = value
+            }
+        }
+
+        guard let vString = params["v"], let version = Int(vString) else {
+            throw PairingValidationError.invalidURL
+        }
+        guard let ws = params["ws"], !ws.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw PairingValidationError.invalidURL
+        }
+
+        if version == 1 {
+            return PairingPayload(v: 1, ws: ws, token: params["token"] ?? "")
+        }
+
+        return PairingPayload(
+            v: version,
+            mode: params["mode"],
+            ws: ws,
+            token: params["token"],
+            key: params["key"],
+            auth: params["auth"],
+            lanWs: params["lanWs"]
+        )
+    }
+
+    func validate() throws -> ValidatedPairing {
+        switch v {
+        case 1:
+            return try validateV1()
+        case 2:
+            return try validateV2()
+        default:
+            throw PairingValidationError.unsupportedVersion(v)
+        }
+    }
+
+    private func validateV1() throws -> ValidatedPairing {
+        let trimmedToken = (token ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedToken.isEmpty else {
             throw PairingValidationError.emptyToken
         }
 
-        let trimmedWS = ws.trimmingCharacters(in: .whitespacesAndNewlines)
+        let endpoint = try Self.validateWebSocketURL(ws)
+        let lan = ValidatedLANChannel(
+            url: endpoint.url,
+            host: endpoint.host,
+            token: trimmedToken,
+            isLocal: endpoint.isLocal,
+            isSecure: endpoint.isSecure
+        )
+        return ValidatedPairing(
+            payload: self,
+            lanChannel: lan,
+            relayChannel: nil,
+            url: endpoint.url,
+            host: endpoint.host,
+            isLocal: endpoint.isLocal,
+            isSecure: endpoint.isSecure
+        )
+    }
+
+    private func validateV2() throws -> ValidatedPairing {
+        let trimmedMode = (mode ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmedMode == "relay" else {
+            throw PairingValidationError.invalidMode
+        }
+
+        let trimmedKey = (key ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (try? RelayCrypto.parseKey(trimmedKey)) != nil else {
+            throw PairingValidationError.invalidRelayKey
+        }
+
+        let relayEndpoint = try Self.validateWebSocketURL(ws)
+        let trimmedAuth = auth?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedAuth = (trimmedAuth?.isEmpty == false) ? trimmedAuth : nil
+        let isOfficial = relayEndpoint.host.lowercased() == Self.officialRelayHost
+
+        let relay = ValidatedRelayChannel(
+            url: relayEndpoint.url,
+            host: relayEndpoint.host,
+            relayKey: trimmedKey,
+            authKey: resolvedAuth,
+            isLocal: relayEndpoint.isLocal,
+            isSecure: relayEndpoint.isSecure,
+            isOfficial: isOfficial
+        )
+
+        var lan: ValidatedLANChannel?
+        let trimmedLanWs = lanWs?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let trimmedToken = token?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !trimmedLanWs.isEmpty && !trimmedToken.isEmpty {
+            let lanEndpoint = try Self.validateWebSocketURL(trimmedLanWs)
+            lan = ValidatedLANChannel(
+                url: lanEndpoint.url,
+                host: lanEndpoint.host,
+                token: trimmedToken,
+                isLocal: lanEndpoint.isLocal,
+                isSecure: lanEndpoint.isSecure
+            )
+        }
+
+        return ValidatedPairing(
+            payload: self,
+            lanChannel: lan,
+            relayChannel: relay,
+            url: relayEndpoint.url,
+            host: relayEndpoint.host,
+            isLocal: relayEndpoint.isLocal,
+            isSecure: relayEndpoint.isSecure
+        )
+    }
+
+    private struct ValidatedEndpoint {
+        let url: URL
+        let host: String
+        let isLocal: Bool
+        let isSecure: Bool
+    }
+
+    private static func validateWebSocketURL(_ rawWS: String) throws -> ValidatedEndpoint {
+        let trimmedWS = rawWS.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let components = URLComponents(string: trimmedWS),
               let rawScheme = components.scheme?.lowercased(),
               !rawScheme.isEmpty else {
@@ -92,13 +304,7 @@ struct PairingPayload: Codable, Equatable {
             throw PairingValidationError.cleartextRemoteNotAllowed(host: host)
         }
 
-        return ValidatedPairing(
-            payload: self,
-            url: url,
-            host: host,
-            isLocal: isLocal,
-            isSecure: isSecure
-        )
+        return ValidatedEndpoint(url: url, host: host, isLocal: isLocal, isSecure: isSecure)
     }
 
     static func isLocalHost(_ rawHost: String) -> Bool {
@@ -161,11 +367,11 @@ struct PairingPayload: Codable, Equatable {
     }
 
     private static func isLocalIPv4(b0: UInt8, b1: UInt8, b2: UInt8, b3: UInt8) -> Bool {
-        if b0 == 127 { return true }                       // 127.0.0.0/8 loopback
-        if b0 == 10 { return true }                        // 10.0.0.0/8 RFC 1918
-        if b0 == 172 && (16...31).contains(b1) { return true } // 172.16.0.0/12 RFC 1918
-        if b0 == 192 && b1 == 168 { return true }          // 192.168.0.0/16 RFC 1918
-        if b0 == 169 && b1 == 254 { return true }          // 169.254.0.0/16 link-local
+        if b0 == 127 { return true }                            // 127.0.0.0/8 loopback
+        if b0 == 10 { return true }                             // 10.0.0.0/8 RFC 1918
+        if b0 == 172 && (16...31).contains(b1) { return true }  // 172.16.0.0/12 RFC 1918
+        if b0 == 192 && b1 == 168 { return true }               // 192.168.0.0/16 RFC 1918
+        if b0 == 169 && b1 == 254 { return true }               // 169.254.0.0/16 link-local
         if b0 == 100 && (64...127).contains(b1) { return true } // 100.64.0.0/10 CGNAT / Tailscale
         return false
     }

@@ -44,9 +44,14 @@ final class ProtocolMessageTests: XCTestCase {
     }
 
     func testPairingPayloadValidationRejectsInvalidPayloads() {
-        let badVersion = PairingPayload(v: 2, ws: "ws://192.168.1.100:7383/ws", token: "tok")
+        let badVersion = PairingPayload(v: 3, ws: "ws://192.168.1.100:7383/ws", token: "tok")
         XCTAssertThrowsError(try badVersion.validate()) { error in
-            XCTAssertEqual(error as? PairingValidationError, .unsupportedVersion(2))
+            XCTAssertEqual(error as? PairingValidationError, .unsupportedVersion(3))
+        }
+
+        let badV2Mode = PairingPayload(v: 2, ws: "ws://192.168.1.100:7383/ws", token: "tok")
+        XCTAssertThrowsError(try badV2Mode.validate()) { error in
+            XCTAssertEqual(error as? PairingValidationError, .invalidMode)
         }
 
         let emptyToken = PairingPayload(v: 1, ws: "ws://192.168.1.100:7383/ws", token: "   ")
@@ -79,6 +84,63 @@ final class ProtocolMessageTests: XCTestCase {
         XCTAssertFalse(validated.isLocal)
         XCTAssertTrue(validated.isSecure)
         XCTAssertEqual(validated.host, "tunnel.example.com")
+        XCTAssertTrue(validated.needsConfirmation)
+        XCTAssertFalse(validated.isCustomRelay)
+    }
+
+    func testPairingPayloadV2HybridJSONOfficialRelayNeedsNoConfirmation() throws {
+        let key = "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA"
+        let json = """
+        {
+            "v": 2,
+            "mode": "relay",
+            "ws": "wss://relay.airvoice.yuler.cc/ws",
+            "key": "\(key)",
+            "lanWs": "ws://192.168.1.5:7654/ws",
+            "token": "lan-token-1"
+        }
+        """
+        let payload = try PairingPayload.decode(from: json)
+        let validated = try payload.validate()
+        XCTAssertEqual(validated.relayChannel?.host, "relay.airvoice.yuler.cc")
+        XCTAssertEqual(validated.relayChannel?.relayKey, key)
+        XCTAssertEqual(validated.relayChannel?.isOfficial, true)
+        XCTAssertEqual(validated.lanChannel?.url.absoluteString, "ws://192.168.1.5:7654/ws")
+        XCTAssertEqual(validated.lanChannel?.token, "lan-token-1")
+        XCTAssertFalse(validated.needsConfirmation)
+        XCTAssertFalse(validated.isCustomRelay)
+    }
+
+    func testPairingPayloadV2CustomRelayURIRequiresConfirmation() throws {
+        let key = "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA"
+        let uri = "airvoice://pair?v=2&mode=relay&ws=wss%3A%2F%2Frelay.example.com%2Fws&key=\(key)&auth=my-secret&lanWs=ws%3A%2F%2F10.0.0.8%3A7654%2Fws&token=lan-tok"
+        let payload = try PairingPayload.decode(from: uri)
+        let validated = try payload.validate()
+        XCTAssertEqual(validated.relayChannel?.host, "relay.example.com")
+        XCTAssertEqual(validated.relayChannel?.authKey, "my-secret")
+        XCTAssertEqual(validated.relayChannel?.isOfficial, false)
+        XCTAssertEqual(validated.lanChannel?.url.absoluteString, "ws://10.0.0.8:7654/ws")
+        XCTAssertEqual(validated.lanChannel?.token, "lan-tok")
+        XCTAssertTrue(validated.needsConfirmation)
+        XCTAssertTrue(validated.isCustomRelay)
+        XCTAssertEqual(validated.confirmationHost, "relay.example.com")
+    }
+
+    func testPairingPayloadV2RejectsCleartextPublicRelayAndBadKey() {
+        let key = "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA"
+        let cleartext = PairingPayload(v: 2, mode: "relay", ws: "ws://relay.example.com/ws", key: key)
+        XCTAssertThrowsError(try cleartext.validate()) { error in
+            XCTAssertEqual(error as? PairingValidationError, .cleartextRemoteNotAllowed(host: "relay.example.com"))
+        }
+
+        let badKey = PairingPayload(v: 2, mode: "relay", ws: "wss://relay.airvoice.yuler.cc/ws", key: "short")
+        XCTAssertThrowsError(try badKey.validate()) { error in
+            XCTAssertEqual(error as? PairingValidationError, .invalidRelayKey)
+        }
+
+        // Local/private self-hosted relay allows ws://
+        let localRelay = PairingPayload(v: 2, mode: "relay", ws: "ws://100.64.1.2:8787/ws", key: key)
+        XCTAssertNoThrow(try localRelay.validate())
     }
     
     func testOutboundHelloEncoding() throws {

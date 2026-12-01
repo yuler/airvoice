@@ -4,6 +4,13 @@ struct OutboundHello: Encodable {
     let type = "hello"
     let device: String
     let app: String
+    let ts: Int64
+
+    init(device: String, app: String, ts: Int64 = Int64(Date().timeIntervalSince1970)) {
+        self.device = device
+        self.app = app
+        self.ts = ts
+    }
 }
 
 struct OutboundText: Encodable {
@@ -19,4 +26,7 @@ struct InboundMessage: Decodable {
     let message: String?
     let id: String?
     let ok: Bool?
+    let online: Bool?
+    let code: String?
+    let ts: Int64?
 }
