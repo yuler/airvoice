@@ -94,7 +94,7 @@ final class ProtocolMessageTests: XCTestCase {
         {
             "v": 2,
             "mode": "relay",
-            "ws": "wss://relay.airvoice.yuler.cc/ws",
+            "ws": "wss://relay-airvoice.yuler.cc/ws",
             "key": "\(key)",
             "lanWs": "ws://192.168.1.5:7654/ws",
             "token": "lan-token-1"
@@ -102,7 +102,7 @@ final class ProtocolMessageTests: XCTestCase {
         """
         let payload = try PairingPayload.decode(from: json)
         let validated = try payload.validate()
-        XCTAssertEqual(validated.relayChannel?.host, "relay.airvoice.yuler.cc")
+        XCTAssertEqual(validated.relayChannel?.host, "relay-airvoice.yuler.cc")
         XCTAssertEqual(validated.relayChannel?.relayKey, key)
         XCTAssertEqual(validated.relayChannel?.isOfficial, true)
         XCTAssertEqual(validated.lanChannel?.url.absoluteString, "ws://192.168.1.5:7654/ws")
@@ -133,7 +133,7 @@ final class ProtocolMessageTests: XCTestCase {
             XCTAssertEqual(error as? PairingValidationError, .cleartextRemoteNotAllowed(host: "relay.example.com"))
         }
 
-        let badKey = PairingPayload(v: 2, mode: "relay", ws: "wss://relay.airvoice.yuler.cc/ws", key: "short")
+        let badKey = PairingPayload(v: 2, mode: "relay", ws: "wss://relay-airvoice.yuler.cc/ws", key: "short")
         XCTAssertThrowsError(try badKey.validate()) { error in
             XCTAssertEqual(error as? PairingValidationError, .invalidRelayKey)
         }
