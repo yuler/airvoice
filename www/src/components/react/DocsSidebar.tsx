@@ -7,6 +7,7 @@ interface SidebarProps {
   paths: {
     background: string;
     quickStart: string;
+    relayMode: string;
     development: string;
     architecture: string;
     platformDeps: string;
@@ -41,6 +42,7 @@ export default function DocsSidebar({ m, currentPath, paths }: SidebarProps) {
       items: [
         { href: paths.background, label: m.background },
         { href: paths.quickStart, label: m.quickStart },
+        { href: paths.relayMode, label: m.relayMode },
       ],
     },
     {

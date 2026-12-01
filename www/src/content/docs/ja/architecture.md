@@ -47,12 +47,27 @@ order: 4
 
 ## 通信プロトコル
 
-トランスポート：**WebSocket**、JSON テキストフレーム、LAN 内のみ。
+トランスポート：**WebSocket**、JSON テキストフレーム。デフォルトでは LAN 内で直接通信し、リレー有効時は **HKDF-SHA256 + AES-256-GCM** の `e2e` 暗号化エンベロープでゼロ知識リレー経由で転送します（詳しくは [リレーモード](/ja/docs/relay-mode/) を参照）。
 
 ### ペアリング QR のペイロード
 
+**LAN のみ（`v: 1`）：**
+
 ```json
-{ "v": 1, "ws": "ws://192.168.1.42:7383/ws", "token": "uuid" }
+{ "v": 1, "ws": "ws://192.168.1.42:7654/ws", "token": "uuid" }
+```
+
+**LAN + リレー両対応（`v: 2`、`airvoice://pair?...` リンク形式にも対応）：**
+
+```json
+{
+  "v": 2,
+  "mode": "relay",
+  "ws": "wss://relay-airvoice.yuler.cc/ws",
+  "key": "<43-char base64url 32-byte relayKey>",
+  "lanWs": "ws://192.168.1.42:7654/ws",
+  "token": "uuid"
+}
 ```
 
 ### クライアント → サーバー

@@ -47,12 +47,27 @@ order: 4
 
 ## 通信协议
 
-传输：**WebSocket**，JSON 文本帧，仅限局域网。
+传输：**WebSocket**，JSON 文本帧。默认局域网直连，开启中继后通过 **HKDF-SHA256 + AES-256-GCM** `e2e` 加密信封经由零知识中继转发（详见 [中继模式](/docs/relay-mode/)）。
 
 ### 配对 QR payload
 
+**仅局域网（`v: 1`）：**
+
 ```json
-{ "v": 1, "ws": "ws://192.168.1.42:7383/ws", "token": "uuid" }
+{ "v": 1, "ws": "ws://192.168.1.42:7654/ws", "token": "uuid" }
+```
+
+**局域网 + 中继双模（`v: 2`，同时支持 `airvoice://pair?...` 链接）：**
+
+```json
+{
+  "v": 2,
+  "mode": "relay",
+  "ws": "wss://relay-airvoice.yuler.cc/ws",
+  "key": "<43-char base64url 32-byte relayKey>",
+  "lanWs": "ws://192.168.1.42:7654/ws",
+  "token": "uuid"
+}
 ```
 
 ### 客户端 → 服务器

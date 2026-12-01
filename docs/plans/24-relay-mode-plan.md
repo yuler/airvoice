@@ -10,13 +10,13 @@
 
 ## Phase Overview
 
-| Phase | Status        | Scope                                                                    | Target PR Deliverables                                                                |
-| :---- | :------------ | :----------------------------------------------------------------------- | :------------------------------------------------------------------------------------ |
-| 1     | Done (PR #32) | Shared E2E Crypto + Relay Server + Deployment Templates                  | `cli/e2e/`, `relay/`, `cmd/airvoice-relay/`, `deploy/relay/`; `ssh 99` HTTPS proxy    |
-| 2     | Done (PR #34) | Initial Host Support (CLI `--relay` + Desktop Relay Mode)                | `cli/config/`, `cli/pairing/`, `cli/relayclient/`, `cli/main.go`, `desktop/`          |
-| 2b    | Planned       | Host Dual-Mode Upgrade (LAN + Relay concurrent, `Off/Official/Custom`)   | Hybrid `v: 2` payload, concurrent LAN + Relay, Desktop 3-state UX + status-strip pill |
-| 3     | Planned       | Mobile Clients (iOS & Android Hybrid Pairing, Deep Link, Fallback, E2E)  | `ios/Airvoice/`, `android/app/` with shared cross-platform E2E test vectors           |
-| 4     | Planned       | Docs, Website & Release Automation                                       | `README.md`, `docs/architecture.md`, `www/`, `.github/workflows/release.yml`          |
+| Phase | Status              | Scope                                                                    | Target PR Deliverables                                                                |
+| :---- | :------------------ | :----------------------------------------------------------------------- | :------------------------------------------------------------------------------------ |
+| 1     | Done (PR #32)       | Shared E2E Crypto + Relay Server + Deployment Templates                  | `cli/e2e/`, `relay/`, `cmd/airvoice-relay/`, `deploy/relay/`; `ssh 99` HTTPS proxy    |
+| 2     | Done (PR #34)       | Initial Host Support (CLI `--relay` + Desktop Relay Mode)                | `cli/config/`, `cli/pairing/`, `cli/relayclient/`, `cli/main.go`, `desktop/`          |
+| 2b    | Done (PR #49, #50)  | Host Dual-Mode Upgrade (LAN + Relay concurrent, `Off/Official/Custom`)   | Hybrid `v: 2` payload, concurrent LAN + Relay, Desktop 3-state UX + status-strip pill |
+| 3     | Done (PR #51, #52)  | Mobile Clients (iOS & Android Hybrid Pairing, Deep Link, Fallback, E2E)  | `ios/Airvoice/`, `android/app/` with shared cross-platform E2E test vectors           |
+| 4     | Done                | Docs, Website & Release Automation                                       | `README.md`, `docs/architecture.md`, `www/`, `.github/workflows/release.yml`          |
 
 ---
 
@@ -58,15 +58,15 @@
 
 ### Phase 2b Tasks
 
-- [ ] **2b.1 Config 3-state RelayMode (`cli/config`)**: Add `relayMode` (`"off" | "official" | "custom"`) with automatic migration from legacy `connectionMode: "relay"`. Keep dual rotation of `token` and `relayKey` on refresh.
-- [ ] **2b.2 Hybrid `v: 2` Pairing Payload & URI (`cli/pairing`)**: Extend `PayloadV2` and `BuildPairingURI` with optional `lanWs` and `token` fields so a single QR/link carries both LAN and Relay endpoints when dual-mode is active.
-- [ ] **2b.3 Concurrent LAN + Relay in CLI (`cli/main.go`)**: Keep bare `airvoice` as LAN-only; make `airvoice --relay` / `--relay-url` start both local LAN WS server and outbound Relay client concurrently (degrading gracefully to relay-only QR if LAN IP is unavailable).
-- [ ] **2b.4 Concurrent LAN + Relay + New UX in Desktop (`desktop/`)**:
+- [x] **2b.1 Config 3-state RelayMode (`cli/config`)**: Add `relayMode` (`"off" | "official" | "custom"`) with automatic migration from legacy `connectionMode: "relay"`. Keep dual rotation of `token` and `relayKey` on refresh.
+- [x] **2b.2 Hybrid `v: 2` Pairing Payload & URI (`cli/pairing`)**: Extend `PayloadV2` and `BuildPairingURI` with optional `lanWs` and `token` fields so a single QR/link carries both LAN and Relay endpoints when dual-mode is active.
+- [x] **2b.3 Concurrent LAN + Relay in CLI (`cli/main.go`)**: Keep bare `airvoice` as LAN-only; make `airvoice --relay` / `--relay-url` start both local LAN WS server and outbound Relay client concurrently (degrading gracefully to relay-only QR if LAN IP is unavailable).
+- [x] **2b.4 Concurrent LAN + Relay + New UX in Desktop (`desktop/`)**:
   - Keep local LAN server always running; start/stop the Relay client independently based on `relayMode` (`off / official / custom`).
   - Settings panel: always show Port; replace `LAN / Relay` with 3-state `Off / Official / Custom` control (`Custom` expands URL, optional Auth Key, and one-click copy self-host deploy command / docs link).
   - Status strip: show active transport (`LAN` vs `Relay · E2E`) and a clickable Relay status pill to quickly toggle or jump to Relay settings.
   - QR card: render hybrid `v: 2` QR + "Copy Pairing Link" when Relay is enabled.
-- [ ] **2b.5 Verify**: Run `go test -race ./cli/... ./desktop/...` and verify LAN + Relay concurrent operation.
+- [x] **2b.5 Verify**: Run `go test -race ./cli/... ./desktop/...` and verify LAN + Relay concurrent operation.
 
 ---
 
@@ -83,15 +83,15 @@
 
 ### Tasks
 
-- [ ] **3.1 Cross-platform E2E crypto (`RelayCrypto.swift` & `RelayCrypto.kt`)**: Implement HKDF-SHA256 derivation, AES-256-GCM seal/open with AAD, and `SessionGuard` replay + `seq == 1` `hello` (`ts` ±5 min) gating. Copy `vectors.json` test cases into both XCTest and JUnit suites and assert byte-for-byte parity with Go.
-- [ ] **3.2 Hybrid Pairing v2, `PairedHost` Model & Deep Links**: Extend `PairingPayload` to parse `v: 1` (LAN), hybrid `v: 2` (LAN + Relay JSON), and `airvoice://pair?...` URIs. Persist a `PairedHost` record (LAN + Relay channels, secrets in Keychain / `TokenCipher`) structured for future multi-pair switching. Register `airvoice://` URL Scheme (iOS `Info.plist` / Android `AndroidManifest.xml`).
-- [ ] **3.3 Paste Pairing Link UI**: Add a bottom "Paste Pairing Link" button on both QR scanner screens (auto-reads clipboard; falls back to a paste dialog if clipboard is empty or invalid).
-- [ ] **3.4 LAN-First Fallback, Wi-Fi Switch-Back & Relay Transport**:
+- [x] **3.1 Cross-platform E2E crypto (`RelayCrypto.swift` & `RelayCrypto.kt`)**: Implement HKDF-SHA256 derivation, AES-256-GCM seal/open with AAD, and `SessionGuard` replay + `seq == 1` `hello` (`ts` ±5 min) gating. Copy `vectors.json` test cases into both XCTest and JUnit suites and assert byte-for-byte parity with Go.
+- [x] **3.2 Hybrid Pairing v2, `PairedHost` Model & Deep Links**: Extend `PairingPayload` to parse `v: 1` (LAN), hybrid `v: 2` (LAN + Relay JSON), and `airvoice://pair?...` URIs. Persist a `PairedHost` record (LAN + Relay channels, secrets in Keychain / `TokenCipher`) structured for future multi-pair switching. Register `airvoice://` URL Scheme (iOS `Info.plist` / Android `AndroidManifest.xml`).
+- [x] **3.3 Paste Pairing Link UI**: Add a bottom "Paste Pairing Link" button on both QR scanner screens (auto-reads clipboard; falls back to a paste dialog if clipboard is empty or invalid).
+- [x] **3.4 LAN-First Fallback, Wi-Fi Switch-Back & Relay Transport**:
   - When both LAN and Relay channels exist, try LAN first (~1.5–2s timeout); fall back immediately to Relay on failure/timeout.
   - Monitor Wi-Fi restoration (`NWPathMonitor` / `ConnectivityManager`); when connected via Relay and idle, probe LAN in the background and seamlessly switch back if reachable.
   - Relay handshake headers (`X-Airvoice-Room`, `X-Airvoice-Role: client`, `X-Airvoice-Auth`, optional `Authorization: Bearer`), `peer_status` → `waitingForHost`, E2E `hello`/`text`/`ping`, and localized toasts for `rate_limited`, `quota_exceeded`, `message_too_large`.
-- [ ] **3.5 Confirmation & Settings UI**: Connect directly to `relay-airvoice.yuler.cc` with `Relay · E2E` badge; show one-time lightweight domain confirmation for custom relay hosts. Display active transport (`LAN` or `Relay · E2E: <host>`) in Settings sheet.
-- [ ] **3.6 Verify**:
+- [x] **3.5 Confirmation & Settings UI**: Connect directly to `relay-airvoice.yuler.cc` with `Relay · E2E` badge; show one-time lightweight domain confirmation for custom relay hosts. Display active transport (`LAN` or `Relay · E2E: <host>`) in Settings sheet.
+- [x] **3.6 Verify**:
   - Android: `cd android && ./gradlew testDebugUnitTest assembleDebug`
   - iOS: run `./scripts/ios-xcodegen.sh` and verify via GitHub Actions `ios-test` (or `xcodebuild test` on macOS).
   - Manual E2E test: phone on Wi-Fi → LAN, switch to 4G/5G → Relay, return to Wi-Fi → auto-switch back to LAN.
@@ -104,15 +104,15 @@
 
 ### Files
 
-| Path                              | Responsibility                                                        |
-| :-------------------------------- | :-------------------------------------------------------------------- |
-| `docs/architecture.md`            | Update system diagram, wire protocol v2, and E2E security section     |
-| `README.md`                       | Add cross-LAN Relay quick start and self-hosting summary              |
-| `www/src/content/docs/*`          | Add Relay Mode & Self-Hosting guide (zh + en)                         |
-| `.github/workflows/release.yml`   | Build and attach `airvoice-relay-linux-{amd64,arm64}` release assets  |
+| Path                            | Responsibility                                                       |
+| :------------------------------ | :------------------------------------------------------------------- |
+| `docs/architecture.md`          | Update system diagram, wire protocol v2, and E2E security section    |
+| `README.md`                     | Add cross-LAN Relay quick start and self-hosting summary             |
+| `www/src/content/docs/*`        | Add Relay Mode & Self-Hosting guide (`zh`, `en`, `ja`)               |
+| `.github/workflows/release.yml` | Build and attach `airvoice-relay-linux-{amd64,arm64}` release assets |
 
 ### Tasks
 
-- [ ] **4.1 Docs & Website**: Document `--relay` / `--relay-url`, Desktop mode toggle, official free relay quotas, privacy/E2E guarantees, and one-command Docker self-hosting (`deploy/relay/`).
-- [ ] **4.2 Release CI**: Add `airvoice-relay` build targets (`linux/amd64`, `linux/arm64`) to `.github/workflows/release.yml` using existing tag-based version resolution (`scripts/resolve-version.sh`).
-- [ ] **4.3 Verify**: Run `cd www && npm run build` and validate workflow YAML syntax.
+- [x] **4.1 Docs & Website**: Document `--relay` / `--relay-url`, Desktop mode toggle, official free relay quotas, privacy/E2E guarantees, and one-command Docker self-hosting (`deploy/relay/`).
+- [x] **4.2 Release CI**: Add `airvoice-relay` build targets (`linux/amd64`, `linux/arm64`) to `.github/workflows/release.yml` using existing tag-based version resolution (`scripts/resolve-version.sh`).
+- [x] **4.3 Verify**: Run `cd www && npm run build` and validate workflow YAML syntax.

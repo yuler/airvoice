@@ -103,6 +103,7 @@ export const en: UiDict = {
   'docs.sidebar.guide': 'Guide',
   'docs.sidebar.background': 'Background',
   'docs.sidebar.quickStart': 'Quick Start',
+  'docs.sidebar.relayMode': 'Relay Mode',
   'docs.sidebar.development': 'Development',
   'docs.sidebar.architecture': 'Architecture',
   'docs.sidebar.platformDeps': 'Platform Deps',

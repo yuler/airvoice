@@ -1,8 +1,8 @@
 # Airvoice
 
-Speak on your phone, type on your Mac or Linux PC — via LAN, no cloud.
+Speak on your phone, type on your Mac, Linux, or Windows PC — via LAN by default, with optional end-to-end encrypted cross-LAN Relay.
 
-**Airvoice is a bridge, not a speech engine.** Use dictation on your iOS device; the desktop CLI acts as a server that receives and types the recognized text at your cursor.
+**Airvoice is a bridge, not a speech engine.** Use dictation on your iOS or Android device; the desktop app or CLI receives and types the recognized text at your cursor.
 
 <p align="center">
   <video src="https://github.com/user-attachments/assets/2c580fe6-aea6-4b26-8b63-633846a8432b" width="800" controls autoplay muted loop playsinline poster="www/public/intro-poster.jpg"></video>
@@ -40,13 +40,14 @@ Download `airvoice-cli-windows-amd64.exe` from [GitHub Releases](https://github.
 
 Download the binary for your platform from [GitHub Releases](https://github.com/yuler/airvoice/releases):
 
-| Platform | File |
-|----------|------|
-| macOS (Apple Silicon) | `airvoice-cli-darwin-arm64` |
-| macOS (Intel) | `airvoice-cli-darwin-amd64` |
-| Linux (ARM64) | `airvoice-cli-linux-arm64` |
-| Linux (AMD64) | `airvoice-cli-linux-amd64` |
-| Windows | `airvoice-cli-windows-amd64.exe` |
+| Platform              | File                                                        |
+| :-------------------- | :---------------------------------------------------------- |
+| macOS (Apple Silicon) | `airvoice-cli-darwin-arm64`                                 |
+| macOS (Intel)         | `airvoice-cli-darwin-amd64`                                 |
+| Linux (ARM64)         | `airvoice-cli-linux-arm64`                                  |
+| Linux (AMD64)         | `airvoice-cli-linux-amd64`                                  |
+| Windows               | `airvoice-cli-windows-amd64.exe`                            |
+| Relay Server (Linux)  | `airvoice-relay-linux-amd64` / `airvoice-relay-linux-arm64` |
 
 ---
 
@@ -57,6 +58,52 @@ airvoice
 ```
 
 The terminal prints the version, a QR code, and the WebSocket URL. Keep it running, install the phone app, and scan the code on the same Wi-Fi. See the [quick start](https://airvoice.yuler.cc/docs/quick-start/) for Android and iOS.
+
+## Cross-LAN Relay Mode
+
+LAN mode is the default and makes **zero outbound internet requests**. When your phone and PC are on different networks (cellular 4G/5G, guest/corporate Wi-Fi with client isolation, or remote hosts), enable opt-in **Relay Mode** for dual-mode LAN + Relay connectivity.
+
+### CLI
+
+```bash
+# LAN + Official free relay (wss://relay-airvoice.yuler.cc/ws)
+airvoice --relay
+
+# LAN + Custom self-hosted relay
+airvoice --relay-url wss://relay.example.com/ws --relay-auth-key <secret>
+```
+
+Bare `airvoice` always starts LAN-only. With `--relay` or `--relay-url`, Airvoice runs the local LAN server and outbound E2E relay client concurrently, printing a hybrid `v: 2` QR code and a copyable `airvoice://pair?...` link. Your phone tries LAN first and falls back to Relay automatically, switching back to LAN when you return to the same Wi-Fi.
+
+### Desktop GUI
+
+In Desktop **Settings**, choose between three Relay states:
+
+| Mode       | Behavior                                                                        |
+| :--------- | :------------------------------------------------------------------------------ |
+| `Off`      | LAN-only (default). Zero outbound internet traffic.                             |
+| `Official` | Zero-config connection to `wss://relay-airvoice.yuler.cc/ws` alongside LAN.     |
+| `Custom`   | Connect to your own relay URL with optional Bearer auth key and deploy snippet. |
+
+### Official Free Relay & E2E Privacy
+
+- **Endpoint**: `wss://relay-airvoice.yuler.cc/ws` — no accounts required.
+- **Zero-knowledge E2E**: All messages are encrypted end-to-end with **HKDF-SHA256 + AES-256-GCM** using a 32-byte `relayKey` that never leaves your devices. The relay only forwards opaque ciphertext frames and never sees plaintext text or encryption keys.
+- **Fair-use quotas** (in-memory, zero message logging): 16 KiB max frame, 30 msg/min (burst 10), 1,000 msg/day per room/IP, 5 rooms/IP, 15m orphan / 2h idle timeout.
+- Rotate both `token` and `relayKey` at any time with `airvoice token refresh` (or the Desktop Refresh button).
+
+### Self-Hosting the Relay
+
+Deploy your own zero-knowledge relay in one command with Docker Compose (`deploy/relay/`):
+
+```bash
+git clone https://github.com/yuler/airvoice.git && cd airvoice/deploy/relay
+docker compose up -d
+# Or include built-in Caddy auto-HTTPS:
+# RELAY_DOMAIN=relay.example.com docker compose --profile caddy up -d
+```
+
+Or run a prebuilt `airvoice-relay-linux-{amd64,arm64}` binary from [GitHub Releases](https://github.com/yuler/airvoice/releases/latest). See the [Relay Mode guide](https://airvoice.yuler.cc/docs/relay-mode/) for full environment variable and auth configuration.
 
 ## Development
 
