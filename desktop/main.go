@@ -19,6 +19,26 @@ func shouldHideOnWindowClose(goos string) bool {
 	return goos != "linux"
 }
 
+func isDevEnv() bool {
+	return os.Getenv("MYGO_ENV") == "development" || os.Getenv("MYGO_DEV") == "1"
+}
+
+// resolveAppVersion returns "0.0.0" in dev mode (overriding MyGo's "0.1.0"
+// fallback when mygo.json omits version), and otherwise prefers the packaged
+// app version followed by the -ldflags version.
+func resolveAppVersion(pkgVersion, ldVersion string, dev bool) string {
+	if dev {
+		return "0.0.0"
+	}
+	if pkgVersion != "" && pkgVersion != "0.0.0" {
+		return pkgVersion
+	}
+	if ldVersion != "" {
+		return ldVersion
+	}
+	return "0.0.0"
+}
+
 // version is injected at build time via -ldflags="-X main.version=...".
 var version = "0.0.0"
 
@@ -43,9 +63,9 @@ func main() {
 
 	mygo.Use(updater.Plugin)
 
-	appVersion := mygo.App.Version()
-	if appVersion == "" || appVersion == "0.0.0" {
-		appVersion = version
+	appVersion := resolveAppVersion(mygo.App.Version(), version, isDevEnv())
+	if appVersion != mygo.App.Version() {
+		mygo.App.SetVersion(appVersion)
 	}
 
 	view := NewDesktopView(app, appVersion)

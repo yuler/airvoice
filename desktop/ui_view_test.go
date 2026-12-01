@@ -191,3 +191,18 @@ func TestShouldHideOnWindowClose(t *testing.T) {
 		t.Fatal("windows should hide to tray on window close")
 	}
 }
+
+func TestResolveAppVersion(t *testing.T) {
+	if got := resolveAppVersion("0.1.0", "0.0.0", true); got != "0.0.0" {
+		t.Fatalf("dev mode version = %q, want 0.0.0", got)
+	}
+	if got := resolveAppVersion("1.2.3", "0.0.0", false); got != "1.2.3" {
+		t.Fatalf("packaged version = %q, want 1.2.3", got)
+	}
+	if got := resolveAppVersion("0.0.0", "1.2.3", false); got != "1.2.3" {
+		t.Fatalf("ldflags fallback = %q, want 1.2.3", got)
+	}
+	if got := resolveAppVersion("", "", false); got != "0.0.0" {
+		t.Fatalf("empty fallback = %q, want 0.0.0", got)
+	}
+}
