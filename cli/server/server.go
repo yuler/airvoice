@@ -33,6 +33,7 @@ type Config struct {
 	OnConnect               func(remoteAddr string)
 	OnHello                 func(device, app string)
 	OnDisconnect            func()
+	OnClientsChange         func(clients []ClientInfo)
 
 	MaxConnections   int
 	MaxMessageBytes  int64
@@ -170,10 +171,17 @@ func (s *Server) Serve(ln net.Listener) error {
 	return srv.Serve(ln)
 }
 
+func (s *Server) notifyClientsChange() {
+	if s.cfg.OnClientsChange != nil {
+		s.cfg.OnClientsChange(s.hub.Clients())
+	}
+}
+
 // DisconnectClients closes active WebSocket connections without stopping the server.
 func (s *Server) DisconnectClients() {
 	if s.hub.CloseAll() > 0 {
 		logStatus("all clients disconnected — waiting for reconnection...")
+		s.notifyClientsChange()
 		if s.cfg.OnDisconnect != nil {
 			s.cfg.OnDisconnect()
 		}

@@ -47,7 +47,9 @@ class ConnectionManager: ObservableObject {
     private var reconnectTask: Task<Void, Never>?
     var lanFallbackTask: Task<Void, Never>?
     private var lanProbeTask: Task<Void, Never>?
+    private var lanSwitchBackRetryTask: Task<Void, Never>?
     private let wifiMonitor: WiFiPathMonitor?
+    private let lanSwitchBackIntervalNanoseconds: UInt64 = 15_000_000_000
 
     var backoffNanoseconds: UInt64
     var isDisconnecting = false
@@ -158,6 +160,13 @@ class ConnectionManager: ObservableObject {
     func resumeReconnect() {
         isPaused = false
         guard canReconnect else { return }
+        if case .relay = activeTransport, state == .connected || state == .waitingForHost {
+            startLANSwitchBackRetryIfNeeded()
+            if wifiMonitor == nil || wifiMonitor?.isWiFiSatisfied == true {
+                handleWiFiRestored()
+            }
+            return
+        }
         guard state != .connected, state != .connecting, state != .waitingForHost else { return }
         backoffNanoseconds = initialBackoffNanoseconds
         reconnect()
@@ -330,6 +339,7 @@ class ConnectionManager: ObservableObject {
         if case .relay(let host) = connectingMode {
             activeTransport = .relay(host: host)
             state = .waitingForHost
+            startLANSwitchBackRetryIfNeeded()
         } else {
             sendPlaintextHello(task: task)
         }
@@ -387,16 +397,44 @@ class ConnectionManager: ObservableObject {
         pendingFallbackRelay = nil
     }
 
-    private func cancelLANProbe() {
+    func startLANSwitchBackRetryIfNeeded() {
+        guard lanSwitchBackRetryTask == nil else { return }
+        guard !isDisconnecting, !isPaused else { return }
+        guard case .relay = activeTransport else { return }
+        guard pairedHost?.lan != nil else { return }
+
+        let interval = lanSwitchBackIntervalNanoseconds
+        lanSwitchBackRetryTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                do {
+                    try await Task.sleep(nanoseconds: interval)
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled, let self else { return }
+                guard !self.isDisconnecting, !self.isPaused else { return }
+                guard case .relay = self.activeTransport else { return }
+                if self.wifiMonitor == nil || self.wifiMonitor?.isWiFiSatisfied == true {
+                    self.handleWiFiRestored()
+                }
+            }
+        }
+    }
+
+    func cancelLANProbe() {
         lanProbeTask?.cancel()
         lanProbeTask = nil
+        lanSwitchBackRetryTask?.cancel()
+        lanSwitchBackRetryTask = nil
     }
 
     func cancelActiveSocket() {
         cancelLANFallbackTimer()
         webSocketTask?.cancel(with: .normalClosure, reason: nil)
         webSocketTask = nil
-        session?.invalidateAndCancel()
+        // Allow the normalClosure frame to flush to the relay/LAN server before
+        // tearing down the session, avoiding a 90s half-open ghost peer.
+        session?.finishTasksAndInvalidate()
         session = nil
         delegateProxy = nil
         relayGuard?.retireCurrent()

@@ -20,6 +20,7 @@ import (
 	"github.com/yuler/airvoice/cli/config"
 	"github.com/yuler/airvoice/cli/e2e"
 	"github.com/yuler/airvoice/cli/protocol"
+	"github.com/yuler/airvoice/cli/server"
 	"github.com/yuler/airvoice/relay"
 )
 
@@ -711,5 +712,199 @@ func TestDesktopStartupPortFallbackIsEphemeral(t *testing.T) {
 		ConnectionMode: config.ModeLAN,
 	}); err == nil {
 		t.Fatalf("expected SaveSettings with explicitly occupied port %d to fail", otherOccupiedPort)
+	}
+}
+
+func TestActiveTransportSwitchesBetweenLANAndRelay(t *testing.T) {
+	app := newTestApp(t)
+
+	// Phone connects over LAN first.
+	app.mu.Lock()
+	app.lanRunning = true
+	app.lanConnected = true
+	app.lanDevice = "iPhone"
+	app.lanHost = "192.168.1.10"
+	app.activeTransport = config.ModeLAN
+	app.recomputeStatusLocked()
+	app.mu.Unlock()
+
+	if st := app.GetConnectionStatus(); st.Mode != config.ModeLAN || st.DeviceName != "iPhone" {
+		t.Fatalf("initial LAN status = %+v", st)
+	}
+
+	// Phone switches to Relay while the old LAN socket is still half-open.
+	app.mu.Lock()
+	app.relayState = "connected"
+	app.relayDevice = "iPhone"
+	app.relayHost = "relay-airvoice.yuler.cc"
+	app.activeTransport = config.ModeRelay
+	app.recomputeStatusLocked()
+	app.mu.Unlock()
+
+	if st := app.GetConnectionStatus(); st.Mode != config.ModeRelay || st.Host != "relay-airvoice.yuler.cc" {
+		t.Fatalf("expected immediate switch to relay while LAN is still open, got %+v", st)
+	}
+
+	// Phone reconnects back over LAN while Relay is still connected.
+	app.mu.Lock()
+	app.activeTransport = config.ModeLAN
+	app.recomputeStatusLocked()
+	app.mu.Unlock()
+
+	if st := app.GetConnectionStatus(); st.Mode != config.ModeLAN || st.Host != "192.168.1.10" {
+		t.Fatalf("expected immediate switch back to LAN, got %+v", st)
+	}
+
+	// When LAN finally drops, status falls back to Relay.
+	app.mu.Lock()
+	app.lanConnected = false
+	app.recomputeStatusLocked()
+	app.mu.Unlock()
+
+	if st := app.GetConnectionStatus(); st.State != "connected" || st.Mode != config.ModeRelay {
+		t.Fatalf("expected fallback to relay after LAN disconnect, got %+v", st)
+	}
+}
+
+func TestMultipleConnectedDevicesLANAndRelay(t *testing.T) {
+	app := newTestApp(t)
+
+	app.mu.Lock()
+	app.lanRunning = true
+	app.lanConnected = true
+	app.lanClients = []server.ClientInfo{
+		{ID: 1, RemoteAddr: "192.168.1.11:51234", DeviceName: "iPhone 16 Pro"},
+		{ID: 2, RemoteAddr: "192.168.1.12:51235", DeviceName: "Pixel 9"},
+	}
+	app.relayState = "connected"
+	app.relayDevice = "iPad Air"
+	app.relayHost = "relay-airvoice.yuler.cc"
+	app.activeTransport = config.ModeRelay
+	app.recomputeStatusLocked()
+	app.mu.Unlock()
+
+	st := app.GetConnectionStatus()
+	if st.State != "connected" {
+		t.Fatalf("state = %q, want connected", st.State)
+	}
+	if len(st.Devices) != 3 {
+		t.Fatalf("len(Devices) = %d, want 3 (%+v)", len(st.Devices), st.Devices)
+	}
+	if st.Devices[0].Name != "iPhone 16 Pro" || st.Devices[0].Mode != config.ModeLAN || st.Devices[0].Addr != "192.168.1.11" {
+		t.Fatalf("device[0] = %+v", st.Devices[0])
+	}
+	if st.Devices[1].Name != "Pixel 9" || st.Devices[1].Mode != config.ModeLAN || st.Devices[1].Addr != "192.168.1.12" {
+		t.Fatalf("device[1] = %+v", st.Devices[1])
+	}
+	if st.Devices[2].Name != "iPad Air" || st.Devices[2].Mode != config.ModeRelay || st.Devices[2].Addr != "relay-airvoice.yuler.cc" {
+		t.Fatalf("device[2] = %+v", st.Devices[2])
+	}
+}
+
+func TestPickLANDeviceNameKeepsFallbackForUnnamedNewest(t *testing.T) {
+	clients := []server.ClientInfo{
+		{ID: 1, DeviceName: "iPhone"},
+		{ID: 2, DeviceName: ""},
+	}
+	if got := pickLANDeviceName(clients, "iPhone"); got != "iPhone" {
+		t.Fatalf("pickLANDeviceName = %q, want iPhone fallback", got)
+	}
+	clients[1].DeviceName = "Pixel"
+	if got := pickLANDeviceName(clients, "iPhone"); got != "Pixel" {
+		t.Fatalf("pickLANDeviceName = %q, want Pixel", got)
+	}
+	if got := pickLANDeviceName(nil, "stale"); got != "stale" {
+		t.Fatalf("empty clients pickLANDeviceName = %q, want stale", got)
+	}
+}
+
+func TestOnConnectPreservesExistingLANDevice(t *testing.T) {
+	app := newTestApp(t)
+
+	// Simulate first phone already connected with a hello name.
+	app.mu.Lock()
+	app.lanRunning = true
+	app.lanConnected = true
+	app.lanClients = []server.ClientInfo{{ID: 1, RemoteAddr: "192.168.1.11:1", DeviceName: "iPhone"}}
+	app.lanDevice = "iPhone"
+	app.lanHost = "192.168.1.10"
+	app.mu.Unlock()
+
+	// Mirror OnConnect when a second client joins before OnClientsChange.
+	app.mu.Lock()
+	app.lanConnected = true
+	if len(app.lanClients) == 0 {
+		app.lanDevice = ""
+	}
+	app.lanHost = "192.168.1.10"
+	app.activeTransport = config.ModeLAN
+	app.recomputeStatusLocked()
+	app.mu.Unlock()
+
+	if got := app.GetConnectionStatus().DeviceName; got != "iPhone" {
+		t.Fatalf("DeviceName after second OnConnect = %q, want iPhone", got)
+	}
+
+	// OnClientsChange with newest still unnamed should keep iPhone.
+	app.mu.Lock()
+	clients := []server.ClientInfo{
+		{ID: 1, RemoteAddr: "192.168.1.11:1", DeviceName: "iPhone"},
+		{ID: 2, RemoteAddr: "192.168.1.12:2", DeviceName: ""},
+	}
+	app.lanClients = append([]server.ClientInfo(nil), clients...)
+	app.lanConnected = true
+	app.lanDevice = pickLANDeviceName(clients, app.lanDevice)
+	app.recomputeStatusLocked()
+	app.mu.Unlock()
+
+	if got := app.GetConnectionStatus().DeviceName; got != "iPhone" {
+		t.Fatalf("DeviceName after unnamed newest client = %q, want iPhone", got)
+	}
+}
+
+func TestDeduplicateStaleGhostAfterNetworkSwitch(t *testing.T) {
+	app := newTestApp(t)
+
+	// Android Phone on LAN + iPhone switched from Relay to LAN (old Relay socket still half-open).
+	app.mu.Lock()
+	app.lanRunning = true
+	app.lanConnected = true
+	app.lanClients = []server.ClientInfo{
+		{ID: 1, RemoteAddr: "192.168.88.235:51000", DeviceName: "Android Phone"},
+		{ID: 2, RemoteAddr: "192.168.88.160:51001", DeviceName: "iPhone"},
+	}
+	app.relayState = "connected"
+	app.relayDevice = "iPhone"
+	app.relayHost = "relay-airvoice.yuler.cc"
+	app.activeTransport = config.ModeLAN
+	app.recomputeStatusLocked()
+	app.mu.Unlock()
+
+	st := app.GetConnectionStatus()
+	if len(st.Devices) != 2 {
+		t.Fatalf("len(Devices) = %d, want 2 (stale relay iPhone deduplicated): %+v", len(st.Devices), st.Devices)
+	}
+	if st.Devices[0].Name != "Android Phone" || st.Devices[0].Mode != config.ModeLAN {
+		t.Fatalf("device[0] = %+v", st.Devices[0])
+	}
+	if st.Devices[1].Name != "iPhone" || st.Devices[1].Mode != config.ModeLAN {
+		t.Fatalf("device[1] = %+v", st.Devices[1])
+	}
+
+	// Now iPhone switches from LAN to Relay (old LAN socket still half-open).
+	app.mu.Lock()
+	app.activeTransport = config.ModeRelay
+	app.recomputeStatusLocked()
+	app.mu.Unlock()
+
+	st = app.GetConnectionStatus()
+	if len(st.Devices) != 2 {
+		t.Fatalf("len(Devices) = %d, want 2 (stale LAN iPhone deduplicated): %+v", len(st.Devices), st.Devices)
+	}
+	if st.Devices[0].Name != "Android Phone" || st.Devices[0].Mode != config.ModeLAN {
+		t.Fatalf("device[0] = %+v", st.Devices[0])
+	}
+	if st.Devices[1].Name != "iPhone" || st.Devices[1].Mode != config.ModeRelay {
+		t.Fatalf("device[1] = %+v", st.Devices[1])
 	}
 }

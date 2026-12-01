@@ -59,6 +59,7 @@ type uiStrings struct {
 	StatusDisconnected   string
 	StatusRelayError     string
 	StatusConnected      string
+	StatusConnectedCount string
 	PairTitle            string
 	PairSubtitle         string
 	CopyLink             string
@@ -83,9 +84,16 @@ type uiStrings struct {
 	RelayCustomHint      string
 	RelayCopyDeploy      string
 	RelayDeployCopied    string
-	RelayPillOff         string
-	RelayPillConnecting  string
-	RelayPillError       string
+	RelayPillOff          string
+	RelayPillConnecting   string
+	RelayPillError        string
+	RelayRowLabel         string
+	RelayTagOfficial      string
+	RelayTagCustom        string
+	RelayStatusConnecting string
+	RelayStatusError      string
+	ConnModeLAN           string
+	ConnModeRelay         string
 	Port                 string
 	RelayURL             string
 	RelayHint            string
@@ -114,6 +122,7 @@ var stringsZH = uiStrings{
 	StatusDisconnected:   "未连接",
 	StatusRelayError:     "中继连接错误",
 	StatusConnected:      "已连接",
+	StatusConnectedCount: "已连接 · %d 台设备",
 	PairTitle:            "配对设备",
 	PairSubtitle:         "使用手机扫描二维码",
 	CopyLink:             "复制配对链接",
@@ -138,9 +147,16 @@ var stringsZH = uiStrings{
 	RelayCustomHint:      "填写你的自建中继地址（wss://...），扫码自动带入手机端",
 	RelayCopyDeploy:      "复制自建部署命令",
 	RelayDeployCopied:    "自建部署命令已复制",
-	RelayPillOff:         "中继: 关",
-	RelayPillConnecting:  "中继连接中",
-	RelayPillError:       "中继错误",
+	RelayPillOff:          "中继: 关",
+	RelayPillConnecting:   "中继连接中",
+	RelayPillError:        "中继错误",
+	RelayRowLabel:         "中继 · E2E",
+	RelayTagOfficial:      "官方",
+	RelayTagCustom:        "自定义",
+	RelayStatusConnecting: "连接中",
+	RelayStatusError:      "错误",
+	ConnModeLAN:           "局域网",
+	ConnModeRelay:         "中继 · E2E",
 	Port:                 "局域网监听端口",
 	RelayURL:             "中继服务器地址",
 	RelayHint:            "例如 wss://relay.example.com/ws",
@@ -169,6 +185,7 @@ var stringsEN = uiStrings{
 	StatusDisconnected:   "Disconnected",
 	StatusRelayError:     "Relay error",
 	StatusConnected:      "Connected",
+	StatusConnectedCount: "Connected · %d devices",
 	PairTitle:            "Pair Device",
 	PairSubtitle:         "Scan QR code with Airvoice mobile",
 	CopyLink:             "Copy Link",
@@ -193,9 +210,16 @@ var stringsEN = uiStrings{
 	RelayCustomHint:      "Enter your self-hosted relay URL (wss://...); embedded in QR for phone",
 	RelayCopyDeploy:      "Copy self-host command",
 	RelayDeployCopied:    "Self-host command copied",
-	RelayPillOff:         "Relay: Off",
-	RelayPillConnecting:  "Relay…",
-	RelayPillError:       "Relay error",
+	RelayPillOff:          "Relay: Off",
+	RelayPillConnecting:   "Relay…",
+	RelayPillError:        "Relay error",
+	RelayRowLabel:         "Relay · E2E",
+	RelayTagOfficial:      "Official",
+	RelayTagCustom:        "Custom",
+	RelayStatusConnecting: "Connecting",
+	RelayStatusError:      "Error",
+	ConnModeLAN:           "LAN",
+	ConnModeRelay:         "Relay · E2E",
 	Port:                 "LAN Port",
 	RelayURL:             "Relay Server URL",
 	RelayHint:            "e.g. wss://relay.example.com/ws",

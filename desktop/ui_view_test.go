@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/yuler/airvoice/cli/config"
 )
 
 func TestDesktopViewRendersAllStates(t *testing.T) {
@@ -114,5 +115,134 @@ func TestNextWideHysteresis(t *testing.T) {
 	}
 	if nextWide(true, 639) {
 		t.Fatal("split layout should collapse below 640")
+	}
+}
+
+func TestToggleRelayRemembersLastMode(t *testing.T) {
+	app := newTestApp(t)
+	v := NewDesktopView(app, "0.6.0")
+
+	// Turning on from default off enables official relay.
+	v.toggleRelay(true)
+	got := app.GetSettings()
+	if got.RelayMode != config.RelayModeOfficial || got.LastRelayMode != config.RelayModeOfficial {
+		t.Fatalf("after first toggle on: %+v, want official", got)
+	}
+	if v.formModeIdx != relayModeIndex(config.RelayModeOfficial) {
+		t.Fatalf("formModeIdx = %d, want official", v.formModeIdx)
+	}
+
+	// Switch to custom relay, then toggle off and back on -> restores custom.
+	custom := got
+	custom.RelayMode = config.RelayModeCustom
+	custom.RelayURL = "wss://relay.example.com/ws"
+	if err := app.SaveSettings(custom); err != nil {
+		t.Fatal(err)
+	}
+	v.toggleRelay(false)
+	got = app.GetSettings()
+	if got.RelayMode != config.RelayModeOff || got.LastRelayMode != config.RelayModeCustom {
+		t.Fatalf("after toggle off from custom: %+v", got)
+	}
+	v.toggleRelay(true)
+	got = app.GetSettings()
+	if got.RelayMode != config.RelayModeCustom {
+		t.Fatalf("after toggle on: relayMode = %q, want custom", got.RelayMode)
+	}
+	if v.formModeIdx != relayModeIndex(config.RelayModeCustom) {
+		t.Fatalf("formModeIdx = %d, want custom", v.formModeIdx)
+	}
+
+	// Render both official and custom relay states (connecting / ready / error).
+	for _, relayState := range []string{"connecting", "connected", "error"} {
+		app.setStatus(ConnectionStatus{
+			State:      "waiting",
+			Mode:       config.ModeLAN,
+			Port:       7654,
+			RelayMode:  config.RelayModeCustom,
+			RelayState: relayState,
+		})
+		if img := ui.Render(v.Render, 320, 500, 1); img == nil || img.Bounds().Dx() != 320 {
+			t.Fatalf("unexpected render bounds for relayState=%s", relayState)
+		}
+	}
+
+	// If custom URL is cleared while off, toggling back on falls back to official.
+	cleared := app.GetSettings()
+	cleared.RelayMode = config.RelayModeOff
+	cleared.RelayURL = ""
+	if err := app.SaveSettings(cleared); err != nil {
+		t.Fatal(err)
+	}
+	v.toggleRelay(true)
+	if got := app.GetSettings().RelayMode; got != config.RelayModeOfficial {
+		t.Fatalf("fallback relayMode = %q, want official", got)
+	}
+}
+
+func TestShouldHideOnWindowClose(t *testing.T) {
+	if shouldHideOnWindowClose("linux") {
+		t.Fatal("linux should quit on window close instead of hiding to tray")
+	}
+	if !shouldHideOnWindowClose("darwin") {
+		t.Fatal("darwin should hide to tray on window close")
+	}
+	if !shouldHideOnWindowClose("windows") {
+		t.Fatal("windows should hide to tray on window close")
+	}
+}
+
+func TestResolveAppVersion(t *testing.T) {
+	if got := resolveAppVersion("0.1.0", "0.0.0", true); got != "0.0.0" {
+		t.Fatalf("dev mode version = %q, want 0.0.0", got)
+	}
+	if got := resolveAppVersion("1.2.3", "0.0.0", false); got != "1.2.3" {
+		t.Fatalf("packaged version = %q, want 1.2.3", got)
+	}
+	if got := resolveAppVersion("0.0.0", "1.2.3", false); got != "1.2.3" {
+		t.Fatalf("ldflags fallback = %q, want 1.2.3", got)
+	}
+	if got := resolveAppVersion("", "", false); got != "0.0.0" {
+		t.Fatalf("empty fallback = %q, want 0.0.0", got)
+	}
+}
+
+func TestFormatLogsAndConnectedModes(t *testing.T) {
+	if got := formatLogs(nil); got != "" {
+		t.Fatalf("empty formatLogs = %q, want empty", got)
+	}
+	got := formatLogs([]logEntry{
+		{Time: "12:00:01", Text: "hello"},
+		{Time: "12:00:02", Text: "world"},
+	})
+	if got != "[12:00:01] hello\n[12:00:02] world" {
+		t.Fatalf("formatLogs = %q", got)
+	}
+
+	app := newTestApp(t)
+	v := NewDesktopView(app, "0.0.0")
+	v.AddLog("first line")
+	v.AddLog("second line")
+
+	for _, mode := range []string{config.ModeLAN, config.ModeRelay} {
+		app.setStatus(ConnectionStatus{
+			State:      "connected",
+			Mode:       mode,
+			DeviceName: "iPhone 16 Pro",
+			Host:       "192.168.1.42",
+			Port:       7654,
+			RelayMode:  config.RelayModeOfficial,
+			RelayState: "connected",
+			Devices: []ConnectedDevice{
+				{ID: "lan-1", Name: "iPhone 16 Pro", Mode: config.ModeLAN, Addr: "192.168.1.42"},
+				{ID: "relay", Name: "Pixel 9", Mode: config.ModeRelay, Addr: "relay-airvoice.yuler.cc"},
+			},
+		})
+		if img := ui.Render(v.Render, 800, 500, 1); img == nil || img.Bounds().Dx() != 800 {
+			t.Fatalf("unexpected wide render for connected mode=%s", mode)
+		}
+		if img := ui.Render(v.Render, 320, 500, 1); img == nil || img.Bounds().Dx() != 320 {
+			t.Fatalf("unexpected narrow render for connected mode=%s", mode)
+		}
 	}
 }

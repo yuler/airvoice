@@ -21,17 +21,25 @@ import (
 	qr "rsc.io/qr"
 )
 
+type ConnectedDevice struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Mode string `json:"mode"`
+	Addr string `json:"addr,omitempty"`
+}
+
 type ConnectionStatus struct {
-	State      string `json:"state"`
-	Mode       string `json:"mode"`
-	DeviceName string `json:"deviceName"`
-	Host       string `json:"host"`
-	Port       int    `json:"port"`
-	Error      string `json:"error,omitempty"`
-	RelayMode  string `json:"relayMode"`
-	RelayState string `json:"relayState,omitempty"`
-	RelayHost  string `json:"relayHost,omitempty"`
-	RelayError string `json:"relayError,omitempty"`
+	State      string            `json:"state"`
+	Mode       string            `json:"mode"`
+	DeviceName string            `json:"deviceName"`
+	Host       string            `json:"host"`
+	Port       int               `json:"port"`
+	Error      string            `json:"error,omitempty"`
+	RelayMode  string            `json:"relayMode"`
+	RelayState string            `json:"relayState,omitempty"`
+	RelayHost  string            `json:"relayHost,omitempty"`
+	RelayError string            `json:"relayError,omitempty"`
+	Devices    []ConnectedDevice `json:"devices,omitempty"`
 }
 
 type Settings struct {
@@ -45,6 +53,7 @@ type Settings struct {
 	RelayURL       string `json:"relayUrl"`
 	RelayAuthKey   string `json:"relayAuthKey"`
 	Theme          string `json:"theme,omitempty"`
+	LastRelayMode  string `json:"lastRelayMode,omitempty"`
 }
 
 type App struct {
@@ -59,10 +68,12 @@ type App struct {
 	settingsPath   string
 	settings       Settings
 	mu             sync.RWMutex
-	status         ConnectionStatus
-	lanRunning     bool
-	lanConnected   bool
-	lanDevice      string
+	status          ConnectionStatus
+	activeTransport string
+	lanRunning      bool
+	lanConnected    bool
+	lanClients      []server.ClientInfo
+	lanDevice       string
 	lanHost        string
 	relayState     string
 	relayDevice    string
@@ -386,6 +397,12 @@ func (a *App) loadSettings() error {
 	if relayMode != config.RelayModeOff {
 		connMode = config.ModeRelay
 	}
+	lastRelayMode := config.NormalizeRelayMode(s.LastRelayMode)
+	if relayMode == config.RelayModeOfficial || relayMode == config.RelayModeCustom {
+		lastRelayMode = relayMode
+	} else if lastRelayMode == config.RelayModeOff {
+		lastRelayMode = ""
+	}
 	a.settings = Settings{
 		Token:          s.Token,
 		RelayKey:       s.RelayKey,
@@ -397,6 +414,7 @@ func (a *App) loadSettings() error {
 		RelayURL:       strings.TrimSpace(s.RelayURL),
 		RelayAuthKey:   strings.TrimSpace(s.RelayAuthKey),
 		Theme:          config.NormalizeTheme(s.Theme),
+		LastRelayMode:  lastRelayMode,
 	}
 	a.token = s.Token
 	a.relayKey = s.RelayKey
@@ -483,6 +501,7 @@ func (a *App) SaveSettings(s Settings) error {
 		RelayURL:       relayURL,
 		RelayAuthKey:   relayAuthKey,
 		Theme:          theme,
+		LastRelayMode:  s.LastRelayMode,
 	}); err != nil {
 		return err
 	}
@@ -517,6 +536,7 @@ func (a *App) SaveSettings(s Settings) error {
 		RelayURL:       relayURL,
 		RelayAuthKey:   relayAuthKey,
 		Theme:          theme,
+		LastRelayMode:  disk.LastRelayMode,
 	}
 	if portChanged {
 		a.port = s.Port
@@ -561,6 +581,24 @@ func (a *App) SaveSettings(s Settings) error {
 	a.notifyUI()
 
 	return nil
+}
+
+// ToggleRelay switches Relay E2E on or off from the main UI, restoring the last
+// active relay mode (official or custom) when turning it back on.
+func (a *App) ToggleRelay(enabled bool) error {
+	cur := a.GetSettings()
+	next := cur
+	if enabled {
+		next.RelayMode = config.PreferredRelayMode(config.Settings{
+			LastRelayMode: cur.LastRelayMode,
+			RelayURL:      cur.RelayURL,
+		})
+		next.ConnectionMode = config.ModeRelay
+	} else {
+		next.RelayMode = config.RelayModeOff
+		next.ConnectionMode = config.ModeLAN
+	}
+	return a.SaveSettings(next)
 }
 
 func (a *App) GetHistory(limit int) ([]HistoryEntry, error) {

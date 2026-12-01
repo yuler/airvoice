@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"os"
+	"runtime"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/updater"
@@ -11,6 +12,32 @@ import (
 	"github.com/yuler/airvoice/cli/config"
 	"github.com/yuler/airvoice/cli/instance"
 )
+
+// shouldHideOnWindowClose reports whether closing the main window should hide
+// to the system tray instead of quitting the process.
+func shouldHideOnWindowClose(goos string) bool {
+	return goos != "linux"
+}
+
+func isDevEnv() bool {
+	return os.Getenv("MYGO_ENV") == "development" || os.Getenv("MYGO_DEV") == "1"
+}
+
+// resolveAppVersion returns "0.0.0" in dev mode (overriding MyGo's "0.1.0"
+// fallback when mygo.json omits version), and otherwise prefers the packaged
+// app version followed by the -ldflags version.
+func resolveAppVersion(pkgVersion, ldVersion string, dev bool) string {
+	if dev {
+		return "0.0.0"
+	}
+	if pkgVersion != "" && pkgVersion != "0.0.0" {
+		return pkgVersion
+	}
+	if ldVersion != "" {
+		return ldVersion
+	}
+	return "0.0.0"
+}
 
 // version is injected at build time via -ldflags="-X main.version=...".
 var version = "0.0.0"
@@ -36,9 +63,9 @@ func main() {
 
 	mygo.Use(updater.Plugin)
 
-	appVersion := mygo.App.Version()
-	if appVersion == "" || appVersion == "0.0.0" {
-		appVersion = version
+	appVersion := resolveAppVersion(mygo.App.Version(), version, isDevEnv())
+	if appVersion != mygo.App.Version() {
+		mygo.App.SetVersion(appVersion)
 	}
 
 	view := NewDesktopView(app, appVersion)
@@ -48,6 +75,13 @@ func main() {
 	app.tray = tray
 
 	appCtx, cancelApp := context.WithCancel(context.Background())
+	quitting := false
+	mygo.App.OnBeforeQuit(func(_ *mygo.QuitEvent) {
+		quitting = true
+	})
+	mygo.App.OnQuitCanceled(func() {
+		quitting = false
+	})
 
 	mygo.App.WhenReady(func() {
 		view.SyncSystem(mygo.Theme.IsDark())
@@ -78,11 +112,22 @@ func main() {
 			tray.UpdateStatus()
 		})
 
-		// Hide to tray instead of quitting when the window close button is triggered.
+		// On Linux, closing the window quits the app directly instead of hiding
+		// to a system tray. On macOS and Windows, hide to tray unless quitting.
 		win.OnClose(func(e *mygo.CloseEvent) {
-			e.PreventDefault()
-			win.Hide()
+			if shouldHideOnWindowClose(runtime.GOOS) && !quitting {
+				e.PreventDefault()
+				win.Hide()
+			}
 		})
+		// Make Linux quit explicit: registering OnWindowAllClosed disables
+		// MyGo's implicit last-window quit, so call Quit ourselves. This also
+		// keeps quit working if another listener is registered later.
+		if !shouldHideOnWindowClose(runtime.GOOS) {
+			mygo.App.OnWindowAllClosed(func() {
+				mygo.App.Quit()
+			})
+		}
 
 		mygo.App.OnActivate(func(hasVisibleWindows bool) {
 			if !hasVisibleWindows {

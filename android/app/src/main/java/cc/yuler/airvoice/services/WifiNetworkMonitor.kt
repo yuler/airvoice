@@ -19,16 +19,40 @@ class WifiNetworkMonitor(
         context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
     private var callback: ConnectivityManager.NetworkCallback? = null
 
+    fun isWifiActive(): Boolean {
+        val cm = connectivityManager ?: return false
+        return try {
+            val active = cm.activeNetwork ?: return false
+            cm.getNetworkCapabilities(active)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     @Synchronized
     fun start() {
         if (callback != null) return
         val cm = connectivityManager ?: return
         val request = NetworkRequest.Builder()
-            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             .build()
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                onWifiAvailable()
+                if (isWifiActive()) {
+                    onWifiAvailable()
+                }
+            }
+
+            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+                if (networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                    onWifiAvailable()
+                }
+            }
+
+            override fun onLost(network: Network) {
+                if (isWifiActive()) {
+                    onWifiAvailable()
+                }
             }
         }
         try {

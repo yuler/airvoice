@@ -339,9 +339,12 @@ func (v *DesktopView) renderStatusStrip(c *ui.Context, pal palette, str uiString
 	switch status.State {
 	case "connected":
 		dotColor = pal.Success
-		if status.DeviceName != "" {
+		switch {
+		case len(status.Devices) > 1:
+			label = fmt.Sprintf(str.StatusConnectedCount, len(status.Devices))
+		case status.DeviceName != "":
 			label = fmt.Sprintf("%s · %s", str.StatusConnected, status.DeviceName)
-		} else {
+		default:
 			label = str.StatusConnected
 		}
 	case "connecting":
@@ -369,47 +372,87 @@ func (v *DesktopView) renderStatusStrip(c *ui.Context, pal palette, str uiString
 		lanPort = settings.Port
 	}
 	lanText := fmt.Sprintf("LAN :%d", lanPort)
-	relayPillText := str.RelayPillOff
-	relayPillColor := pal.MutedText
+	relayMode := resolveDesktopRelayMode(settings)
+	relayTagText := ""
+	if isRelay {
+		if relayMode == config.RelayModeCustom {
+			relayTagText = str.RelayTagCustom
+		} else {
+			relayTagText = str.RelayTagOfficial
+		}
+	}
+	relayStateText := ""
+	relayStateColor := pal.MutedText
 	if isRelay {
 		switch status.RelayState {
 		case "error":
-			relayPillText = str.RelayPillError
-			relayPillColor = pal.Error
+			relayStateText = str.RelayStatusError
+			relayStateColor = pal.Error
 		case "connecting", "disconnected":
-			relayPillText = str.RelayPillConnecting
-			relayPillColor = pal.Warning
-		default:
-			relayPillText = "Relay · E2E"
-			relayPillColor = pal.AccentBlue
+			relayStateText = str.RelayStatusConnecting
+			relayStateColor = pal.Warning
 		}
 	}
+	relayLabelColor := pal.SecondaryText
+	if isRelay {
+		relayLabelColor = pal.PrimaryText
+	}
 
-	ui.Row(c).Margin(12, 16, 0, 16).Padding(8, 12).Radius(12).
-		Background(pal.BgSecondary).Border(1, pal.Border).
-		AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(8).Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Gap(8).Grow(1).Shrink(1).Clip().Children(func() {
-			ui.Box(c).Size(8, 8).Radius(9999).Background(dotColor).Shrink(0)
-			ui.Text(c, label).FontSize(12).TextColor(pal.PrimaryText).Ellipsis("…")
-		})
-		ui.Row(c).AlignItems(ui.Center).Gap(4).Shrink(1).Children(func() {
-			if !isRelay && hostIP != "" {
-				ui.Box(c).Padding(2, 6).Radius(6).Border(1, pal.Border).Shrink(1).Children(func() {
-					ui.Text(c, "HOST:"+hostIP).FontSize(11).TextColor(pal.SecondaryText).Ellipsis("…")
+	ui.Column(c).Margin(12, 16, 0, 16).Padding(8, 12).Radius(12).
+		Background(pal.BgSecondary).Border(1, pal.Border).Gap(8).Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(8).Children(func() {
+			ui.Row(c).AlignItems(ui.Center).Gap(8).Grow(1).Shrink(1).Clip().Children(func() {
+				ui.Box(c).Size(8, 8).Radius(9999).Background(dotColor).Shrink(0)
+				ui.Text(c, label).FontSize(12).TextColor(pal.PrimaryText).Ellipsis("…")
+			})
+			ui.Row(c).AlignItems(ui.Center).Gap(4).Shrink(1).Children(func() {
+				if !isRelay && hostIP != "" {
+					ui.Box(c).Padding(2, 6).Radius(6).Border(1, pal.Border).Shrink(1).Children(func() {
+						ui.Text(c, "HOST:"+hostIP).FontSize(11).TextColor(pal.SecondaryText).Ellipsis("…")
+					})
+				}
+				ui.Box(c).Padding(2, 6).Radius(6).Border(1, pal.Border).Shrink(0).Children(func() {
+					ui.Text(c, lanText).FontSize(11).TextColor(pal.SecondaryText)
 				})
-			}
-			ui.Box(c).Padding(2, 6).Radius(6).Border(1, pal.Border).Shrink(0).Children(func() {
-				ui.Text(c, lanText).FontSize(11).TextColor(pal.SecondaryText)
 			})
-			pill := ui.Button(c, "").Padding(2, 6).Radius(6).Border(1, pal.Border).Shrink(0)
-			pill.Children(func() {
-				ui.Text(c, relayPillText).FontSize(11).TextColor(relayPillColor)
+		})
+
+		ui.Box(c).FillWidth().Height(1).Background(pal.Border)
+
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(8).Children(func() {
+			ui.Row(c).AlignItems(ui.Center).Gap(6).Grow(1).Shrink(1).Clip().Children(func() {
+				ui.Text(c, str.RelayRowLabel).FontSize(12).TextColor(relayLabelColor).Shrink(0)
+				if relayTagText != "" {
+					tag := ui.Button(c, "").Padding(2, 6).Radius(6).Border(1, pal.Border).Shrink(0)
+					tag.Children(func() {
+						ui.Text(c, relayTagText).FontSize(11).TextColor(pal.AccentBlue)
+					})
+					if tag.Clicked() {
+						v.openSettings()
+					}
+				}
+				if relayStateText != "" {
+					ui.Text(c, relayStateText).FontSize(11).TextColor(relayStateColor).Ellipsis("…")
+				}
 			})
-			if pill.Clicked() {
-				v.toggleSettings()
+			relayOn := isRelay
+			sw := ui.Switch(c, &relayOn)
+			if sw.Changed() {
+				v.toggleRelay(relayOn)
 			}
 		})
 	})
+}
+
+func (v *DesktopView) toggleRelay(enabled bool) {
+	if err := v.app.ToggleRelay(enabled); err != nil {
+		v.ShowToast(err.Error(), "error")
+		return
+	}
+	v.mu.Lock()
+	v.syncFormFromSettings(v.app.GetSettings())
+	v.mu.Unlock()
+	v.ReloadPairing()
 }
 
 func (v *DesktopView) renderFirewallBanner(c *ui.Context, pal palette, str uiStrings, hint FirewallHint, isRelay bool) {
@@ -507,64 +550,32 @@ func (v *DesktopView) renderPairing(c *ui.Context, pal palette, str uiStrings, i
 			}
 		})
 
-		if pairingMeta != "" {
-			ui.Text(c, pairingMeta).FontSize(11).TextColor(pal.SecondaryText).Ellipsis("…").MaxWidth(280)
-		}
-
-		ui.Row(c).Center().Gap(8).Children(func() {
+		ui.Row(c).FillWidth().Center().Gap(6).Children(func() {
+			if pairingMeta != "" {
+				ui.Text(c, pairingMeta).FontSize(11).TextColor(pal.SecondaryText).Ellipsis("…").Shrink(1)
+			}
 			if isRelay && pairingLink != "" {
-				if v.button(c, pal, str.CopyLink, "normal") {
+				if v.svgIconButton(c, pal, copyLinkIcon, str.CopyLink) {
 					mygo.Clipboard.WriteText(pairingLink)
 					v.ShowToast(str.LinkCopied, "success")
 				}
 			}
-			if v.button(c, pal, "↻ "+str.Refresh, "normal") {
+			if v.svgIconButton(c, pal, refreshIcon, str.Refresh) {
 				v.requestRotate(str)
 			}
 		})
 	})
 }
 
-func (v *DesktopView) renderDeviceCard(c *ui.Context, pal palette, str uiStrings, status ConnectionStatus, isRelay bool) {
-	addr := status.Host
-	if !isRelay && status.Host != "" && status.Port > 0 {
-		addr = fmt.Sprintf("%s:%d", status.Host, status.Port)
-	}
-	device := status.DeviceName
-	if device == "" {
-		device = str.StatusConnected
-	}
-
-	ui.Row(c).FillWidth().Padding(12).Radius(12).Shrink(0).
-		Background(pal.BgSecondary).Border(1, pal.Border).
-		AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-		ui.Column(c).Gap(2).Children(func() {
-			ui.Text(c, device).FontSize(14).Bold().TextColor(pal.PrimaryText)
-			if addr != "" {
-				ui.Text(c, addr).FontSize(11).TextColor(pal.MutedText)
-			}
-		})
-		ui.Box(c).Size(8, 8).Radius(9999).Background(pal.Success)
+func (v *DesktopView) svgIconButton(c *ui.Context, pal palette, icon *ui.SVG, label string) bool {
+	btn := ui.Button(c, "").Size(26, 26).Padding(0).Radius(6).Center().Shrink(0).Label(label)
+	btn.Children(func() {
+		ui.Icon(c, icon).Size(14, 14).TextColor(pal.SecondaryText)
 	})
+	return btn.Clicked()
 }
 
-func (v *DesktopView) renderLogs(c *ui.Context, pal palette, str uiStrings, logs []logEntry) {
-	ui.Scroll(c).Grow(1).FillWidth().Padding(12).Radius(12).
-		ScrollbarAxes(true, false).
-		Background(pal.BgSecondary).Border(1, pal.Border).Children(func() {
-		if len(logs) == 0 {
-			ui.Text(c, str.EmptyLog).FontSize(12).TextColor(pal.MutedText)
-			return
-		}
-		ui.Column(c).FillWidth().Gap(6).Children(func() {
-			for _, l := range logs {
-				ui.Text(c, fmt.Sprintf("[%s] %s", l.Time, l.Text)).
-					FontSize(11).TextColor(pal.SecondaryText).Wrap()
-			}
-		})
-	})
-}
-
+// renderDeviceCard and renderLogs live in ui_activity.go.
 // renderSettings lives in ui_settings.go.
 
 func (v *DesktopView) renderFooter(c *ui.Context, pal palette, str uiStrings, showSettings, isConnected bool) {
