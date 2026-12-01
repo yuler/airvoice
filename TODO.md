@@ -1,5 +1,7 @@
 # TODO
 
+- [ ] pairs 可以记录多个, 左上角切换
+
 ## CLI startup version and dev binary
 
 Running `airvoice` inside this repo resolves to `bin/airvoice` (`mise` dev task, and it precedes `~/.local/bin` on `PATH`). That checkout binary goes stale and silently shadows the installed release.
