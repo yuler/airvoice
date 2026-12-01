@@ -140,6 +140,7 @@ func main() {
 			if win.IsVisible() {
 				tray.ClearAttention()
 			}
+			view.RefreshAccessibility()
 		})
 
 		app.SetCallbacks(
@@ -161,8 +162,12 @@ func main() {
 				win.Invalidate()
 			},
 		)
+		app.SetOnPastePermissionError(func() {
+			view.HandlePastePermissionError()
+		})
 
 		tray.Start()
+		view.StartAccessibilityCheck()
 
 		go func() {
 			if startErr := app.Start(appCtx); startErr != nil {
@@ -173,6 +178,7 @@ func main() {
 	})
 
 	mygo.App.OnWillQuit(func(e *mygo.QuitEvent) {
+		view.StopAccessibilityPoll()
 		cancelApp()
 		_ = app.StopServer()
 		tray.Destroy()

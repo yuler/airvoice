@@ -41,10 +41,10 @@ final class HomeViewModel: ObservableObject {
             )
         }
 
-        connection.onAck = { [weak self, weak connection, weak autoSend] id, ok, errMsg in
+        connection.onAck = { [weak self, weak connection, weak autoSend] id, ok, code, errMsg in
             Task { @MainActor in
                 guard let self, let connection, let autoSend else { return }
-                self.handleAck(id: id, ok: ok, errMsg: errMsg, connection: connection, autoSend: autoSend)
+                self.handleAck(id: id, ok: ok, code: code, errMsg: errMsg, connection: connection, autoSend: autoSend)
             }
         }
 
@@ -294,6 +294,7 @@ final class HomeViewModel: ObservableObject {
     private func handleAck(
         id: String,
         ok: Bool,
+        code: String?,
         errMsg: String?,
         connection: ConnectionManager,
         autoSend: AutoSendController
@@ -332,9 +333,11 @@ final class HomeViewModel: ObservableObject {
 
             // The desktop's first paste right after (re)connecting can transiently
             // fail. Auto-retry an auto-send once before surfacing the error so the
-            // user doesn't have to manually re-send.
+            // user doesn't have to manually re-send. Permission errors won't resolve
+            // on an immediate retry, so surface them right away.
+            let isPermissionError = AppStrings.isAccessibilityPermissionError(code: code, message: errMsg)
             let retryContent = inFlightContent ?? sentContent
-            let shouldRetry = (inFlightTrigger == .auto) && !inFlightIsRetry
+            let shouldRetry = (inFlightTrigger == .auto) && !inFlightIsRetry && !isPermissionError
             inFlightContent = nil
 
             if shouldRetry,
@@ -359,7 +362,8 @@ final class HomeViewModel: ObservableObject {
                 }
             } else {
                 inFlightIsRetry = false
-                showToast(errMsg ?? settings.strings.toastSendFailedGeneric, isError: true)
+                let localized = settings.strings.ackErrorMessage(code: code, fallbackMessage: errMsg)
+                showToast(localized, isError: true)
             }
         }
     }

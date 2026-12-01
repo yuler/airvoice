@@ -29,7 +29,7 @@ class ConnectionManager: ObservableObject {
 
     var lastPayload: PairingPayload? { pairedHost?.pairingPayload }
 
-    var onAck: ((String, Bool, String?) -> Void)?
+    var onAck: ((String, Bool, String?, String?) -> Void)?
     var onTransportError: ((String) -> Void)?
     var onRelayError: ((String, String?) -> Void)?
     var onAuthExpired: (() -> Void)?

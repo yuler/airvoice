@@ -57,6 +57,7 @@ type DesktopView struct {
 	portFocused   bool
 	relayFocused  bool
 	authFocused   bool
+	access        accessibilityState
 }
 
 func NewDesktopView(app *App, version string) *DesktopView {
@@ -69,6 +70,7 @@ func NewDesktopView(app *App, version string) *DesktopView {
 		themeIdx: themeIndex(theme),
 		lang:     s.Language,
 		langIdx:  langIndex(s.Language),
+		access:   newAccessibilityState(),
 	}
 	v.syncFormFromSettings(s)
 	v.ReloadPairing()
@@ -262,6 +264,8 @@ func (v *DesktopView) Render(c *ui.Context) {
 	width, _ := c.Size()
 	wide := nextWide(v.wideLayout, width)
 	v.wideLayout = wide
+	showAccessBanner := v.access.supported && !v.access.trusted && !v.access.open
+	showAccessGuide := v.access.supported && !v.access.trusted && v.access.open
 	v.mu.Unlock()
 
 	if anim != nil {
@@ -287,9 +291,15 @@ func (v *DesktopView) Render(c *ui.Context) {
 		v.renderHeader(c, pal, showSettings)
 		v.renderStatusStrip(c, pal, str, status, settings, relayEnabled, hostIP)
 		v.renderFirewallBanner(c, pal, str, hint, false)
+		if showAccessBanner {
+			v.renderAccessibilityBanner(c, pal, str)
+		}
 		v.renderBody(c, pal, str, status, relayEnabled, isConnected, showSettings, wide, qrBmp, qrErr, pairingLink, pairingMeta, logs)
 		v.renderFooter(c, pal, str, showSettings, isConnected)
 	})
+	if showAccessGuide {
+		v.renderAccessibilityGuide(c, pal, str, dark, now)
+	}
 	v.renderToast(c, pal, toastMsg, toastKind, toastUntil)
 }
 

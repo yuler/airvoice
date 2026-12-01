@@ -11,12 +11,19 @@ type Inbound struct {
 	TS      int64  `json:"ts,omitempty"`
 }
 
+const (
+	ErrCodeAccessibilityPermission = "accessibility_permission"
+	ErrCodeQueueFull               = "queue_full"
+	ErrCodePasterUnavailable       = "paster_unavailable"
+)
+
 type Outbound struct {
 	Type    string `json:"type"`
 	Host    string `json:"host,omitempty"`
 	Version string `json:"version,omitempty"`
 	ID      string `json:"id,omitempty"`
 	OK      bool   `json:"ok,omitempty"`
+	Code    string `json:"code,omitempty"`
 	Message string `json:"message,omitempty"`
 	TS      int64  `json:"ts,omitempty"`
 }
