@@ -3,26 +3,44 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 63;
+	objectVersion = 77;
 	objects = {
 
 /* Begin PBXBuildFile section */
+		00D3DF8CECAB425609CF2F74 /* KeychainTokenStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B1CF2754BB77051AF387D44 /* KeychainTokenStore.swift */; };
+		01077F850A537E31AE723B0F /* ShortcutEditorSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C758BC5C984B27B97F3434D5 /* ShortcutEditorSheetView.swift */; };
+		04AC795B176064ADA8B8FB3C /* ShortcutKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C2B4AB46F1137417A4F0A0B /* ShortcutKey.swift */; };
 		05BBA615A645E734A9CD09DD /* PairingPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1A584E32977C8F174260E0D /* PairingPayload.swift */; };
+		0A574A035261AA3A277989D0 /* RelayCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7649F827032973AB603A7477 /* RelayCrypto.swift */; };
+		0EB65C7DCE1534EE51740BCD /* LANProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB21F6FBA61516BAE088F1C7 /* LANProbe.swift */; };
+		14CC46A4AEA29F00F9B1559E /* ConnectionManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0E616B4EC39333A167E446 /* ConnectionManagerTests.swift */; };
 		1FA8494FD6388E50C4EFF1AD /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AD89AC3F8FD910DD0E66AA7 /* AppTheme.swift */; };
+		26D3E7E72910C59544B1C3C4 /* PairingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11F9042D5033A64EC2DB2B2 /* PairingStore.swift */; };
 		2B8245D83E1577AF85A97C20 /* HomeViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEB2C3ABFB2275E616CE1BF6 /* HomeViewModel.swift */; };
+		2CF980A3740C7B5A431416A0 /* SettingsSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7431551992E1BF64E449B661 /* SettingsSheetView.swift */; };
 		38E216AC2FF6CCC44797F882 /* PreferredKeyboardResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 058EB2747E389B6AF2CDD0DC /* PreferredKeyboardResolver.swift */; };
+		3FDB3801EBC022A43B53AF06 /* AppSettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B70CC35725B45E8C8D6D53DD /* AppSettingsTests.swift */; };
 		4F22931C33FC4BCA7F44275F /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B1269C9C141659D0AB341DB /* HomeView.swift */; };
+		53CC0567AADDEC2E46870184 /* AppStrings+Localizations.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF73C3351D51CD3944D89621 /* AppStrings+Localizations.swift */; };
 		5A92E466C095F7B5CFACB0F0 /* AutoSendControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B53681D4DAB6E5CCD7A16F3C /* AutoSendControllerTests.swift */; };
-
-
+		60DE3E5BACB0B39340A43D69 /* CustomShortcutSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02886042DE1144A292FFA33 /* CustomShortcutSheetView.swift */; };
+		64A6475FEAD3ECA04C02F43F /* ConnectionManager+Transport.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7942BC3852BF3BECBF877F /* ConnectionManager+Transport.swift */; };
+		747FC4806D7D0033E92DBD95 /* RelayConnectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E691DBE59FBE4600AAE52CDD /* RelayConnectionTests.swift */; };
 		765A1E3A3433F8204B3A5AF6 /* ConnectionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B13F4D18F23A1D46E83C066 /* ConnectionManager.swift */; };
 		8DCA813CAC193A8348BEF4A0 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 668B6023156A450CBA8B8CCD /* AppSettings.swift */; };
 		90E2D6410B57143A810A4795 /* ProtocolMessageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 158A2C02AF8F8C9857E49BF1 /* ProtocolMessageTests.swift */; };
 		94C019DDD752E4A996B637D6 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E343930354171783B6F3B910 /* ContentView.swift */; };
 		9531D0866EB99D244B59A4F8 /* ProtocolMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA75A67ED0F3AAB6BEEF9BE9 /* ProtocolMessage.swift */; };
+		99A7102AE59C1BCC1248BF20 /* ShortcutBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 738DC3C3862B56EDDB499BE7 /* ShortcutBarView.swift */; };
+		9DF22BE4D41D9A99E23B09EB /* ShortcutStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF5DB52AA1E7C5C6642B5E10 /* ShortcutStore.swift */; };
+		9FFBEE6A540815255660921A /* AppStrings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B84C3638CE9A14F117966011 /* AppStrings.swift */; };
 		A96EC93930A3EC4F6B81ACF0 /* Toast.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB13C031D7E7C10845E70A68 /* Toast.swift */; };
 		AA549E67ABB54A47CA59AD11 /* QRScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DAFDCBFA2414B50BE5CE99F /* QRScannerView.swift */; };
+		C395381087F160D849B7B4C2 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 64AE25E6AF48E444C056753A /* Assets.xcassets */; };
+		CFC652A6A3A8564DBB2ED5F5 /* PairedHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B716EA62597689463AEA9A2 /* PairedHost.swift */; };
+		DEB95230AFDB1B44D40BA6CF /* RelayCryptoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 604F28E299AC324191CD345F /* RelayCryptoTests.swift */; };
 		E055D164A6F955084B8F9494 /* InputMethodTipsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D14894FD9051DCD12BEC498E /* InputMethodTipsView.swift */; };
+		E653AE9C5AE1659AB97B0687 /* ShortcutStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34F5BBC270F127ECD3B6668F /* ShortcutStoreTests.swift */; };
 		EBF41FCAC681664042ABE3A9 /* AutoSendController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8925B067B467783539CEB0AF /* AutoSendController.swift */; };
 		EE4D5384CA48FCEECD76C54E /* AirvoiceApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC00C5EBB20C533AAEB997FC /* AirvoiceApp.swift */; };
 /* End PBXBuildFile section */
@@ -39,35 +57,58 @@
 
 /* Begin PBXFileReference section */
 		058EB2747E389B6AF2CDD0DC /* PreferredKeyboardResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferredKeyboardResolver.swift; sourceTree = "<group>"; };
+		0B716EA62597689463AEA9A2 /* PairedHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairedHost.swift; sourceTree = "<group>"; };
 		158A2C02AF8F8C9857E49BF1 /* ProtocolMessageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtocolMessageTests.swift; sourceTree = "<group>"; };
-
-		385B9808F8B2C23F4373B8E7 /* Airvoice.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Airvoice.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		34F5BBC270F127ECD3B6668F /* ShortcutStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutStoreTests.swift; sourceTree = "<group>"; };
+		385B9808F8B2C23F4373B8E7 /* Airvoice.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Airvoice.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		604F28E299AC324191CD345F /* RelayCryptoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelayCryptoTests.swift; sourceTree = "<group>"; };
+		64AE25E6AF48E444C056753A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		668B6023156A450CBA8B8CCD /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		6B13F4D18F23A1D46E83C066 /* ConnectionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionManager.swift; sourceTree = "<group>"; };
+		6B1CF2754BB77051AF387D44 /* KeychainTokenStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainTokenStore.swift; sourceTree = "<group>"; };
+		738DC3C3862B56EDDB499BE7 /* ShortcutBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutBarView.swift; sourceTree = "<group>"; };
+		7431551992E1BF64E449B661 /* SettingsSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSheetView.swift; sourceTree = "<group>"; };
+		7649F827032973AB603A7477 /* RelayCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelayCrypto.swift; sourceTree = "<group>"; };
 		7B1269C9C141659D0AB341DB /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		7C2B4AB46F1137417A4F0A0B /* ShortcutKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutKey.swift; sourceTree = "<group>"; };
 		8925B067B467783539CEB0AF /* AutoSendController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoSendController.swift; sourceTree = "<group>"; };
 		9AD89AC3F8FD910DD0E66AA7 /* AppTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTheme.swift; sourceTree = "<group>"; };
-		9D1FB5B90043B86517CBE438 /* AirvoiceTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AirvoiceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		9D1FB5B90043B86517CBE438 /* AirvoiceTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AirvoiceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		9DAFDCBFA2414B50BE5CE99F /* QRScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRScannerView.swift; sourceTree = "<group>"; };
+		A02886042DE1144A292FFA33 /* CustomShortcutSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomShortcutSheetView.swift; sourceTree = "<group>"; };
 		A080A13C65BD8D11D4D9010C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		AE7942BC3852BF3BECBF877F /* ConnectionManager+Transport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ConnectionManager+Transport.swift"; sourceTree = "<group>"; };
+		B11F9042D5033A64EC2DB2B2 /* PairingStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingStore.swift; sourceTree = "<group>"; };
 		B53681D4DAB6E5CCD7A16F3C /* AutoSendControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoSendControllerTests.swift; sourceTree = "<group>"; };
-
+		B70CC35725B45E8C8D6D53DD /* AppSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettingsTests.swift; sourceTree = "<group>"; };
+		B84C3638CE9A14F117966011 /* AppStrings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStrings.swift; sourceTree = "<group>"; };
+		C758BC5C984B27B97F3434D5 /* ShortcutEditorSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutEditorSheetView.swift; sourceTree = "<group>"; };
 		CA75A67ED0F3AAB6BEEF9BE9 /* ProtocolMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtocolMessage.swift; sourceTree = "<group>"; };
+		CF5DB52AA1E7C5C6642B5E10 /* ShortcutStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutStore.swift; sourceTree = "<group>"; };
+		CF73C3351D51CD3944D89621 /* AppStrings+Localizations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppStrings+Localizations.swift"; sourceTree = "<group>"; };
 		D14894FD9051DCD12BEC498E /* InputMethodTipsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InputMethodTipsView.swift; sourceTree = "<group>"; };
 		DB13C031D7E7C10845E70A68 /* Toast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Toast.swift; sourceTree = "<group>"; };
+		DB21F6FBA61516BAE088F1C7 /* LANProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LANProbe.swift; sourceTree = "<group>"; };
 		E1A584E32977C8F174260E0D /* PairingPayload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingPayload.swift; sourceTree = "<group>"; };
 		E343930354171783B6F3B910 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		E691DBE59FBE4600AAE52CDD /* RelayConnectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelayConnectionTests.swift; sourceTree = "<group>"; };
 		EEB2C3ABFB2275E616CE1BF6 /* HomeViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeViewModel.swift; sourceTree = "<group>"; };
 		FC00C5EBB20C533AAEB997FC /* AirvoiceApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirvoiceApp.swift; sourceTree = "<group>"; };
-		"TEMP_AE851291-FF8B-479A-B72B-B0437A26FD5B" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		FF0E616B4EC39333A167E446 /* ConnectionManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionManagerTests.swift; sourceTree = "<group>"; };
+		"TEMP_52C9B5E1-EDEC-40D8-BA0C-A9B2C13E6069" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
 		39AFFCF1CDA615AA52FDFCD7 /* AirvoiceTests */ = {
 			isa = PBXGroup;
 			children = (
+				B70CC35725B45E8C8D6D53DD /* AppSettingsTests.swift */,
 				B53681D4DAB6E5CCD7A16F3C /* AutoSendControllerTests.swift */,
+				FF0E616B4EC39333A167E446 /* ConnectionManagerTests.swift */,
 				158A2C02AF8F8C9857E49BF1 /* ProtocolMessageTests.swift */,
+				E691DBE59FBE4600AAE52CDD /* RelayConnectionTests.swift */,
+				604F28E299AC324191CD345F /* RelayCryptoTests.swift */,
+				34F5BBC270F127ECD3B6668F /* ShortcutStoreTests.swift */,
 			);
 			path = AirvoiceTests;
 			sourceTree = "<group>";
@@ -78,7 +119,6 @@
 				674F6DC7187A5EB59C04FEA9 /* Airvoice */,
 				39AFFCF1CDA615AA52FDFCD7 /* AirvoiceTests */,
 				7B798D00A6B7ADA273C349A9 /* Products */,
-				B446FE492FEE4DA60018210A /* Recovered References */,
 			);
 			sourceTree = "<group>";
 		};
@@ -86,6 +126,7 @@
 			isa = PBXGroup;
 			children = (
 				FC00C5EBB20C533AAEB997FC /* AirvoiceApp.swift */,
+				64AE25E6AF48E444C056753A /* Assets.xcassets */,
 				A080A13C65BD8D11D4D9010C /* Info.plist */,
 				9386D7EEA472CDFB2A2C453B /* Models */,
 				E6E2CF43193D1C23502BB56A /* Services */,
@@ -108,11 +149,13 @@
 			isa = PBXGroup;
 			children = (
 				E343930354171783B6F3B910 /* ContentView.swift */,
+				A02886042DE1144A292FFA33 /* CustomShortcutSheetView.swift */,
 				7B1269C9C141659D0AB341DB /* HomeView.swift */,
 				D14894FD9051DCD12BEC498E /* InputMethodTipsView.swift */,
-
 				9DAFDCBFA2414B50BE5CE99F /* QRScannerView.swift */,
-
+				7431551992E1BF64E449B661 /* SettingsSheetView.swift */,
+				738DC3C3862B56EDDB499BE7 /* ShortcutBarView.swift */,
+				C758BC5C984B27B97F3434D5 /* ShortcutEditorSheetView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -120,24 +163,20 @@
 		9386D7EEA472CDFB2A2C453B /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				0B716EA62597689463AEA9A2 /* PairedHost.swift */,
 				E1A584E32977C8F174260E0D /* PairingPayload.swift */,
 				CA75A67ED0F3AAB6BEEF9BE9 /* ProtocolMessage.swift */,
+				7C2B4AB46F1137417A4F0A0B /* ShortcutKey.swift */,
 			);
 			path = Models;
-			sourceTree = "<group>";
-		};
-		B446FE492FEE4DA60018210A /* Recovered References */ = {
-			isa = PBXGroup;
-			children = (
-				"TEMP_AE851291-FF8B-479A-B72B-B0437A26FD5B" /* Signing.xcconfig */,
-			);
-			name = "Recovered References";
 			sourceTree = "<group>";
 		};
 		C25138567F97495EBC6DC9E5 /* Utilities */ = {
 			isa = PBXGroup;
 			children = (
 				668B6023156A450CBA8B8CCD /* AppSettings.swift */,
+				B84C3638CE9A14F117966011 /* AppStrings.swift */,
+				CF73C3351D51CD3944D89621 /* AppStrings+Localizations.swift */,
 				9AD89AC3F8FD910DD0E66AA7 /* AppTheme.swift */,
 				058EB2747E389B6AF2CDD0DC /* PreferredKeyboardResolver.swift */,
 				DB13C031D7E7C10845E70A68 /* Toast.swift */,
@@ -150,9 +189,23 @@
 			children = (
 				8925B067B467783539CEB0AF /* AutoSendController.swift */,
 				6B13F4D18F23A1D46E83C066 /* ConnectionManager.swift */,
+				AE7942BC3852BF3BECBF877F /* ConnectionManager+Transport.swift */,
 				EEB2C3ABFB2275E616CE1BF6 /* HomeViewModel.swift */,
+				6B1CF2754BB77051AF387D44 /* KeychainTokenStore.swift */,
+				DB21F6FBA61516BAE088F1C7 /* LANProbe.swift */,
+				B11F9042D5033A64EC2DB2B2 /* PairingStore.swift */,
+				7649F827032973AB603A7477 /* RelayCrypto.swift */,
+				CF5DB52AA1E7C5C6642B5E10 /* ShortcutStore.swift */,
 			);
 			path = Services;
+			sourceTree = "<group>";
+		};
+		"TEMP_FD494746-AC4E-4863-B6A1-1D6A54283849" /* ios */ = {
+			isa = PBXGroup;
+			children = (
+				"TEMP_52C9B5E1-EDEC-40D8-BA0C-A9B2C13E6069" /* Signing.xcconfig */,
+			);
+			path = ios;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -163,6 +216,7 @@
 			buildConfigurationList = 77003CF50C5B0F51BB6138F9 /* Build configuration list for PBXNativeTarget "Airvoice" */;
 			buildPhases = (
 				D425389461125438C56B15F7 /* Sources */,
+				C0E9F229150CB8573891D665 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -203,6 +257,7 @@
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
 					3900B38F3FE125E5516BC843 = {
+						DevelopmentTeam = "";
 						ProvisioningStyle = Automatic;
 					};
 					F50B628947875EF0F4386BBF = {
@@ -221,6 +276,7 @@
 			);
 			mainGroup = 4C91F47B10DD39C2095CC6EC;
 			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
@@ -230,13 +286,29 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXResourcesBuildPhase section */
+		C0E9F229150CB8573891D665 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C395381087F160D849B7B4C2 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		4B64E34EBC2E98E345A87928 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				3FDB3801EBC022A43B53AF06 /* AppSettingsTests.swift in Sources */,
 				5A92E466C095F7B5CFACB0F0 /* AutoSendControllerTests.swift in Sources */,
+				14CC46A4AEA29F00F9B1559E /* ConnectionManagerTests.swift in Sources */,
 				90E2D6410B57143A810A4795 /* ProtocolMessageTests.swift in Sources */,
+				747FC4806D7D0033E92DBD95 /* RelayConnectionTests.swift in Sources */,
+				DEB95230AFDB1B44D40BA6CF /* RelayCryptoTests.swift in Sources */,
+				E653AE9C5AE1659AB97B0687 /* ShortcutStoreTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -246,20 +318,32 @@
 			files = (
 				EE4D5384CA48FCEECD76C54E /* AirvoiceApp.swift in Sources */,
 				8DCA813CAC193A8348BEF4A0 /* AppSettings.swift in Sources */,
+				53CC0567AADDEC2E46870184 /* AppStrings+Localizations.swift in Sources */,
+				9FFBEE6A540815255660921A /* AppStrings.swift in Sources */,
 				1FA8494FD6388E50C4EFF1AD /* AppTheme.swift in Sources */,
 				EBF41FCAC681664042ABE3A9 /* AutoSendController.swift in Sources */,
+				64A6475FEAD3ECA04C02F43F /* ConnectionManager+Transport.swift in Sources */,
 				765A1E3A3433F8204B3A5AF6 /* ConnectionManager.swift in Sources */,
 				94C019DDD752E4A996B637D6 /* ContentView.swift in Sources */,
+				60DE3E5BACB0B39340A43D69 /* CustomShortcutSheetView.swift in Sources */,
 				4F22931C33FC4BCA7F44275F /* HomeView.swift in Sources */,
 				2B8245D83E1577AF85A97C20 /* HomeViewModel.swift in Sources */,
 				E055D164A6F955084B8F9494 /* InputMethodTipsView.swift in Sources */,
-
+				00D3DF8CECAB425609CF2F74 /* KeychainTokenStore.swift in Sources */,
+				0EB65C7DCE1534EE51740BCD /* LANProbe.swift in Sources */,
+				CFC652A6A3A8564DBB2ED5F5 /* PairedHost.swift in Sources */,
 				05BBA615A645E734A9CD09DD /* PairingPayload.swift in Sources */,
+				26D3E7E72910C59544B1C3C4 /* PairingStore.swift in Sources */,
 				38E216AC2FF6CCC44797F882 /* PreferredKeyboardResolver.swift in Sources */,
 				9531D0866EB99D244B59A4F8 /* ProtocolMessage.swift in Sources */,
 				AA549E67ABB54A47CA59AD11 /* QRScannerView.swift in Sources */,
+				0A574A035261AA3A277989D0 /* RelayCrypto.swift in Sources */,
+				2CF980A3740C7B5A431416A0 /* SettingsSheetView.swift in Sources */,
+				99A7102AE59C1BCC1248BF20 /* ShortcutBarView.swift in Sources */,
+				01077F850A537E31AE723B0F /* ShortcutEditorSheetView.swift in Sources */,
+				04AC795B176064ADA8B8FB3C /* ShortcutKey.swift in Sources */,
+				9DF22BE4D41D9A99E23B09EB /* ShortcutStore.swift in Sources */,
 				A96EC93930A3EC4F6B81ACF0 /* Toast.swift in Sources */,
-
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -276,7 +360,7 @@
 /* Begin XCBuildConfiguration section */
 		14F2D5F38A53A84EBF29DA05 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_AE851291-FF8B-479A-B72B-B0437A26FD5B" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_52C9B5E1-EDEC-40D8-BA0C-A9B2C13E6069" /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -344,8 +428,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = 7ZXF9833LZ;
+				CURRENT_PROJECT_VERSION = 6002;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Airvoice/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -353,7 +436,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.6.2;
 				PRODUCT_BUNDLE_IDENTIFIER = cc.yuler.airvoice;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -401,8 +484,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = 7ZXF9833LZ;
+				CURRENT_PROJECT_VERSION = 6002;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Airvoice/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -410,7 +492,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.6.2;
 				PRODUCT_BUNDLE_IDENTIFIER = cc.yuler.airvoice;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -419,7 +501,7 @@
 		};
 		EF238D827CFF3BD6BCB532DC /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_AE851291-FF8B-479A-B72B-B0437A26FD5B" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_52C9B5E1-EDEC-40D8-BA0C-A9B2C13E6069" /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;

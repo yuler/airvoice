@@ -4,10 +4,6 @@ package cc.yuler.airvoice.ui.screens
 
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -28,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cc.yuler.airvoice.models.AppLanguage
 import cc.yuler.airvoice.models.AppSettings
+import cc.yuler.airvoice.models.ShortcutOS
 import cc.yuler.airvoice.models.ThemeMode
 import cc.yuler.airvoice.services.ActiveTransport
 import cc.yuler.airvoice.ui.i18n.LocalAppStrings
@@ -40,7 +37,8 @@ import kotlinx.coroutines.delay
 @Composable
 fun SettingsBottomSheet(
     viewModel: AirvoiceViewModel,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onOpenShortcutEditor: () -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
     val settings by viewModel.settings.collectAsState()
@@ -192,6 +190,29 @@ fun SettingsBottomSheet(
                         checked = settings.showInputTips,
                         onCheckedChange = { viewModel.setShowInputTips(it) }
                     )
+                    SettingsDivider()
+                    SettingsToggleRow(
+                        label = strings.shortcutBarLabel,
+                        checked = settings.showShortcutBar,
+                        onCheckedChange = { viewModel.setShowShortcutBar(it) }
+                    )
+                    SettingsDivider()
+                    SettingsNavigationRow(
+                        label = strings.shortcutKeysLabel,
+                        onClick = onOpenShortcutEditor
+                    )
+                    SettingsDivider()
+                    SettingsLabelledControl(label = strings.defaultShortcutOsLabel) {
+                        SegmentedSelector(
+                            options = listOf(
+                                ShortcutOS.MACOS to ShortcutOS.MACOS.displayName,
+                                ShortcutOS.LINUX to ShortcutOS.LINUX.displayName,
+                                ShortcutOS.WINDOWS to ShortcutOS.WINDOWS.displayName
+                            ),
+                            selected = settings.defaultShortcutOS,
+                            onSelect = { viewModel.setDefaultShortcutOS(it) }
+                        )
+                    }
                     SettingsDivider()
                     SettingsLabelledControl(label = strings.sendTimeoutLabel) {
                         SegmentedSelector(
@@ -429,24 +450,6 @@ fun SettingsBottomSheet(
                 }
             }
         )
-    }
-}
-
-@Composable
-private fun SheetToastOverlay(
-    message: String?,
-    modifier: Modifier = Modifier
-) {
-    Box(modifier = modifier) {
-        AnimatedVisibility(
-            visible = message != null,
-            enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
-            exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut()
-        ) {
-            message?.let { msg ->
-                ToastView(message = msg, isError = false)
-            }
-        }
     }
 }
 

@@ -13,6 +13,7 @@ import cc.yuler.airvoice.models.AppLanguage
 import cc.yuler.airvoice.models.AppSettings
 import cc.yuler.airvoice.models.LanChannel
 import cc.yuler.airvoice.models.PairedHost
+import cc.yuler.airvoice.models.ShortcutOS
 import cc.yuler.airvoice.models.ThemeMode
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +55,8 @@ class StorageManager(
         internal val KEY_KEEP_SCREEN_AWAKE = booleanPreferencesKey("keep_screen_awake")
         internal val KEY_SHOW_INPUT_TIPS = booleanPreferencesKey("show_input_tips")
         internal val KEY_SEND_TIMEOUT_MS = longPreferencesKey("send_timeout_ms")
+        internal val KEY_SHOW_SHORTCUT_BAR = booleanPreferencesKey("show_shortcut_bar")
+        internal val KEY_DEFAULT_SHORTCUT_OS = stringPreferencesKey("default_shortcut_os")
     }
 
     val connectionInfoFlow: Flow<ConnectionInfo> = context.dataStore.data
@@ -76,7 +79,9 @@ class StorageManager(
         hapticFeedbackEnabled = prefs[KEY_HAPTIC_FEEDBACK] ?: true,
         keepScreenAwake = prefs[KEY_KEEP_SCREEN_AWAKE] ?: true,
         showInputTips = prefs[KEY_SHOW_INPUT_TIPS] ?: true,
-        sendTimeoutMs = AppSettings.sanitizeTimeoutMs(prefs[KEY_SEND_TIMEOUT_MS])
+        sendTimeoutMs = AppSettings.sanitizeTimeoutMs(prefs[KEY_SEND_TIMEOUT_MS]),
+        showShortcutBar = prefs[KEY_SHOW_SHORTCUT_BAR] ?: true,
+        defaultShortcutOS = ShortcutOS.fromStorage(prefs[KEY_DEFAULT_SHORTCUT_OS])
     )
 
     private fun decodeConnectionInfo(prefs: Preferences): ConnectionInfo {
@@ -218,6 +223,8 @@ class StorageManager(
             prefs[KEY_KEEP_SCREEN_AWAKE] = settings.keepScreenAwake
             prefs[KEY_SHOW_INPUT_TIPS] = settings.showInputTips
             prefs[KEY_SEND_TIMEOUT_MS] = AppSettings.sanitizeTimeoutMs(settings.sendTimeoutMs)
+            prefs[KEY_SHOW_SHORTCUT_BAR] = settings.showShortcutBar
+            prefs[KEY_DEFAULT_SHORTCUT_OS] = settings.defaultShortcutOS.storageValue
         }
     }
 
@@ -234,6 +241,8 @@ class StorageManager(
             prefs.remove(KEY_KEEP_SCREEN_AWAKE)
             prefs.remove(KEY_SHOW_INPUT_TIPS)
             prefs.remove(KEY_SEND_TIMEOUT_MS)
+            prefs.remove(KEY_SHOW_SHORTCUT_BAR)
+            prefs.remove(KEY_DEFAULT_SHORTCUT_OS)
         }
     }
 }

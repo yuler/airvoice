@@ -2,6 +2,7 @@ package protocol
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -32,14 +33,16 @@ func TestParseInbound_PreservesNewlines(t *testing.T) {
 
 func TestOutbound_RoundTrip(t *testing.T) {
 	original := Outbound{
-		Type:    "ack",
-		Host:    "myhost",
-		Version: "1.0.0",
-		ID:      "xyz",
-		OK:      true,
-		Code:    ErrCodeAccessibilityPermission,
-		Message: "all good",
-		TS:      1700000000,
+		Type:         "hello",
+		Host:         "myhost",
+		Version:      "1.0.0",
+		OS:           "darwin",
+		Capabilities: []string{"key"},
+		ID:           "xyz",
+		OK:           true,
+		Code:         ErrCodeAccessibilityPermission,
+		Message:      "all good",
+		TS:           1700000000,
 	}
 
 	data, err := original.Bytes()
@@ -52,7 +55,7 @@ func TestOutbound_RoundTrip(t *testing.T) {
 		t.Fatalf("json.Unmarshal error: %v", err)
 	}
 
-	if decoded != original {
+	if !reflect.DeepEqual(decoded, original) {
 		t.Errorf("round-trip mismatch:\n  got  %+v\n  want %+v", decoded, original)
 	}
 }
@@ -68,14 +71,28 @@ func TestOutbound_OmitEmpty(t *testing.T) {
 	if err := json.Unmarshal(data, &m); err != nil {
 		t.Fatalf("unmarshal error: %v", err)
 	}
-	if _, ok := m["host"]; ok {
-		t.Error("expected 'host' to be omitted when empty")
-	}
-	if _, ok := m["ok"]; ok {
-		t.Error("expected 'ok' to be omitted when false (zero value)")
+	for _, key := range []string{"host", "ok", "os", "capabilities"} {
+		if _, ok := m[key]; ok {
+			t.Errorf("expected %q to be omitted when empty", key)
+		}
 	}
 	if m["type"] != "ping" {
 		t.Errorf("type: got %v, want \"ping\"", m["type"])
+	}
+}
+
+func TestParseInbound_KeyMessage(t *testing.T) {
+	raw := []byte(`{"type":"key","id":"k-1","key":"c","modifiers":["cmd","shift"],"ts":1733060000}`)
+	msg, err := ParseInbound(raw)
+	if err != nil {
+		t.Fatalf("ParseInbound error: %v", err)
+	}
+	if msg.Type != "key" || msg.ID != "k-1" || msg.Key != "c" || msg.TS != 1733060000 {
+		t.Fatalf("unexpected inbound key message: %+v", msg)
+	}
+	wantMods := []string{"cmd", "shift"}
+	if !reflect.DeepEqual(msg.Modifiers, wantMods) {
+		t.Errorf("Modifiers: got %v, want %v", msg.Modifiers, wantMods)
 	}
 }
 

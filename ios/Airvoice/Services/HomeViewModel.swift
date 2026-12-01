@@ -14,6 +14,9 @@ final class HomeViewModel: ObservableObject {
     /// Maps in-flight message IDs to the content actually sent (for dedup after ack).
     private var pendingSendContent: [String: String] = [:]
     private var pendingSendMsgId: String?
+    /// Tracks in-flight key event IDs separately from text sends so rapid taps never
+    /// block on or interfere with AutoSendController.
+    private var pendingKeyIds: Set<String> = []
     /// Auto-send queued while WebSocket hello handshake is still in progress.
     private var pendingAutoSendText: String?
     /// Details of the current in-flight send, used to auto-retry a failed auto-send
@@ -112,6 +115,28 @@ final class HomeViewModel: ObservableObject {
         autoSend.sendNow(text, force: true)
     }
 
+    func sendKey(_ shortcut: ShortcutKey, connection: ConnectionManager) {
+        let strings = settings.strings
+        guard connection.state == .connected else {
+            showToast(strings.toastConnectFirst, isError: true)
+            return
+        }
+        guard connection.hostSupportsKey else {
+            showToast(strings.toastHostKeyUnsupported, isError: true)
+            return
+        }
+        if pendingKeyIds.count >= 128 {
+            pendingKeyIds.removeAll()
+        }
+        let msgId = UUID().uuidString
+        pendingKeyIds.insert(msgId)
+        guard connection.sendKey(id: msgId, key: shortcut.key, modifiers: shortcut.modifiers) else {
+            pendingKeyIds.remove(msgId)
+            showToast(strings.toastSendFailedNotConnected, isError: true)
+            return
+        }
+    }
+
     /// Stop waiting on the in-flight send so the user can keep editing immediately.
     func cancelSend(autoSend: AutoSendController) {
         let hadPendingRetry = retryTask != nil
@@ -141,6 +166,7 @@ final class HomeViewModel: ObservableObject {
         if let msgId = pendingSendMsgId {
             clearPendingSend(msgId: msgId)
         }
+        pendingKeyIds.removeAll()
         pendingAutoSendText = nil
         inFlightContent = nil
         inFlightIsRetry = false
@@ -239,6 +265,7 @@ final class HomeViewModel: ObservableObject {
         if let msgId = pendingSendMsgId {
             clearPendingSend(msgId: msgId)
         }
+        pendingKeyIds.removeAll()
         autoSend.clearInFlight()
         inFlightContent = nil
         inFlightIsRetry = false
@@ -258,6 +285,7 @@ final class HomeViewModel: ObservableObject {
         if let msgId = pendingSendMsgId {
             clearPendingSend(msgId: msgId)
         }
+        pendingKeyIds.removeAll()
         pendingAutoSendText = nil
         autoSend.clearInFlight()
         inFlightContent = nil
@@ -299,6 +327,14 @@ final class HomeViewModel: ObservableObject {
         connection: ConnectionManager,
         autoSend: AutoSendController
     ) {
+        if pendingKeyIds.remove(id) != nil {
+            if !ok {
+                let localized = settings.strings.ackErrorMessage(code: code, fallbackMessage: errMsg)
+                showToast(localized, isError: true)
+            }
+            return
+        }
+
         // Ignore stale, duplicate, or unknown ACKs (e.g. after timeout or user cancel)
         // so they never cancel an active send's timeout, clear newly typed text, or
         // release a newer in-flight lock.
