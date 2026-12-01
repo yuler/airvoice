@@ -58,6 +58,8 @@ jobs:
         uses: actions/setup-go@v6
         with:
           go-version-file: 'go.mod'
+          # The self-hosted Mac keeps its Go cache on local disk; avoid slow cache round-trips.
+          cache: ${{ !(matrix.os == 'macos-latest' && vars.CI_USE_SELF_HOSTED_MAC == 'true') }}
 
       - name: Run CLI and Relay Tests
         run: go test -v ./cli/... ./relay/... ./cmd/...

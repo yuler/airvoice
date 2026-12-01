@@ -47,6 +47,8 @@ jobs:
         uses: actions/setup-go@v6
         with:
           go-version-file: 'go.mod'
+          # The self-hosted Mac keeps its Go cache on local disk; avoid slow cache round-trips.
+          cache: ${{ !(matrix.name == 'macos' && vars.CI_USE_SELF_HOSTED_MAC == 'true') }}
           cache-dependency-path: go.sum
 
       - name: Install NSIS (for Windows installer)
