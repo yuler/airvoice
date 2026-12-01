@@ -278,6 +278,7 @@ extension ConnectionManager {
             backoffNanoseconds = initialBackoffNanoseconds
             if !isRelay {
                 cancelLANFallbackTimer()
+                cancelLANProbe()
                 activeTransport = .lan
             }
             state = .connected

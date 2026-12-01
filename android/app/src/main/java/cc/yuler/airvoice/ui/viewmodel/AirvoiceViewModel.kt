@@ -12,6 +12,7 @@ import cc.yuler.airvoice.models.PairingPayload
 import cc.yuler.airvoice.models.PairingValidationResult
 import cc.yuler.airvoice.models.PairingValidator
 import cc.yuler.airvoice.models.ThemeMode
+import cc.yuler.airvoice.services.ActiveTransport
 import cc.yuler.airvoice.services.AutoSendController
 import cc.yuler.airvoice.services.ConnectionManager
 import cc.yuler.airvoice.services.ConnectionStatus
@@ -31,6 +32,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -139,11 +141,26 @@ class AirvoiceViewModel internal constructor(
         )
 
         if (enableWifiMonitor) {
-            wifiMonitor = WifiNetworkMonitor(application) {
+            val monitor = WifiNetworkMonitor(application) {
                 connectionManager.probeLanAndSwitchBack {
                     !autoSendController.inFlight.value && _inputText.value.isBlank()
                 }
             }.also { it.start() }
+            wifiMonitor = monitor
+
+            viewModelScope.launch {
+                connectionManager.activeTransport.collectLatest { transport ->
+                    if (transport !is ActiveTransport.Relay) return@collectLatest
+                    while (true) {
+                        delay(15_000L)
+                        if (monitor.isWifiActive()) {
+                            connectionManager.probeLanAndSwitchBack {
+                                !autoSendController.inFlight.value && _inputText.value.isBlank()
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

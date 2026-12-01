@@ -13,6 +13,18 @@ import (
 	"github.com/yuler/airvoice/cli/server"
 )
 
+// pickLANDeviceName chooses a stable primary LAN device label for the status
+// strip. Prefer the newest client that already reported a hello name; if the
+// newest socket is still unnamed, keep the previous label instead of wiping it.
+func pickLANDeviceName(clients []server.ClientInfo, fallback string) string {
+	for i := len(clients) - 1; i >= 0; i-- {
+		if name := strings.TrimSpace(clients[i].DeviceName); name != "" {
+			return name
+		}
+	}
+	return strings.TrimSpace(fallback)
+}
+
 func (a *App) recomputeStatusLocked() {
 	relayMode := resolveDesktopRelayMode(a.settings)
 	st := ConnectionStatus{
@@ -308,7 +320,12 @@ func (a *App) startServer(preferredPort int, allowFallback bool) error {
 			}
 			a.mu.Lock()
 			a.lanConnected = true
-			a.lanDevice = ""
+			// OnConnect runs before OnClientsChange for the new socket. Clearing
+			// lanDevice here would wipe the name of any already-connected phone
+			// when a second client joins.
+			if len(a.lanClients) == 0 {
+				a.lanDevice = ""
+			}
 			a.lanHost = host
 			a.activeTransport = config.ModeLAN
 			a.recomputeStatusLocked()
@@ -344,7 +361,7 @@ func (a *App) startServer(preferredPort int, allowFallback bool) error {
 			a.lanClients = append([]server.ClientInfo(nil), clients...)
 			a.lanConnected = len(clients) > 0
 			if len(clients) > 0 {
-				a.lanDevice = clients[len(clients)-1].DeviceName
+				a.lanDevice = pickLANDeviceName(clients, a.lanDevice)
 			} else {
 				a.lanDevice = ""
 				a.lanHost = ""

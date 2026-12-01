@@ -801,6 +801,67 @@ func TestMultipleConnectedDevicesLANAndRelay(t *testing.T) {
 	}
 }
 
+func TestPickLANDeviceNameKeepsFallbackForUnnamedNewest(t *testing.T) {
+	clients := []server.ClientInfo{
+		{ID: 1, DeviceName: "iPhone"},
+		{ID: 2, DeviceName: ""},
+	}
+	if got := pickLANDeviceName(clients, "iPhone"); got != "iPhone" {
+		t.Fatalf("pickLANDeviceName = %q, want iPhone fallback", got)
+	}
+	clients[1].DeviceName = "Pixel"
+	if got := pickLANDeviceName(clients, "iPhone"); got != "Pixel" {
+		t.Fatalf("pickLANDeviceName = %q, want Pixel", got)
+	}
+	if got := pickLANDeviceName(nil, "stale"); got != "stale" {
+		t.Fatalf("empty clients pickLANDeviceName = %q, want stale", got)
+	}
+}
+
+func TestOnConnectPreservesExistingLANDevice(t *testing.T) {
+	app := newTestApp(t)
+
+	// Simulate first phone already connected with a hello name.
+	app.mu.Lock()
+	app.lanRunning = true
+	app.lanConnected = true
+	app.lanClients = []server.ClientInfo{{ID: 1, RemoteAddr: "192.168.1.11:1", DeviceName: "iPhone"}}
+	app.lanDevice = "iPhone"
+	app.lanHost = "192.168.1.10"
+	app.mu.Unlock()
+
+	// Mirror OnConnect when a second client joins before OnClientsChange.
+	app.mu.Lock()
+	app.lanConnected = true
+	if len(app.lanClients) == 0 {
+		app.lanDevice = ""
+	}
+	app.lanHost = "192.168.1.10"
+	app.activeTransport = config.ModeLAN
+	app.recomputeStatusLocked()
+	app.mu.Unlock()
+
+	if got := app.GetConnectionStatus().DeviceName; got != "iPhone" {
+		t.Fatalf("DeviceName after second OnConnect = %q, want iPhone", got)
+	}
+
+	// OnClientsChange with newest still unnamed should keep iPhone.
+	app.mu.Lock()
+	clients := []server.ClientInfo{
+		{ID: 1, RemoteAddr: "192.168.1.11:1", DeviceName: "iPhone"},
+		{ID: 2, RemoteAddr: "192.168.1.12:2", DeviceName: ""},
+	}
+	app.lanClients = append([]server.ClientInfo(nil), clients...)
+	app.lanConnected = true
+	app.lanDevice = pickLANDeviceName(clients, app.lanDevice)
+	app.recomputeStatusLocked()
+	app.mu.Unlock()
+
+	if got := app.GetConnectionStatus().DeviceName; got != "iPhone" {
+		t.Fatalf("DeviceName after unnamed newest client = %q, want iPhone", got)
+	}
+}
+
 func TestDeduplicateStaleGhostAfterNetworkSwitch(t *testing.T) {
 	app := newTestApp(t)
 

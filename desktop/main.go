@@ -120,6 +120,14 @@ func main() {
 				win.Hide()
 			}
 		})
+		// Make Linux quit explicit: registering OnWindowAllClosed disables
+		// MyGo's implicit last-window quit, so call Quit ourselves. This also
+		// keeps quit working if another listener is registered later.
+		if !shouldHideOnWindowClose(runtime.GOOS) {
+			mygo.App.OnWindowAllClosed(func() {
+				mygo.App.Quit()
+			})
+		}
 
 		mygo.App.OnActivate(func(hasVisibleWindows bool) {
 			if !hasVisibleWindows {

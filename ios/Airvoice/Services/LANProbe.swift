@@ -1,25 +1,34 @@
 import Foundation
 import Network
 
-/// Monitors Wi-Fi interface restoration using NWPathMonitor and notifies when
-/// Wi-Fi becomes satisfied so ConnectionManager can probe LAN and switch back.
+/// Monitors network path changes using NWPathMonitor and notifies whenever
+/// Wi-Fi is active (including when cellular is turned off while Wi-Fi is on)
+/// so ConnectionManager can probe LAN and switch back from Relay.
 final class WiFiPathMonitor {
-    private let monitor = NWPathMonitor(requiredInterfaceType: .wifi)
+    private let monitor = NWPathMonitor()
     private let queue = DispatchQueue(label: "cc.yuler.airvoice.wifi-monitor")
-    private var wasSatisfied = false
+    private let lock = NSLock()
+    private var _isWiFiSatisfied = false
     private var isStarted = false
 
     var onWiFiRestored: (@MainActor @Sendable () -> Void)?
+
+    var isWiFiSatisfied: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return _isWiFiSatisfied
+    }
 
     func start() {
         guard !isStarted else { return }
         isStarted = true
         monitor.pathUpdateHandler = { [weak self] path in
             guard let self else { return }
-            let isSatisfied = (path.status == .satisfied)
-            let restored = isSatisfied && !self.wasSatisfied
-            self.wasSatisfied = isSatisfied
-            if restored, let handler = self.onWiFiRestored {
+            let wifiUp = (path.status == .satisfied && path.usesInterfaceType(.wifi))
+            self.lock.lock()
+            self._isWiFiSatisfied = wifiUp
+            self.lock.unlock()
+            if wifiUp, let handler = self.onWiFiRestored {
                 Task { @MainActor in
                     handler()
                 }
