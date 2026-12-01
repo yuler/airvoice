@@ -59,6 +59,7 @@ type uiStrings struct {
 	StatusDisconnected   string
 	StatusRelayError     string
 	StatusConnected      string
+	StatusConnectedCount string
 	PairTitle            string
 	PairSubtitle         string
 	CopyLink             string
@@ -121,6 +122,7 @@ var stringsZH = uiStrings{
 	StatusDisconnected:   "未连接",
 	StatusRelayError:     "中继连接错误",
 	StatusConnected:      "已连接",
+	StatusConnectedCount: "已连接 · %d 台设备",
 	PairTitle:            "配对设备",
 	PairSubtitle:         "使用手机扫描二维码",
 	CopyLink:             "复制配对链接",
@@ -183,6 +185,7 @@ var stringsEN = uiStrings{
 	StatusDisconnected:   "Disconnected",
 	StatusRelayError:     "Relay error",
 	StatusConnected:      "Connected",
+	StatusConnectedCount: "Connected · %d devices",
 	PairTitle:            "Pair Device",
 	PairSubtitle:         "Scan QR code with Airvoice mobile",
 	CopyLink:             "Copy Link",

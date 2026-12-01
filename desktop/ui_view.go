@@ -339,9 +339,12 @@ func (v *DesktopView) renderStatusStrip(c *ui.Context, pal palette, str uiString
 	switch status.State {
 	case "connected":
 		dotColor = pal.Success
-		if status.DeviceName != "" {
+		switch {
+		case len(status.Devices) > 1:
+			label = fmt.Sprintf(str.StatusConnectedCount, len(status.Devices))
+		case status.DeviceName != "":
 			label = fmt.Sprintf("%s · %s", str.StatusConnected, status.DeviceName)
-		} else {
+		default:
 			label = str.StatusConnected
 		}
 	case "connecting":
@@ -547,84 +550,32 @@ func (v *DesktopView) renderPairing(c *ui.Context, pal palette, str uiStrings, i
 			}
 		})
 
-		if pairingMeta != "" {
-			ui.Text(c, pairingMeta).FontSize(11).TextColor(pal.SecondaryText).Ellipsis("…").MaxWidth(280)
-		}
-
-		ui.Row(c).Center().Gap(8).Children(func() {
+		ui.Row(c).FillWidth().Center().Gap(6).Children(func() {
+			if pairingMeta != "" {
+				ui.Text(c, pairingMeta).FontSize(11).TextColor(pal.SecondaryText).Ellipsis("…").Shrink(1)
+			}
 			if isRelay && pairingLink != "" {
-				if v.button(c, pal, str.CopyLink, "normal") {
+				if v.svgIconButton(c, pal, copyLinkIcon, str.CopyLink) {
 					mygo.Clipboard.WriteText(pairingLink)
 					v.ShowToast(str.LinkCopied, "success")
 				}
 			}
-			if v.button(c, pal, "↻ "+str.Refresh, "normal") {
+			if v.svgIconButton(c, pal, refreshIcon, str.Refresh) {
 				v.requestRotate(str)
 			}
 		})
 	})
 }
 
-func (v *DesktopView) renderDeviceCard(c *ui.Context, pal palette, str uiStrings, status ConnectionStatus, _ bool) {
-	isRelayConn := status.Mode == config.ModeRelay
-	addr := status.Host
-	if !isRelayConn && status.Host != "" && status.Port > 0 {
-		addr = fmt.Sprintf("%s:%d", status.Host, status.Port)
-	}
-	device := status.DeviceName
-	if device == "" {
-		device = str.StatusConnected
-	}
-	modeLabel := str.ConnModeLAN
-	modeColor := pal.Success
-	if isRelayConn {
-		modeLabel = str.ConnModeRelay
-		modeColor = pal.AccentBlue
-	}
-
-	ui.Row(c).FillWidth().Padding(12).Radius(12).Shrink(0).
-		Background(pal.BgSecondary).Border(1, pal.Border).
-		AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(8).Children(func() {
-		ui.Column(c).Gap(2).Grow(1).Shrink(1).Clip().Children(func() {
-			ui.Text(c, device).FontSize(14).Bold().TextColor(pal.PrimaryText).Ellipsis("…")
-			if addr != "" {
-				ui.Text(c, addr).FontSize(11).TextColor(pal.MutedText).Ellipsis("…")
-			}
-		})
-		ui.Row(c).AlignItems(ui.Center).Gap(8).Shrink(0).Children(func() {
-			ui.Box(c).Padding(2, 6).Radius(6).Border(1, pal.Border).Children(func() {
-				ui.Text(c, modeLabel).FontSize(11).TextColor(modeColor)
-			})
-			ui.Box(c).Size(8, 8).Radius(9999).Background(pal.Success)
-		})
+func (v *DesktopView) svgIconButton(c *ui.Context, pal palette, icon *ui.SVG, label string) bool {
+	btn := ui.Button(c, "").Size(26, 26).Padding(0).Radius(6).Center().Shrink(0).Label(label)
+	btn.Children(func() {
+		ui.Icon(c, icon).Size(14, 14).TextColor(pal.SecondaryText)
 	})
+	return btn.Clicked()
 }
 
-func formatLogs(logs []logEntry) string {
-	if len(logs) == 0 {
-		return ""
-	}
-	var b strings.Builder
-	for i, l := range logs {
-		if i > 0 {
-			b.WriteByte('\n')
-		}
-		b.WriteByte('[')
-		b.WriteString(l.Time)
-		b.WriteString("] ")
-		b.WriteString(l.Text)
-	}
-	return b.String()
-}
-
-func (v *DesktopView) renderLogs(c *ui.Context, pal palette, str uiStrings, logs []logEntry) {
-	logText := formatLogs(logs)
-	ui.TextArea(c, &logText).Grow(1).FillWidth().Padding(12).Radius(12).
-		Background(pal.BgSecondary).Border(1, pal.Border).
-		FontSize(11).TextColor(pal.SecondaryText).
-		Placeholder(str.EmptyLog).ReadOnly(true)
-}
-
+// renderDeviceCard and renderLogs live in ui_activity.go.
 // renderSettings lives in ui_settings.go.
 
 func (v *DesktopView) renderFooter(c *ui.Context, pal palette, str uiStrings, showSettings, isConnected bool) {

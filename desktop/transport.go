@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net"
 	"net/http"
 	"strings"
 
@@ -24,7 +25,46 @@ func (a *App) recomputeStatusLocked() {
 		RelayError: a.relayError,
 	}
 
-	lanUp := a.lanConnected
+	devices := make([]ConnectedDevice, 0, len(a.lanClients)+1)
+	if len(a.lanClients) > 0 {
+		for _, cl := range a.lanClients {
+			addr := cl.RemoteAddr
+			if host, _, err := net.SplitHostPort(addr); err == nil && host != "" {
+				addr = host
+			}
+			if addr == "" && a.lanHost != "" && a.port > 0 {
+				addr = fmt.Sprintf("%s:%d", a.lanHost, a.port)
+			}
+			devices = append(devices, ConnectedDevice{
+				ID:   fmt.Sprintf("lan-%d", cl.ID),
+				Name: cl.DeviceName,
+				Mode: config.ModeLAN,
+				Addr: addr,
+			})
+		}
+	} else if a.lanConnected {
+		addr := a.lanHost
+		if addr != "" && a.port > 0 {
+			addr = fmt.Sprintf("%s:%d", addr, a.port)
+		}
+		devices = append(devices, ConnectedDevice{
+			ID:   "lan",
+			Name: a.lanDevice,
+			Mode: config.ModeLAN,
+			Addr: addr,
+		})
+	}
+	if a.relayState == string(relayclient.StateConnected) {
+		devices = append(devices, ConnectedDevice{
+			ID:   "relay",
+			Name: a.relayDevice,
+			Mode: config.ModeRelay,
+			Addr: a.relayHost,
+		})
+	}
+	st.Devices = devices
+
+	lanUp := len(a.lanClients) > 0 || a.lanConnected
 	relayUp := a.relayState == string(relayclient.StateConnected)
 	switch {
 	case lanUp && relayUp && a.activeTransport == config.ModeRelay:
@@ -180,6 +220,7 @@ func (a *App) startServer(preferredPort int, allowFallback bool) error {
 	a.port = port
 	a.lanRunning = true
 	a.lanConnected = false
+	a.lanClients = nil
 	a.lanDevice = ""
 	a.lanHost = ""
 	a.recomputeStatusLocked()
@@ -255,8 +296,23 @@ func (a *App) startServer(preferredPort int, allowFallback bool) error {
 		OnDisconnect: func() {
 			a.mu.Lock()
 			a.lanConnected = false
+			a.lanClients = nil
 			a.lanDevice = ""
 			a.lanHost = ""
+			a.recomputeStatusLocked()
+			a.mu.Unlock()
+			a.notifyStatusChange()
+		},
+		OnClientsChange: func(clients []server.ClientInfo) {
+			a.mu.Lock()
+			a.lanClients = append([]server.ClientInfo(nil), clients...)
+			a.lanConnected = len(clients) > 0
+			if len(clients) > 0 {
+				a.lanDevice = clients[len(clients)-1].DeviceName
+			} else {
+				a.lanDevice = ""
+				a.lanHost = ""
+			}
 			a.recomputeStatusLocked()
 			a.mu.Unlock()
 			a.notifyStatusChange()
@@ -281,6 +337,7 @@ func (a *App) startServer(preferredPort int, allowFallback bool) error {
 				a.server = nil
 				a.lanRunning = false
 				a.lanConnected = false
+				a.lanClients = nil
 				a.lanDevice = ""
 				a.lanHost = ""
 				a.recomputeStatusLocked()
@@ -413,6 +470,7 @@ func (a *App) stopLAN() {
 	a.server = nil
 	a.lanRunning = false
 	a.lanConnected = false
+	a.lanClients = nil
 	a.lanDevice = ""
 	a.lanHost = ""
 	a.clearFirewallHintLocked()
@@ -455,6 +513,7 @@ func (a *App) DisconnectClients() {
 	}
 	a.mu.Lock()
 	a.lanConnected = false
+	a.lanClients = nil
 	a.lanDevice = ""
 	a.lanHost = ""
 	if rc != nil && a.relayState == string(relayclient.StateConnected) {
@@ -475,6 +534,7 @@ func (a *App) StopServer() error {
 	a.relayClient = nil
 	a.lanRunning = false
 	a.lanConnected = false
+	a.lanClients = nil
 	a.lanDevice = ""
 	a.lanHost = ""
 	a.relayState = ""

@@ -233,9 +233,16 @@ func TestFormatLogsAndConnectedModes(t *testing.T) {
 			Port:       7654,
 			RelayMode:  config.RelayModeOfficial,
 			RelayState: "connected",
+			Devices: []ConnectedDevice{
+				{ID: "lan-1", Name: "iPhone 16 Pro", Mode: config.ModeLAN, Addr: "192.168.1.42"},
+				{ID: "relay", Name: "Pixel 9", Mode: config.ModeRelay, Addr: "relay-airvoice.yuler.cc"},
+			},
 		})
 		if img := ui.Render(v.Render, 800, 500, 1); img == nil || img.Bounds().Dx() != 800 {
 			t.Fatalf("unexpected wide render for connected mode=%s", mode)
+		}
+		if img := ui.Render(v.Render, 320, 500, 1); img == nil || img.Bounds().Dx() != 320 {
+			t.Fatalf("unexpected narrow render for connected mode=%s", mode)
 		}
 	}
 }

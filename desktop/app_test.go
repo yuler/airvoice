@@ -20,6 +20,7 @@ import (
 	"github.com/yuler/airvoice/cli/config"
 	"github.com/yuler/airvoice/cli/e2e"
 	"github.com/yuler/airvoice/cli/protocol"
+	"github.com/yuler/airvoice/cli/server"
 	"github.com/yuler/airvoice/relay"
 )
 
@@ -762,5 +763,40 @@ func TestActiveTransportSwitchesBetweenLANAndRelay(t *testing.T) {
 
 	if st := app.GetConnectionStatus(); st.State != "connected" || st.Mode != config.ModeRelay {
 		t.Fatalf("expected fallback to relay after LAN disconnect, got %+v", st)
+	}
+}
+
+func TestMultipleConnectedDevicesLANAndRelay(t *testing.T) {
+	app := newTestApp(t)
+
+	app.mu.Lock()
+	app.lanRunning = true
+	app.lanConnected = true
+	app.lanClients = []server.ClientInfo{
+		{ID: 1, RemoteAddr: "192.168.1.11:51234", DeviceName: "iPhone 16 Pro"},
+		{ID: 2, RemoteAddr: "192.168.1.12:51235", DeviceName: "Pixel 9"},
+	}
+	app.relayState = "connected"
+	app.relayDevice = "iPad Air"
+	app.relayHost = "relay-airvoice.yuler.cc"
+	app.activeTransport = config.ModeRelay
+	app.recomputeStatusLocked()
+	app.mu.Unlock()
+
+	st := app.GetConnectionStatus()
+	if st.State != "connected" {
+		t.Fatalf("state = %q, want connected", st.State)
+	}
+	if len(st.Devices) != 3 {
+		t.Fatalf("len(Devices) = %d, want 3 (%+v)", len(st.Devices), st.Devices)
+	}
+	if st.Devices[0].Name != "iPhone 16 Pro" || st.Devices[0].Mode != config.ModeLAN || st.Devices[0].Addr != "192.168.1.11" {
+		t.Fatalf("device[0] = %+v", st.Devices[0])
+	}
+	if st.Devices[1].Name != "Pixel 9" || st.Devices[1].Mode != config.ModeLAN || st.Devices[1].Addr != "192.168.1.12" {
+		t.Fatalf("device[1] = %+v", st.Devices[1])
+	}
+	if st.Devices[2].Name != "iPad Air" || st.Devices[2].Mode != config.ModeRelay || st.Devices[2].Addr != "relay-airvoice.yuler.cc" {
+		t.Fatalf("device[2] = %+v", st.Devices[2])
 	}
 }

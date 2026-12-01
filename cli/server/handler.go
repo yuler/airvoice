@@ -11,11 +11,13 @@ import (
 // handleConnection handles the WebSocket read/write loops.
 func (s *Server) handleConnection(conn *websocket.Conn) {
 	s.hub.Add(conn)
+	s.notifyClientsChange()
 	done := make(chan struct{})
 	defer func() {
 		close(done)
 		if s.hub.Remove(conn) {
 			logStatus("client disconnected (active: %d)", s.hub.Count())
+			s.notifyClientsChange()
 			if s.hub.Count() == 0 {
 				logStatus("all clients disconnected — waiting for reconnection...")
 				if s.cfg.OnDisconnect != nil {
@@ -75,8 +77,15 @@ func (s *Server) handleConnection(conn *websocket.Conn) {
 		PasteMu:          &s.pasteMu,
 		MaxPendingPastes: s.maxPendingPastes(),
 		OnTextReceived:   s.cfg.OnTextReceived,
-		OnHello:          s.cfg.OnHello,
-		WriteOutbound:    writeOutbound,
+		OnHello: func(device, app string) {
+			if s.hub.SetDevice(conn, device) {
+				s.notifyClientsChange()
+			}
+			if s.cfg.OnHello != nil {
+				s.cfg.OnHello(device, app)
+			}
+		},
+		WriteOutbound: writeOutbound,
 	})
 	defer proc.Close()
 

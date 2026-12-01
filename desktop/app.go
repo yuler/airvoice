@@ -21,17 +21,25 @@ import (
 	qr "rsc.io/qr"
 )
 
+type ConnectedDevice struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Mode string `json:"mode"`
+	Addr string `json:"addr,omitempty"`
+}
+
 type ConnectionStatus struct {
-	State      string `json:"state"`
-	Mode       string `json:"mode"`
-	DeviceName string `json:"deviceName"`
-	Host       string `json:"host"`
-	Port       int    `json:"port"`
-	Error      string `json:"error,omitempty"`
-	RelayMode  string `json:"relayMode"`
-	RelayState string `json:"relayState,omitempty"`
-	RelayHost  string `json:"relayHost,omitempty"`
-	RelayError string `json:"relayError,omitempty"`
+	State      string            `json:"state"`
+	Mode       string            `json:"mode"`
+	DeviceName string            `json:"deviceName"`
+	Host       string            `json:"host"`
+	Port       int               `json:"port"`
+	Error      string            `json:"error,omitempty"`
+	RelayMode  string            `json:"relayMode"`
+	RelayState string            `json:"relayState,omitempty"`
+	RelayHost  string            `json:"relayHost,omitempty"`
+	RelayError string            `json:"relayError,omitempty"`
+	Devices    []ConnectedDevice `json:"devices,omitempty"`
 }
 
 type Settings struct {
@@ -63,8 +71,9 @@ type App struct {
 	status          ConnectionStatus
 	activeTransport string
 	lanRunning      bool
-	lanConnected   bool
-	lanDevice      string
+	lanConnected    bool
+	lanClients      []server.ClientInfo
+	lanDevice       string
 	lanHost        string
 	relayState     string
 	relayDevice    string
