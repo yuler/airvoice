@@ -21,6 +21,20 @@ Or download `.deb`, `.rpm`, or `.tar.gz` packages from [GitHub Releases](https:/
 
 Clipboard / paste automation still needs the X11 or Wayland tools below when using Desktop or CLI.
 
+### Firewall (LAN)
+
+Desktop and CLI listen on TCP port `7654` by default (configurable). If a host firewall is enabled, phones on your LAN cannot connect until that port is allowed. Examples:
+
+```bash
+# ufw
+sudo ufw allow 7654/tcp
+
+# firewalld
+sudo firewall-cmd --add-port=7654/tcp --permanent && sudo firewall-cmd --reload
+```
+
+Replace `7654` with your configured port. On Linux Desktop, Airvoice shows an in-app tip when UFW or firewalld looks like it is blocking the active port.
+
 ## macOS
 
 - **Accessibility API Permission**: The terminal application running the binary requires Accessibility permission.

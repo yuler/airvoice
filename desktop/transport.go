@@ -15,6 +15,10 @@ import (
 func (a *App) setStatus(status ConnectionStatus) {
 	a.mu.Lock()
 	a.status = status
+	if status.Mode != config.ModeLAN || (status.State != "waiting" && status.State != "connected") {
+		a.firewallHint = FirewallHint{}
+		a.firewallGen++
+	}
 	a.mu.Unlock()
 	if a.tray != nil {
 		a.tray.UpdateStatus()
@@ -138,6 +142,7 @@ func (a *App) startServer(preferredPort int, allowFallback bool) error {
 	}
 
 	a.emitLog(fmt.Sprintf("[airvoice] listening on :%d (health: /health, ws: /ws)", port))
+	a.scheduleFirewallCheck(port)
 
 	srv := server.New(server.Config{
 		Addr:     fmt.Sprintf(":%d", port),
@@ -232,6 +237,8 @@ func (a *App) startRelay() error {
 	relayURL := config.ResolveRelayURL(a.settings.RelayURL, "")
 	authKey := strings.TrimSpace(a.settings.RelayAuthKey)
 	a.mu.RUnlock()
+
+	a.clearFirewallHint()
 
 	relayKey, err := a.ensureRelayKey()
 	if err != nil {
@@ -359,6 +366,7 @@ func (a *App) StopServer() error {
 	a.relayClient = nil
 	mode := config.NormalizeConnectionMode(a.settings.ConnectionMode)
 	a.status = ConnectionStatus{State: "disconnected", Mode: mode}
+	a.clearFirewallHintLocked()
 	a.mu.Unlock()
 
 	if a.tray != nil {

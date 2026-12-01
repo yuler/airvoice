@@ -21,6 +21,20 @@ curl -fsSL https://github.com/yuler/airvoice/releases/latest/download/install.sh
 
 使用 Desktop 或 CLI 时，剪贴板 / 模拟按键仍需要下方 X11 或 Wayland 工具。
 
+### 防火墙（局域网）
+
+Desktop 与 CLI 默认监听 TCP 端口 `7654`（可配置）。若本机防火墙已启用，需要放行该端口后，局域网内的手机才能连接。示例：
+
+```bash
+# ufw
+sudo ufw allow 7654/tcp
+
+# firewalld
+sudo firewall-cmd --add-port=7654/tcp --permanent && sudo firewall-cmd --reload
+```
+
+请将 `7654` 换成你实际配置的端口。Linux Desktop 在检测到 UFW / firewalld 可能拦截当前端口时，会在应用内提示。
+
 ## macOS
 
 - **辅助功能权限**：运行二进制文件的终端应用需要辅助功能权限。
