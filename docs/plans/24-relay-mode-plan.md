@@ -39,7 +39,7 @@
 | `cmd/airvoice-relay/main.go`          | Standalone server entrypoint with graceful SIGINT/SIGTERM shutdown                             |
 | `deploy/relay/Dockerfile`             | Multi-stage static Linux binary image                                                          |
 | `deploy/relay/docker-compose.yml`     | Local-bound relay container + optional Caddy profile                                           |
-| `deploy/relay/Caddyfile`              | Auto-TLS reverse proxy config for `relay.airvoice.yuler.cc`                                    |
+| `deploy/relay/Caddyfile`              | Auto-TLS reverse proxy config for `relay-airvoice.yuler.cc`                                    |
 
 ### Tasks
 
@@ -48,7 +48,7 @@
 - [x] **1.3 Multi-dimensional memory limiter (`relay/limiter.go`)**: Implement per-IP active room cap (`5`), global room cap (`500`), max frame size (`16 KiB`), per-room rate bucket (`30/min`, burst `10`), and daily counter (`1,000/day` per room and per IP, UTC rollover + periodic GC).
 - [x] **1.4 Relay HTTP/WS server & CLI (`relay/server.go`, `cmd/airvoice-relay`)**: Wire `/health`, `/ws` with header-only auth (`X-Airvoice-Room`/`Role`/`Auth` + optional `Authorization: Bearer`, no query-string auth), trusted proxy IP extraction, 30s/90s ping/pong, 15m orphan idle timeout, 2h session idle timeout, and graceful shutdown.
 - [x] **1.5 Deployment templates (`deploy/relay/`)**: Write `Dockerfile`, `docker-compose.yml`, and `Caddyfile`.
-- [ ] **1.6 Finish `ssh 99` HTTPS reverse proxy**: `airvoice-relay` container is already running on `127.0.0.1:8787` (`/health` returns `ok`). Configure 1Panel OpenResty HTTPS + WebSocket reverse proxy for `relay.airvoice.yuler.cc` → `127.0.0.1:8787` and run live E2E smoke test.
+- [x] **1.6 Finish `ssh 99` HTTPS reverse proxy**: `airvoice-relay` container is already running on `127.0.0.1:8787` (`/health` returns `ok`). Configure 1Panel OpenResty HTTPS + WebSocket reverse proxy for `relay-airvoice.yuler.cc` → `127.0.0.1:8787` and run live E2E smoke test.
 
 ---
 
@@ -90,7 +90,7 @@
   - When both LAN and Relay channels exist, try LAN first (~1.5–2s timeout); fall back immediately to Relay on failure/timeout.
   - Monitor Wi-Fi restoration (`NWPathMonitor` / `ConnectivityManager`); when connected via Relay and idle, probe LAN in the background and seamlessly switch back if reachable.
   - Relay handshake headers (`X-Airvoice-Room`, `X-Airvoice-Role: client`, `X-Airvoice-Auth`, optional `Authorization: Bearer`), `peer_status` → `waitingForHost`, E2E `hello`/`text`/`ping`, and localized toasts for `rate_limited`, `quota_exceeded`, `message_too_large`.
-- [ ] **3.5 Confirmation & Settings UI**: Connect directly to `relay.airvoice.yuler.cc` with `Relay · E2E` badge; show one-time lightweight domain confirmation for custom relay hosts. Display active transport (`LAN` or `Relay · E2E: <host>`) in Settings sheet.
+- [ ] **3.5 Confirmation & Settings UI**: Connect directly to `relay-airvoice.yuler.cc` with `Relay · E2E` badge; show one-time lightweight domain confirmation for custom relay hosts. Display active transport (`LAN` or `Relay · E2E: <host>`) in Settings sheet.
 - [ ] **3.6 Verify**:
   - Android: `cd android && ./gradlew testDebugUnitTest assembleDebug`
   - iOS: run `./scripts/ios-xcodegen.sh` and verify via GitHub Actions `ios-test` (or `xcodebuild test` on macOS).

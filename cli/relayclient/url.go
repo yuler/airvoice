@@ -34,7 +34,7 @@ func ValidateRelayURL(rawURL string) error {
 	return nil
 }
 
-// RelayHost extracts the display host (e.g. "relay.airvoice.yuler.cc") from a relay URL.
+// RelayHost extracts the display host (e.g. "relay-airvoice.yuler.cc") from a relay URL.
 func RelayHost(rawURL string) string {
 	u, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil {

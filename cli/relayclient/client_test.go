@@ -55,7 +55,7 @@ func (p *stubPaster) count() int {
 
 func TestValidateRelayURL(t *testing.T) {
 	valid := []string{
-		"wss://relay.airvoice.yuler.cc/ws",
+		"wss://relay-airvoice.yuler.cc/ws",
 		"wss://example.com:8443/ws",
 		"ws://localhost:8787/ws",
 		"ws://127.0.0.1:8787/ws",
@@ -75,9 +75,9 @@ func TestValidateRelayURL(t *testing.T) {
 
 	invalid := []string{
 		"",
-		"http://relay.airvoice.yuler.cc/ws",
-		"https://relay.airvoice.yuler.cc/ws",
-		"ws://relay.airvoice.yuler.cc/ws",
+		"http://relay-airvoice.yuler.cc/ws",
+		"https://relay-airvoice.yuler.cc/ws",
+		"ws://relay-airvoice.yuler.cc/ws",
 		"ws://8.8.8.8:8787/ws",
 		"ws://100.63.0.1:8787/ws",
 		"wss:///ws",

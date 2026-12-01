@@ -22,7 +22,7 @@ const (
 	DefaultPort       = 7654
 	MinPort           = 1024
 	MaxPort           = 65535
-	DefaultRelayURL   = "wss://relay.airvoice.yuler.cc/ws"
+	DefaultRelayURL   = "wss://relay-airvoice.yuler.cc/ws"
 )
 
 // Settings is the on-disk ~/.airvoice/settings.json document.

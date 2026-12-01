@@ -808,7 +808,7 @@
 
       // Render View
       if (state.view === 'pair-lan' || state.view === 'pair-relay' || state.view === 'relay-warn') {
-        const meta = isRelay ? 'relay.airvoice.yuler.cc' : `192.168.1.42:${state.port} · av_8f3a9c`;
+        const meta = isRelay ? 'relay-airvoice.yuler.cc' : `192.168.1.42:${state.port} · av_8f3a9c`;
         main.innerHTML = `
           <div class="center-view">
             <div>
@@ -840,7 +840,7 @@
           <div class="device-card">
             <div>
               <div class="device-name">iPhone 16 Pro</div>
-              <div class="device-addr">${isRelay ? 'relay.airvoice.yuler.cc · E2E' : `192.168.1.42:${state.port}`}</div>
+              <div class="device-addr">${isRelay ? 'relay-airvoice.yuler.cc · E2E' : `192.168.1.42:${state.port}`}</div>
             </div>
             <span class="dot success"></span>
           </div>
@@ -875,7 +875,7 @@
           ` : `
             <div class="field">
               <label class="field-label">${t('settings.relayUrl')}</label>
-              <input class="input" id="in-relay" type="text" placeholder="wss://relay.airvoice.yuler.cc/ws" value="${state.relayUrl}" />
+              <input class="input" id="in-relay" type="text" placeholder="wss://relay-airvoice.yuler.cc/ws" value="${state.relayUrl}" />
               <span class="field-hint">${t('settings.relayHint')}</span>
             </div>
             <div class="field">

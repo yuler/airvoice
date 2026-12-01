@@ -41,7 +41,7 @@ services:
       - "80:80"
       - "443:443"
     environment:
-      RELAY_DOMAIN: "${RELAY_DOMAIN:-relay.airvoice.yuler.cc}"
+      RELAY_DOMAIN: "${RELAY_DOMAIN:-relay-airvoice.yuler.cc}"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

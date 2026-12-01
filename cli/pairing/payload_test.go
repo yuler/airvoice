@@ -47,14 +47,14 @@ func TestPayloadV2MarshalAndURI(t *testing.T) {
 	pNoAuth := &PayloadV2{
 		Version: VersionRelay,
 		Mode:    ModeRelay,
-		WS:      "wss://relay.airvoice.yuler.cc/ws",
+		WS:      "wss://relay-airvoice.yuler.cc/ws",
 		Key:     key,
 	}
 	raw, err := pNoAuth.Marshal()
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
-	wantJSON := `{"v":2,"mode":"relay","ws":"wss://relay.airvoice.yuler.cc/ws","key":"` + key + `"}`
+	wantJSON := `{"v":2,"mode":"relay","ws":"wss://relay-airvoice.yuler.cc/ws","key":"` + key + `"}`
 	if string(raw) != wantJSON {
 		t.Fatalf("JSON = %s, want %s", raw, wantJSON)
 	}
@@ -63,7 +63,7 @@ func TestPayloadV2MarshalAndURI(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PairingURI: %v", err)
 	}
-	wantURI := "airvoice://pair?v=2&mode=relay&ws=wss%3A%2F%2Frelay.airvoice.yuler.cc%2Fws&key=" + key
+	wantURI := "airvoice://pair?v=2&mode=relay&ws=wss%3A%2F%2Frelay-airvoice.yuler.cc%2Fws&key=" + key
 	if uri != wantURI {
 		t.Fatalf("URI = %q, want %q", uri, wantURI)
 	}
@@ -91,7 +91,7 @@ func TestPayloadV2MarshalAndURI(t *testing.T) {
 		t.Fatalf("unexpected encoded auth in URI: %q", uriAuth)
 	}
 
-	if _, err := BuildPairingURI("wss://relay.airvoice.yuler.cc/ws", "bad-key", ""); err == nil {
+	if _, err := BuildPairingURI("wss://relay-airvoice.yuler.cc/ws", "bad-key", ""); err == nil {
 		t.Fatal("expected error for invalid relay key")
 	}
 }
@@ -99,14 +99,14 @@ func TestPayloadV2MarshalAndURI(t *testing.T) {
 func TestFprintRelayPairing(t *testing.T) {
 	key := "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 	var buf bytes.Buffer
-	uri, err := fprintRelayPairing(&buf, "wss://relay.airvoice.yuler.cc/ws", key, "", "", "", "", "0.5.1")
+	uri, err := fprintRelayPairing(&buf, "wss://relay-airvoice.yuler.cc/ws", key, "", "", "", "", "0.5.1")
 	if err != nil {
 		t.Fatalf("fprintRelayPairing: %v", err)
 	}
 	out := buf.String()
 	for _, want := range []string{
 		"Airvoice 0.5.1",
-		"Relay: wss://relay.airvoice.yuler.cc/ws (E2E)",
+		"Relay: wss://relay-airvoice.yuler.cc/ws (E2E)",
 		"Link:  " + uri,
 	} {
 		if !bytes.Contains([]byte(out), []byte(want)) {
@@ -120,7 +120,7 @@ func TestHybridPayloadV2AndURI(t *testing.T) {
 	p := &PayloadV2{
 		Version: VersionRelay,
 		Mode:    ModeRelay,
-		WS:      "wss://relay.airvoice.yuler.cc/ws",
+		WS:      "wss://relay-airvoice.yuler.cc/ws",
 		Key:     key,
 		LANWS:   "ws://192.168.1.5:7654/ws",
 		Token:   "tok-123",

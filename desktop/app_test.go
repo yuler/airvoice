@@ -479,7 +479,7 @@ func TestSaveSettingsRejectsInsecureRelayURL(t *testing.T) {
 		Port:           7655,
 		Language:       "en-US",
 		ConnectionMode: config.ModeRelay,
-		RelayURL:       "ws://relay.airvoice.yuler.cc/ws",
+		RelayURL:       "ws://relay-airvoice.yuler.cc/ws",
 	})
 	if err == nil {
 		t.Fatal("expected SaveSettings to reject public ws:// relay URL")

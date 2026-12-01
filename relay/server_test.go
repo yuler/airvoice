@@ -445,7 +445,7 @@ func TestLimiterUTCRolloverAndPerIPDailyCap(t *testing.T) {
 }
 
 // TestSmokeLiveRelay verifies a deployed relay when AIRVOICE_RELAY_SMOKE_URL is set
-// (e.g. wss://relay.airvoice.yuler.cc/ws or ws://127.0.0.1:18787/ws).
+// (e.g. wss://relay-airvoice.yuler.cc/ws or ws://127.0.0.1:18787/ws).
 func TestSmokeLiveRelay(t *testing.T) {
 	wsTarget := strings.TrimSpace(os.Getenv("AIRVOICE_RELAY_SMOKE_URL"))
 	if wsTarget == "" {
