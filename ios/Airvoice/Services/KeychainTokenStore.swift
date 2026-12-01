@@ -6,6 +6,11 @@ protocol TokenStore: AnyObject {
     @discardableResult
     func saveToken(_ token: String) -> Bool
     func deleteToken()
+
+    func loadSecret(account: String) -> String?
+    @discardableResult
+    func saveSecret(_ value: String, account: String) -> Bool
+    func deleteSecret(account: String)
 }
 
 final class KeychainTokenStore: TokenStore {
@@ -17,23 +22,36 @@ final class KeychainTokenStore: TokenStore {
         self.account = account
     }
 
-    func baseQuery() -> [String: Any] {
+    func baseQuery(account: String? = nil) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
+            kSecAttrAccount as String: account ?? self.account,
         ]
     }
 
-    func saveQuery(for data: Data) -> [String: Any] {
-        var query = baseQuery()
+    func saveQuery(for data: Data, account: String? = nil) -> [String: Any] {
+        var query = baseQuery(account: account)
         query[kSecValueData as String] = data
         query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         return query
     }
 
     func loadToken() -> String? {
-        var query = baseQuery()
+        loadSecret(account: account)
+    }
+
+    @discardableResult
+    func saveToken(_ token: String) -> Bool {
+        saveSecret(token, account: account)
+    }
+
+    func deleteToken() {
+        deleteSecret(account: account)
+    }
+
+    func loadSecret(account: String) -> String? {
+        var query = baseQuery(account: account)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
 
@@ -46,14 +64,14 @@ final class KeychainTokenStore: TokenStore {
     }
 
     @discardableResult
-    func saveToken(_ token: String) -> Bool {
-        guard let data = token.data(using: .utf8) else { return false }
-        SecItemDelete(baseQuery() as CFDictionary)
-        let status = SecItemAdd(saveQuery(for: data) as CFDictionary, nil)
+    func saveSecret(_ value: String, account: String) -> Bool {
+        guard let data = value.data(using: .utf8) else { return false }
+        SecItemDelete(baseQuery(account: account) as CFDictionary)
+        let status = SecItemAdd(saveQuery(for: data, account: account) as CFDictionary, nil)
         return status == errSecSuccess
     }
 
-    func deleteToken() {
-        SecItemDelete(baseQuery() as CFDictionary)
+    func deleteSecret(account: String) {
+        SecItemDelete(baseQuery(account: account) as CFDictionary)
     }
 }

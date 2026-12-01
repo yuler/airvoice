@@ -4,6 +4,7 @@ import Security
 
 private final class InMemoryTokenStore: TokenStore {
     var storedToken: String?
+    var secrets: [String: String] = [:]
 
     func loadToken() -> String? {
         storedToken
@@ -17,6 +18,20 @@ private final class InMemoryTokenStore: TokenStore {
 
     func deleteToken() {
         storedToken = nil
+    }
+
+    func loadSecret(account: String) -> String? {
+        secrets[account]
+    }
+
+    @discardableResult
+    func saveSecret(_ value: String, account: String) -> Bool {
+        secrets[account] = value
+        return true
+    }
+
+    func deleteSecret(account: String) {
+        secrets.removeValue(forKey: account)
     }
 }
 

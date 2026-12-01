@@ -2,78 +2,105 @@ import Foundation
 import UIKit
 import Combine
 
+// Transport, request builders, and frame handling live in ConnectionManager+Transport.swift.
 @MainActor
 class ConnectionManager: ObservableObject {
     enum ConnectionState: Equatable {
         case disconnected
         case connecting
+        case waitingForHost
         case connected
         case error(String)
     }
 
-    static let savedPayloadKey = "savedPairingPayload"
-    static let savedMetadataKey = "savedPairingMetadata"
-
-    private struct SavedPairingMetadata: Codable, Equatable {
-        let v: Int
-        let ws: String
-        let allowRemote: Bool
+    enum ActiveTransport: Equatable {
+        case none
+        case lan
+        case relay(host: String)
     }
+
+    static let savedPayloadKey = PairingStore.savedPayloadKey
+    static let savedMetadataKey = PairingStore.savedMetadataKey
 
     @Published var state: ConnectionState = .disconnected
     @Published var hostName: String? = nil
+    @Published var activeTransport: ActiveTransport = .none
+    @Published private(set) var pairedHost: PairedHost?
+
+    var lastPayload: PairingPayload? { pairedHost?.pairingPayload }
 
     var onAck: ((String, Bool, String?) -> Void)?
     var onTransportError: ((String) -> Void)?
+    var onRelayError: ((String, String?) -> Void)?
     var onAuthExpired: (() -> Void)?
-
-    /// The most recent pairing payload (URL metadata in UserDefaults, token in Keychain).
-    @Published private(set) var lastPayload: PairingPayload?
-    private var lastAllowRemote = false
+    var isIdleForSwitchBack: (() -> Bool)?
 
     private let userDefaults: UserDefaults
     private let tokenStore: TokenStore
-    private let initialBackoffNanoseconds: UInt64
+    let initialBackoffNanoseconds: UInt64
     private let maxBackoffNanoseconds: UInt64
+    let lanFallbackTimeoutNanoseconds: UInt64
 
-    private var webSocketTask: URLSessionWebSocketTask?
-    private var session: URLSession?
-    private var delegateProxy: WebSocketDelegate?
+    var webSocketTask: URLSessionWebSocketTask?
+    var session: URLSession?
+    var delegateProxy: WebSocketDelegate?
     private var reconnectTask: Task<Void, Never>?
-    private var backoffNanoseconds: UInt64
-    private var isDisconnecting = false
-    private var isPaused = false
+    var lanFallbackTask: Task<Void, Never>?
+    private var lanProbeTask: Task<Void, Never>?
+    private let wifiMonitor: WiFiPathMonitor?
 
-    /// Test hooks to intercept actual socket creation/sends if desired; nil uses URLSession.
+    var backoffNanoseconds: UInt64
+    var isDisconnecting = false
+    private var isPaused = false
+    var pendingFallbackRelay: PairedHost.RelayChannel?
+    var connectingMode: ActiveTransport = .none
+
+    // Relay E2E session state
+    var relaySender: RelaySender?
+    var relayGuard: RelaySessionGuard?
+
+    /// Test hooks to intercept actual socket creation/sends/probes; nil uses URLSession.
     var connectHandlerForTesting: ((PairingPayload) -> Void)?
     var sendTextHandlerForTesting: ((String, String) -> Bool)?
+    var lanProbeHandlerForTesting: ((URL, String) async -> Bool)?
 
     init(
         userDefaults: UserDefaults = .standard,
         tokenStore: TokenStore = KeychainTokenStore(),
         initialBackoffNanoseconds: UInt64 = 2_000_000_000,
-        maxBackoffNanoseconds: UInt64 = 30_000_000_000
+        maxBackoffNanoseconds: UInt64 = 30_000_000_000,
+        lanFallbackTimeoutNanoseconds: UInt64 = 1_800_000_000,
+        startWiFiMonitor: Bool = true
     ) {
         self.userDefaults = userDefaults
         self.tokenStore = tokenStore
         self.initialBackoffNanoseconds = initialBackoffNanoseconds
         self.maxBackoffNanoseconds = maxBackoffNanoseconds
+        self.lanFallbackTimeoutNanoseconds = lanFallbackTimeoutNanoseconds
         self.backoffNanoseconds = initialBackoffNanoseconds
-        if let saved = Self.loadAndMigrateSavedPairing(from: userDefaults, tokenStore: tokenStore) {
-            self.lastPayload = saved.payload
-            self.lastAllowRemote = saved.allowRemote
+        self.pairedHost = PairingStore.loadAndMigrate(from: userDefaults, tokenStore: tokenStore)
+
+        if startWiFiMonitor {
+            let monitor = WiFiPathMonitor()
+            self.wifiMonitor = monitor
+            monitor.onWiFiRestored = { [weak self] in
+                self?.handleWiFiRestored()
+            }
+            monitor.start()
+        } else {
+            self.wifiMonitor = nil
         }
     }
 
-    /// Auto-connect using the previously saved pairing payload on app launch.
+    /// Auto-connect using the previously saved pairing on app launch.
     func connectSavedIfAvailable() {
-        guard state == .disconnected, let payload = lastPayload else { return }
+        guard state == .disconnected, let host = pairedHost else { return }
         backoffNanoseconds = initialBackoffNanoseconds
         isDisconnecting = false
         isPaused = false
         state = .connecting
         hostName = nil
-        connectWithPayload(payload, allowRemote: lastAllowRemote)
+        connectHost(host)
     }
 
     func connect(payload: PairingPayload, allowRemote: Bool = false) {
@@ -88,50 +115,50 @@ class ConnectionManager: ObservableObject {
             return
         }
 
-        guard validated.isLocal || allowRemote else {
+        guard !validated.needsConfirmation || allowRemote else {
             state = .error("非局域网地址未经确认")
             return
         }
 
         cancelActiveSocket()
         cancelReconnectTimer()
+        cancelLANProbe()
 
-        lastPayload = payload
-        lastAllowRemote = allowRemote
-        savePayload(payload, allowRemote: allowRemote)
+        let host = PairedHost.from(validated: validated, allowRemote: allowRemote)
+        pairedHost = host
+        PairingStore.save(host, to: userDefaults, tokenStore: tokenStore)
         backoffNanoseconds = initialBackoffNanoseconds
         isDisconnecting = false
         isPaused = false
         state = .connecting
         hostName = nil
 
-        connectWithPayload(payload, allowRemote: allowRemote)
+        connectHost(host)
     }
 
-    /// Reconnect using the stored payload. No-op if no payload or already connected/connecting.
+    /// Reconnect using the stored host. No-op if no host or already active.
     func reconnect() {
-        guard let payload = lastPayload else { return }
-        guard state != .connected, state != .connecting else { return }
+        guard let host = pairedHost else { return }
+        guard state != .connected, state != .connecting, state != .waitingForHost else { return }
 
         cancelReconnectTimer()
         isDisconnecting = false
         state = .connecting
         hostName = nil
 
-        connectWithPayload(payload, allowRemote: lastAllowRemote)
+        connectHost(host)
     }
 
-    /// Pause scheduled reconnect attempts while the app is in the background.
     func pauseReconnect() {
         isPaused = true
         cancelReconnectTimer()
+        cancelLANProbe()
     }
 
-    /// Resume reconnection when returning to foreground, resetting backoff and retrying immediately.
     func resumeReconnect() {
         isPaused = false
         guard canReconnect else { return }
-        guard state != .connected, state != .connecting else { return }
+        guard state != .connected, state != .connecting, state != .waitingForHost else { return }
         backoffNanoseconds = initialBackoffNanoseconds
         reconnect()
     }
@@ -139,18 +166,16 @@ class ConnectionManager: ObservableObject {
     func disconnect() {
         isDisconnecting = true
         cancelReconnectTimer()
+        cancelLANProbe()
         cancelActiveSocket()
+        activeTransport = .none
         state = .disconnected
         hostName = nil
     }
 
-    /// Clear stored payload (e.g. on 401 when the host refreshed its pairing token).
     func clearStoredPayload() {
-        lastPayload = nil
-        lastAllowRemote = false
-        userDefaults.removeObject(forKey: Self.savedMetadataKey)
-        userDefaults.removeObject(forKey: Self.savedPayloadKey)
-        tokenStore.deleteToken()
+        pairedHost = nil
+        PairingStore.clear(from: userDefaults, tokenStore: tokenStore)
     }
 
     func disconnectAndClear() {
@@ -158,25 +183,10 @@ class ConnectionManager: ObservableObject {
         clearStoredPayload()
     }
 
-    /// Saved WebSocket URL for display in Settings.
-    var savedServerAddress: String? {
-        lastPayload?.ws
-    }
-
-    /// Whether we have credentials to attempt reconnection.
-    var canReconnect: Bool {
-        lastPayload != nil
-    }
-
-    /// Whether a reconnect timer is currently scheduled.
-    var isReconnectScheduled: Bool {
-        reconnectTask != nil
-    }
-
-    /// Current backoff delay in nanoseconds (exposed for testing).
-    var currentBackoffNanoseconds: UInt64 {
-        backoffNanoseconds
-    }
+    var savedServerAddress: String? { pairedHost?.primaryAddress }
+    var canReconnect: Bool { pairedHost != nil }
+    var isReconnectScheduled: Bool { reconnectTask != nil }
+    var currentBackoffNanoseconds: UInt64 { backoffNanoseconds }
 
     @discardableResult
     func sendText(id: String, content: String) -> Bool {
@@ -195,23 +205,19 @@ class ConnectionManager: ObservableObject {
         )
 
         do {
-            let data = try JSONEncoder().encode(outbound)
-            guard let jsonString = String(data: data, encoding: .utf8) else {
-                return false
+            let plaintext = try JSONEncoder().encode(outbound)
+            let wireString: String
+            if case .relay = activeTransport {
+                guard let sender = relaySender else { return false }
+                let envelope = try sender.seal(plaintext)
+                let envData = try JSONEncoder().encode(envelope)
+                guard let str = String(data: envData, encoding: .utf8) else { return false }
+                wireString = str
+            } else {
+                guard let str = String(data: plaintext, encoding: .utf8) else { return false }
+                wireString = str
             }
-            task.send(.string(jsonString)) { [weak self] error in
-                if let error {
-                    Task { @MainActor [weak self] in
-                        guard let self else { return }
-                        self.handleConnectionFailure(
-                            for: task,
-                            statusCode: Self.httpStatusCode(from: task.response),
-                            error: error,
-                            message: "Send failed: \(error.localizedDescription)"
-                        )
-                    }
-                }
-            }
+            sendFrame(wireString, on: task, errorPrefix: "Send failed")
             return true
         } catch {
             onTransportError?("Encoding failed: \(error.localizedDescription)")
@@ -219,57 +225,44 @@ class ConnectionManager: ObservableObject {
         }
     }
 
-    // MARK: - Persistence
-
     static func loadSavedPayload(
         from defaults: UserDefaults,
         tokenStore: TokenStore = KeychainTokenStore()
     ) -> PairingPayload? {
-        loadAndMigrateSavedPairing(from: defaults, tokenStore: tokenStore)?.payload
+        PairingStore.loadAndMigrate(from: defaults, tokenStore: tokenStore)?.pairingPayload
     }
 
-    private static func loadAndMigrateSavedPairing(
-        from defaults: UserDefaults,
-        tokenStore: TokenStore
-    ) -> (payload: PairingPayload, allowRemote: Bool)? {
-        if let metaData = defaults.data(forKey: savedMetadataKey),
-           let meta = try? JSONDecoder().decode(SavedPairingMetadata.self, from: metaData),
-           let token = tokenStore.loadToken() {
-            let payload = PairingPayload(v: meta.v, ws: meta.ws, token: token)
-            if let validated = try? payload.validate(), validated.isLocal || meta.allowRemote {
-                defaults.removeObject(forKey: savedPayloadKey)
-                return (payload, meta.allowRemote)
+    // MARK: - Wi-Fi Switch-Back
+
+    func handleWiFiRestored() {
+        guard !isDisconnecting, !isPaused else { return }
+        guard case .relay = activeTransport else { return }
+        guard state == .connected || state == .waitingForHost else { return }
+        guard let host = pairedHost, let lan = host.lan, let lanURL = URL(string: lan.ws) else { return }
+        guard isIdleForSwitchBack?() ?? true else { return }
+        guard lanProbeTask == nil else { return }
+
+        lanProbeTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer { self.lanProbeTask = nil }
+
+            let reachable: Bool
+            if let testProbe = self.lanProbeHandlerForTesting {
+                reachable = await testProbe(lanURL, lan.token)
+            } else {
+                reachable = await LANProbe.probe(url: lanURL, token: lan.token)
             }
-            return nil
-        }
 
-        // One-way migration from legacy plaintext UserDefaults storage to Keychain.
-        guard let legacyData = defaults.data(forKey: savedPayloadKey) else {
-            return nil
-        }
-        defaults.removeObject(forKey: savedPayloadKey)
+            guard !Task.isCancelled, reachable else { return }
+            guard !self.isDisconnecting, !self.isPaused else { return }
+            guard case .relay = self.activeTransport else { return }
+            guard self.isIdleForSwitchBack?() ?? true else { return }
+            guard let currentHost = self.pairedHost, let currentLAN = currentHost.lan else { return }
 
-        guard let legacy = try? JSONDecoder().decode(PairingPayload.self, from: legacyData),
-              let validated = try? legacy.validate(),
-              validated.isLocal else {
-            return nil
+            self.cancelActiveSocket()
+            self.state = .connecting
+            self.connectLAN(currentLAN, fallbackRelay: currentHost.relay)
         }
-
-        tokenStore.saveToken(legacy.token)
-        let meta = SavedPairingMetadata(v: legacy.v, ws: legacy.ws, allowRemote: false)
-        if let encoded = try? JSONEncoder().encode(meta) {
-            defaults.set(encoded, forKey: savedMetadataKey)
-        }
-        return (legacy, false)
-    }
-
-    private func savePayload(_ payload: PairingPayload, allowRemote: Bool) {
-        userDefaults.removeObject(forKey: Self.savedPayloadKey)
-        let meta = SavedPairingMetadata(v: payload.v, ws: payload.ws, allowRemote: allowRemote)
-        if let data = try? JSONEncoder().encode(meta) {
-            userDefaults.set(data, forKey: Self.savedMetadataKey)
-        }
-        tokenStore.saveToken(payload.token)
     }
 
     // MARK: - Failure & Reconnect Handling
@@ -299,10 +292,24 @@ class ConnectionManager: ObservableObject {
         }
         guard !isDisconnecting else { return }
 
+        let fallbackRelay = pendingFallbackRelay
+        let wasRelay: Bool
+        if case .relay = connectingMode { wasRelay = true } else if case .relay = activeTransport { wasRelay = true } else { wasRelay = false }
+
         cancelActiveSocket()
         hostName = nil
+        activeTransport = .none
 
-        if Self.isUnauthorized(statusCode: statusCode, error: error) {
+        // Fast fallback from LAN to Relay when both channels exist.
+        if let fallbackRelay, !wasRelay {
+            state = .connecting
+            connectRelay(fallbackRelay)
+            return
+        }
+
+        let isAuthError = Self.isUnauthorized(statusCode: statusCode, error: error)
+            || (wasRelay && statusCode == 403)
+        if isAuthError {
             cancelReconnectTimer()
             backoffNanoseconds = initialBackoffNanoseconds
             clearStoredPayload()
@@ -316,23 +323,41 @@ class ConnectionManager: ObservableObject {
         scheduleReconnect()
     }
 
-    private func handleWebSocketOpened(for task: URLSessionWebSocketTask) {
+    func handleWebSocketOpened(for task: URLSessionWebSocketTask) {
         guard self.webSocketTask === task, !isDisconnecting else { return }
         backoffNanoseconds = initialBackoffNanoseconds
-        sendHello(task: task)
+
+        if case .relay(let host) = connectingMode {
+            activeTransport = .relay(host: host)
+            state = .waitingForHost
+        } else {
+            sendPlaintextHello(task: task)
+        }
     }
 
-    private func handleWebSocketClosed(for task: URLSessionWebSocketTask) {
+    func handleWebSocketClosed(for task: URLSessionWebSocketTask) {
         guard self.webSocketTask === task, !isDisconnecting else { return }
+        let fallbackRelay = pendingFallbackRelay
+        let wasRelay: Bool
+        if case .relay = connectingMode { wasRelay = true } else if case .relay = activeTransport { wasRelay = true } else { wasRelay = false }
+
         cancelActiveSocket()
         hostName = nil
+        activeTransport = .none
+
+        if let fallbackRelay, !wasRelay {
+            state = .connecting
+            connectRelay(fallbackRelay)
+            return
+        }
+
         state = .disconnected
         onTransportError?("Connection closed")
         scheduleReconnect()
     }
 
     private func scheduleReconnect() {
-        guard !isDisconnecting, !isPaused, lastPayload != nil else { return }
+        guard !isDisconnecting, !isPaused, pairedHost != nil else { return }
 
         cancelReconnectTimer()
         let delay = backoffNanoseconds
@@ -356,150 +381,31 @@ class ConnectionManager: ObservableObject {
         reconnectTask = nil
     }
 
-    private func cancelActiveSocket() {
+    func cancelLANFallbackTimer() {
+        lanFallbackTask?.cancel()
+        lanFallbackTask = nil
+        pendingFallbackRelay = nil
+    }
+
+    private func cancelLANProbe() {
+        lanProbeTask?.cancel()
+        lanProbeTask = nil
+    }
+
+    func cancelActiveSocket() {
+        cancelLANFallbackTimer()
         webSocketTask?.cancel(with: .normalClosure, reason: nil)
         webSocketTask = nil
         session?.invalidateAndCancel()
         session = nil
         delegateProxy = nil
+        relayGuard?.retireCurrent()
+        relayGuard = nil
+        relaySender = nil
+        connectingMode = .none
     }
 
-    // MARK: - Private Networking
-
-    static func makeWebSocketRequest(
-        for payload: PairingPayload,
-        allowRemote: Bool = false
-    ) throws -> URLRequest {
-        let validated = try payload.validate()
-        guard validated.isLocal || allowRemote else {
-            throw PairingValidationError.cleartextRemoteNotAllowed(host: validated.host)
-        }
-        var request = URLRequest(url: validated.url)
-        request.setValue("Bearer \(payload.token)", forHTTPHeaderField: "Authorization")
-        return request
-    }
-
-    private func connectWithPayload(_ payload: PairingPayload, allowRemote: Bool) {
-        cancelActiveSocket()
-
-        let request: URLRequest
-        do {
-            request = try Self.makeWebSocketRequest(for: payload, allowRemote: allowRemote)
-        } catch let error as PairingValidationError {
-            state = .error(error.errorDescription ?? "无效的服务器地址")
-            return
-        } catch {
-            state = .error("无效的服务器地址")
-            return
-        }
-
-        if let handler = connectHandlerForTesting {
-            handler(payload)
-            return
-        }
-
-        let proxy = WebSocketDelegate(owner: self)
-        self.delegateProxy = proxy
-        let session = URLSession(configuration: .default, delegate: proxy, delegateQueue: nil)
-        self.session = session
-        let task = session.webSocketTask(with: request)
-        self.webSocketTask = task
-
-        task.resume()
-        receiveMessage(task: task)
-    }
-
-    private func sendHello(task: URLSessionWebSocketTask) {
-        let device = UIDevice.current.name
-        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
-        let hello = OutboundHello(device: device, app: appVersion)
-
-        do {
-            let data = try JSONEncoder().encode(hello)
-            guard let jsonString = String(data: data, encoding: .utf8) else {
-                return
-            }
-            task.send(.string(jsonString)) { [weak self] error in
-                if let error {
-                    Task { @MainActor [weak self] in
-                        guard let self else { return }
-                        self.handleConnectionFailure(
-                            for: task,
-                            statusCode: Self.httpStatusCode(from: task.response),
-                            error: error,
-                            message: "Hello failed: \(error.localizedDescription)"
-                        )
-                    }
-                }
-            }
-        } catch {
-            handleConnectionFailure(
-                for: task,
-                statusCode: nil,
-                message: "Hello encoding failed: \(error.localizedDescription)"
-            )
-        }
-    }
-
-    private func receiveMessage(task: URLSessionWebSocketTask) {
-        task.receive { [weak self] result in
-            Task { @MainActor [weak self] in
-                guard let self, self.webSocketTask === task else { return }
-
-                switch result {
-                case .success(let message):
-                    switch message {
-                    case .string(let text):
-                        self.processIncomingText(text)
-                    case .data(let data):
-                        if let text = String(data: data, encoding: .utf8) {
-                            self.processIncomingText(text)
-                        }
-                    @unknown default:
-                        break
-                    }
-                    self.receiveMessage(task: task)
-
-                case .failure(let error):
-                    self.handleConnectionFailure(
-                        for: task,
-                        statusCode: Self.httpStatusCode(from: task.response),
-                        error: error,
-                        message: "Connection lost: \(error.localizedDescription)"
-                    )
-                }
-            }
-        }
-    }
-
-    private func processIncomingText(_ text: String) {
-        guard let data = text.data(using: .utf8) else { return }
-
-        do {
-            let msg = try JSONDecoder().decode(InboundMessage.self, from: data)
-            switch msg.type {
-            case "hello":
-                backoffNanoseconds = initialBackoffNanoseconds
-                state = .connected
-                let trimmedHost = msg.host?.trimmingCharacters(in: .whitespacesAndNewlines)
-                hostName = (trimmedHost?.isEmpty == false) ? trimmedHost : nil
-            case "ack":
-                if let id = msg.id {
-                    onAck?(id, msg.ok ?? false, msg.message)
-                }
-            case "pong":
-                break
-            default:
-                break
-            }
-        } catch {
-            #if DEBUG
-            print("[airvoice] decode error: \(type(of: error)) len=\(text.count)")
-            #endif
-        }
-    }
-
-    private final class WebSocketDelegate: NSObject, URLSessionWebSocketDelegate {
+    final class WebSocketDelegate: NSObject, URLSessionWebSocketDelegate {
         weak var owner: ConnectionManager?
 
         init(owner: ConnectionManager) {

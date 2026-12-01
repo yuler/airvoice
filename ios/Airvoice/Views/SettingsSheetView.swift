@@ -158,8 +158,37 @@ struct SettingsSheetView: View {
         }
     }
 
+    private var activeTransportText: String? {
+        switch connection.activeTransport {
+        case .none:
+            return nil
+        case .lan:
+            return strings.transportLAN
+        case .relay(let host):
+            return strings.transportRelayDetail(host)
+        }
+    }
+
     private var connectionSection: some View {
         SettingsSectionCard(title: strings.sectionConnection, theme: theme) {
+            if let transportText = activeTransportText {
+                HStack {
+                    Text(strings.activeTransportLabel)
+                        .font(.subheadline)
+                        .foregroundStyle(theme.primaryText)
+                    Spacer()
+                    Text(transportText)
+                        .font(.system(size: 13, weight: .medium, design: .monospaced))
+                        .foregroundStyle(theme.accent)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+
+                sectionDivider
+            }
+
             VStack(alignment: .leading, spacing: 4) {
                 Text(strings.pairedServerLabel)
                     .font(.subheadline)

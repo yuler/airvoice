@@ -2,6 +2,8 @@ import SwiftUI
 import Combine
 
 struct HomeView: View {
+    @Binding var incomingURL: URL?
+
     @ObservedObject private var settings = AppSettings.shared
     @Environment(\.colorScheme) private var systemColorScheme
     @Environment(\.scenePhase) private var scenePhase
@@ -16,6 +18,10 @@ struct HomeView: View {
     @State private var showSettings = false
     @State private var pendingRemotePairing: ValidatedPairing?
     @State private var isBreathing = false
+
+    init(incomingURL: Binding<URL?> = .constant(nil)) {
+        self._incomingURL = incomingURL
+    }
 
     private var theme: AppTheme {
         AppTheme.resolved(mode: settings.themeMode, colorScheme: systemColorScheme)
@@ -68,7 +74,7 @@ struct HomeView: View {
             )
         }
         .alert(
-            strings.remoteAlertTitle,
+            pendingRemotePairing?.isCustomRelay == true ? strings.customRelayAlertTitle : strings.remoteAlertTitle,
             isPresented: Binding(
                 get: { pendingRemotePairing != nil },
                 set: { if !$0 { pendingRemotePairing = nil } }
@@ -78,19 +84,33 @@ struct HomeView: View {
             Button(strings.cancel, role: .cancel) {
                 pendingRemotePairing = nil
             }
-            Button(strings.remoteAlertConfirm) {
+            Button(pending.isCustomRelay ? strings.customRelayAlertConfirm : strings.remoteAlertConfirm) {
                 autoSend.resetLastAcked()
                 connection.connect(payload: pending.payload, allowRemote: true)
                 pendingRemotePairing = nil
             }
         } message: { pending in
-            Text(strings.remoteAlertBody(pending.host))
+            if pending.isCustomRelay {
+                Text(strings.customRelayAlertBody(pending.confirmationHost))
+            } else {
+                Text(strings.remoteAlertBody(pending.confirmationHost))
+            }
         }
         .onAppear {
             viewModel.wire(connection: connection, autoSend: autoSend)
             syncSettingsToControllers()
-            connection.connectSavedIfAvailable()
+            if let url = incomingURL {
+                incomingURL = nil
+                handlePairingInput(url.absoluteString)
+            } else {
+                connection.connectSavedIfAvailable()
+            }
             focusEditorForKeyboard()
+        }
+        .onChange(of: incomingURL) { _, newURL in
+            guard let url = newURL else { return }
+            incomingURL = nil
+            handlePairingInput(url.absoluteString)
         }
         .onChange(of: settings.autoSendEnabled) { _, enabled in
             autoSend.setAutoSendEnabled(enabled)
@@ -145,6 +165,17 @@ struct HomeView: View {
             Text(statusText)
                 .font(.system(size: 13, weight: .medium, design: .rounded))
                 .foregroundColor(theme.primaryText.opacity(0.8))
+                .lineLimit(1)
+
+            if let badgeText = transportBadgeText {
+                Text(badgeText)
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .foregroundColor(isRelayTransport ? theme.accent : theme.secondaryText)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(theme.chipBackground)
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+            }
 
             Spacer()
 
@@ -196,17 +227,35 @@ struct HomeView: View {
             }
     }
 
-    /// Gray when offline, green blink when connected, yellow when connecting or timed out, red on error.
+    /// Gray when offline, green blink when connected, yellow when connecting/waiting/timed out, red on error.
     private var statusDotColor: Color {
         switch connection.state {
         case .disconnected:
             return theme.statusBarDisconnected
         case .connected where !viewModel.sendTimedOut:
             return theme.statusBarConnected
-        case .connecting, .connected:
+        case .connecting, .waitingForHost, .connected:
             return theme.statusBarConnecting
         case .error:
             return theme.statusBarError
+        }
+    }
+
+    private var isRelayTransport: Bool {
+        if case .relay = connection.activeTransport {
+            return true
+        }
+        return false
+    }
+
+    private var transportBadgeText: String? {
+        switch connection.activeTransport {
+        case .none:
+            return nil
+        case .lan:
+            return strings.transportLAN
+        case .relay:
+            return strings.transportRelayBadge
         }
     }
 
@@ -235,7 +284,8 @@ struct HomeView: View {
         switch connection.state {
         case .disconnected: return strings.statusDisconnected
         case .connecting: return strings.statusConnecting
-        case .connected: return strings.statusConnected(connection.hostName)
+        case .waitingForHost: return strings.statusWaitingForHost
+        case .connected: return strings.statusConnected(connection.hostName, isRelay: isRelayTransport)
         case .error: return strings.statusError
         }
     }
@@ -300,7 +350,13 @@ struct HomeView: View {
                 .background(theme.chipBackground)
                 .cornerRadius(14)
             } else if connection.state != .connected {
-                Text(connection.canReconnect ? strings.promptReconnect : strings.promptScanQr)
+                let promptText: String = {
+                    if connection.state == .waitingForHost {
+                        return strings.promptWaitingForHost
+                    }
+                    return connection.canReconnect ? strings.promptReconnect : strings.promptScanQr
+                }()
+                Text(promptText)
                     .font(.caption)
                     .foregroundColor(theme.secondaryText)
             }
@@ -353,26 +409,35 @@ struct HomeView: View {
         }
     }
 
+    private func handlePairingInput(_ rawPayload: String) {
+        do {
+            let payload = try PairingPayload.decode(from: rawPayload)
+            let validated = try payload.validate()
+            if !validated.needsConfirmation {
+                autoSend.resetLastAcked()
+                connection.connect(payload: validated.payload)
+                showScanner = false
+            } else {
+                pendingRemotePairing = validated
+                showScanner = false
+            }
+        } catch let error as PairingValidationError {
+            viewModel.showToast(error.localizedMessage(strings), isError: true)
+        } catch {
+            let isLink = rawPayload.trimmingCharacters(in: .whitespacesAndNewlines)
+                .lowercased()
+                .hasPrefix("airvoice://")
+            viewModel.showToast(isLink ? strings.invalidPairingLink : strings.invalidQrCode, isError: true)
+        }
+    }
+
     private var scannerSheetView: some View {
         NavigationStack {
             QRScannerView(
+                strings: strings,
+                theme: theme,
                 onScan: { rawPayload in
-                    do {
-                        let payload = try PairingPayload.decode(from: rawPayload)
-                        let validated = try payload.validate()
-                        if validated.isLocal {
-                            autoSend.resetLastAcked()
-                            connection.connect(payload: validated.payload)
-                            showScanner = false
-                        } else {
-                            pendingRemotePairing = validated
-                            showScanner = false
-                        }
-                    } catch let error as PairingValidationError {
-                        viewModel.showToast(error.localizedMessage(strings), isError: true)
-                    } catch {
-                        viewModel.showToast(strings.invalidQrCode, isError: true)
-                    }
+                    handlePairingInput(rawPayload)
                 },
                 onError: { error in
                     viewModel.showToast(strings.cameraError(error.localizedDescription), isError: true)

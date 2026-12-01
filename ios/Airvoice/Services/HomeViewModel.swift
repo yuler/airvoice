@@ -61,6 +61,18 @@ final class HomeViewModel: ObservableObject {
                 self.handleAuthExpired(autoSend: autoSend)
             }
         }
+
+        connection.onRelayError = { [weak self, weak autoSend] code, message in
+            Task { @MainActor in
+                guard let self, let autoSend else { return }
+                self.handleRelayError(code: code, message: message, autoSend: autoSend)
+            }
+        }
+
+        connection.isIdleForSwitchBack = { [weak self, weak autoSend] in
+            guard let self, let autoSend else { return true }
+            return !autoSend.inFlight && self.retryTask == nil
+        }
     }
 
     func flushPendingAutoSend(connection: ConnectionManager, autoSend: AutoSendController) {
@@ -252,6 +264,24 @@ final class HomeViewModel: ObservableObject {
         inFlightIsRetry = false
         sendTimedOut = false
         showToast(settings.strings.toastAuthExpired, isError: true)
+    }
+
+    private func handleRelayError(code: String, message: String?, autoSend: AutoSendController) {
+        if autoSend.inFlight {
+            retryTask?.cancel()
+            retryTask = nil
+            sendTimeoutTask?.cancel()
+            sendTimeoutTask = nil
+            if let msgId = pendingSendMsgId {
+                clearPendingSend(msgId: msgId)
+            }
+            autoSend.clearInFlight()
+            inFlightContent = nil
+            inFlightIsRetry = false
+        }
+        if let toast = settings.strings.relayErrorToast(code: code, fallback: message) {
+            showToast(toast, isError: true)
+        }
     }
 
     private func clearPendingSend(msgId: String) {
