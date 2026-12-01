@@ -40,9 +40,14 @@ func (v *DesktopView) handleKeys(c *ui.Context) {
 	}
 	v.mu.Lock()
 	open := v.showSettings
+	accessOpen := v.access.open
 	v.mu.Unlock()
-	if open && c.Shortcut(0, ui.KeyEscape) && !c.ShortcutRepeated() {
-		v.closeSettings()
+	if c.Shortcut(0, ui.KeyEscape) && !c.ShortcutRepeated() {
+		if accessOpen {
+			v.DismissAccessibilityGuide()
+		} else if open {
+			v.closeSettings()
+		}
 	}
 }
 

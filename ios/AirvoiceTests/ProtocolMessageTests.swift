@@ -190,6 +190,22 @@ final class ProtocolMessageTests: XCTestCase {
         XCTAssertEqual(ackMsg.type, "ack")
         XCTAssertEqual(ackMsg.id, "msg-123")
         XCTAssertEqual(ackMsg.ok, true)
+        XCTAssertNil(ackMsg.code)
         XCTAssertNil(ackMsg.message)
+
+        let jsonAckErr = """
+        {
+            "type": "ack",
+            "id": "msg-456",
+            "ok": false,
+            "code": "accessibility_permission",
+            "message": "raw fallback"
+        }
+        """.data(using: .utf8)!
+
+        let ackErr = try JSONDecoder().decode(InboundMessage.self, from: jsonAckErr)
+        XCTAssertEqual(ackErr.ok, false)
+        XCTAssertEqual(ackErr.code, "accessibility_permission")
+        XCTAssertEqual(ackErr.message, "raw fallback")
     }
 }

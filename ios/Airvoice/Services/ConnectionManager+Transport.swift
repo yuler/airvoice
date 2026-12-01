@@ -286,7 +286,7 @@ extension ConnectionManager {
             hostName = (trimmedHost?.isEmpty == false) ? trimmedHost : nil
         case "ack":
             if let id = msg.id {
-                onAck?(id, msg.ok ?? false, msg.message)
+                onAck?(id, msg.ok ?? false, msg.code, msg.message)
             }
         case "pong":
             break

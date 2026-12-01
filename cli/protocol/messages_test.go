@@ -37,6 +37,7 @@ func TestOutbound_RoundTrip(t *testing.T) {
 		Version: "1.0.0",
 		ID:      "xyz",
 		OK:      true,
+		Code:    ErrCodeAccessibilityPermission,
 		Message: "all good",
 		TS:      1700000000,
 	}

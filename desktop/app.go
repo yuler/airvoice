@@ -82,10 +82,11 @@ type App struct {
 	firewallHint   FirewallHint
 	firewallGen    int
 	tray           *TrayManager
-	onUIInvalidate func()
-	onLog          func(msg string)
-	onRelayError   func(code, message string)
-	onPairing      func()
+	onUIInvalidate   func()
+	onLog            func(msg string)
+	onRelayError     func(code, message string)
+	onPairing        func()
+	onPastePermError func()
 }
 
 func NewApp() (*App, error) {
@@ -142,6 +143,23 @@ func (a *App) SetCallbacks(
 	a.onRelayError = onRelayError
 	a.onPairing = onPairing
 	a.mu.Unlock()
+}
+
+// SetOnPastePermissionError registers a handler invoked when pasting fails due
+// to missing OS accessibility permission.
+func (a *App) SetOnPastePermissionError(fn func()) {
+	a.mu.Lock()
+	a.onPastePermError = fn
+	a.mu.Unlock()
+}
+
+func (a *App) emitPastePermissionError() {
+	a.mu.RLock()
+	fn := a.onPastePermError
+	a.mu.RUnlock()
+	if fn != nil {
+		fn()
+	}
 }
 
 func (a *App) notifyUI() {

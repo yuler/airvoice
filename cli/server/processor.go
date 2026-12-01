@@ -129,6 +129,7 @@ func (p *MessageProcessor) HandleInbound(inbound protocol.Inbound) error {
 				Type:    "ack",
 				ID:      inbound.ID,
 				OK:      false,
+				Code:    protocol.ErrCodeQueueFull,
 				Message: "too many pending paste requests",
 			}
 			if err := p.writeOutbound(outbound); err != nil {
@@ -190,14 +191,19 @@ func (p *MessageProcessor) processText(inbound protocol.Inbound) {
 
 	var outbound protocol.Outbound
 	var err error
+	var errCode string
 	method := "none"
 	if p.cfg.Paster != nil {
 		method = p.cfg.Paster.Name()
 		p.pasteMu.Lock()
 		err = p.cfg.Paster.Paste(inbound.Content)
 		p.pasteMu.Unlock()
+		if paste.IsKeystrokePermissionError(err) {
+			errCode = protocol.ErrCodeAccessibilityPermission
+		}
 	} else {
 		err = errors.New("paster not initialized")
+		errCode = protocol.ErrCodePasterUnavailable
 	}
 
 	if err != nil {
@@ -206,6 +212,7 @@ func (p *MessageProcessor) processText(inbound protocol.Inbound) {
 			Type:    "ack",
 			ID:      inbound.ID,
 			OK:      false,
+			Code:    errCode,
 			Message: err.Error(),
 		}
 	} else {

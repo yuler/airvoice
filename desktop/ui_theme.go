@@ -113,6 +113,15 @@ type uiStrings struct {
 	FirewallCopied       string
 	FirewallStillBlocked string
 	FirewallLooksOpen    string
+	AccessBanner         string
+	AccessTitle          string
+	AccessSubtitle       string
+	AccessTargetLabel    string
+	AccessDragHint       string
+	AccessUpdateHint     string
+	AccessOpenSettings   string
+	AccessLater          string
+	AccessGrantedToast   string
 }
 
 var stringsZH = uiStrings{
@@ -176,6 +185,15 @@ var stringsZH = uiStrings{
 	FirewallCopied:       "命令已复制",
 	FirewallStillBlocked: "端口看起来仍被拦截",
 	FirewallLooksOpen:    "端口看起来已放行",
+	AccessBanner:         "未开启辅助功能权限 · 点击开启",
+	AccessTitle:          "开启辅助功能权限",
+	AccessSubtitle:       "自动粘贴文字需要 macOS 辅助功能权限",
+	AccessTargetLabel:    "辅助功能",
+	AccessDragHint:       "按住左侧图标，拖入系统设置的「辅助功能」列表",
+	AccessUpdateHint:     "若更新后仍提示无权限，请在列表中先关闭再重新开启",
+	AccessOpenSettings:   "打开系统设置",
+	AccessLater:          "稍后再说",
+	AccessGrantedToast:   "辅助功能权限已开启",
 }
 
 var stringsEN = uiStrings{
@@ -239,6 +257,15 @@ var stringsEN = uiStrings{
 	FirewallCopied:       "Command copied",
 	FirewallStillBlocked: "Port still looks blocked",
 	FirewallLooksOpen:    "Port looks open",
+	AccessBanner:         "Accessibility required · Setup",
+	AccessTitle:          "Enable Accessibility",
+	AccessSubtitle:       "macOS Accessibility is needed to auto-paste text",
+	AccessTargetLabel:    "Accessibility",
+	AccessDragHint:       "Drag the app icon into the Accessibility list",
+	AccessUpdateHint:     "After an update, toggle Airvoice off and back on if needed",
+	AccessOpenSettings:   "Open System Settings",
+	AccessLater:          "Later",
+	AccessGrantedToast:   "Accessibility enabled",
 }
 
 func mygoTheme(dark bool) *ui.Theme {

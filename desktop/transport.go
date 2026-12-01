@@ -166,6 +166,23 @@ func (a *App) notifyStatusChange() {
 	a.notifyUI()
 }
 
+type pasteObserver struct {
+	inner             paste.Paster
+	onPermissionError func()
+}
+
+func (p *pasteObserver) Paste(text string) error {
+	err := p.inner.Paste(text)
+	if err != nil && paste.IsKeystrokePermissionError(err) && p.onPermissionError != nil {
+		p.onPermissionError()
+	}
+	return err
+}
+
+func (p *pasteObserver) Name() string {
+	return p.inner.Name()
+}
+
 func (a *App) ensurePaster() (paste.Paster, error) {
 	a.mu.RLock()
 	p := a.paster
@@ -178,13 +195,21 @@ func (a *App) ensurePaster() (paste.Paster, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to initialize paster: %w", err)
 	}
+	wrapped := &pasteObserver{
+		inner:             created,
+		onPermissionError: a.emitPastePermissionError,
+	}
 	a.mu.Lock()
 	if a.paster == nil {
-		a.paster = created
+		a.paster = wrapped
 	} else {
+		wrapped = nil
 		created = a.paster
 	}
 	a.mu.Unlock()
+	if wrapped != nil {
+		return wrapped, nil
+	}
 	return created, nil
 }
 

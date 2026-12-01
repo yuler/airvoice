@@ -93,6 +93,9 @@ struct AppStrings: Equatable {
     let toastSendTimeout: String
     let toastSendFailedCheckConnection: String
     let toastSendFailedGeneric: String
+    let toastAccessibilityPermissionRequired: String
+    let toastSendQueueFull: String
+    let toastPasterUnavailable: String
     let toastPairingCleared: String
     let toastSettingsReset: String
     let toastVersionCopied: String
@@ -174,6 +177,44 @@ struct AppStrings: Equatable {
         "\(cameraErrorPrefix): \(description)"
     }
 
+    static func isAccessibilityPermissionError(code: String?, message: String?) -> Bool {
+        if code == "accessibility_permission" {
+            return true
+        }
+        guard let message else { return false }
+        let lower = message.lowercased()
+        return lower.contains("辅助功能")
+            || lower.contains("assistive access")
+            || lower.contains("not allowed to send keystrokes")
+            || lower.contains("(1002)")
+    }
+
+    func ackErrorMessage(code: String?, fallbackMessage: String?) -> String {
+        if Self.isAccessibilityPermissionError(code: code, message: fallbackMessage) {
+            return toastAccessibilityPermissionRequired
+        }
+        switch code {
+        case "queue_full":
+            return toastSendQueueFull
+        case "paster_unavailable":
+            return toastPasterUnavailable
+        default:
+            break
+        }
+        if let fallback = fallbackMessage?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !fallback.isEmpty {
+            let lower = fallback.lowercased()
+            if lower.contains("too many pending paste requests") {
+                return toastSendQueueFull
+            }
+            if lower.contains("paster not initialized") {
+                return toastPasterUnavailable
+            }
+            return fallback
+        }
+        return toastSendFailedGeneric
+    }
+
     static func forLanguage(
         _ language: AppLanguage,
         preferredLanguages: [String] = Locale.preferredLanguages
@@ -235,6 +276,9 @@ struct AppStrings: Equatable {
         toastSendTimeout: "发送超时，请重试",
         toastSendFailedCheckConnection: "发送失败，请检查连接",
         toastSendFailedGeneric: "发送失败",
+        toastAccessibilityPermissionRequired: "电脑未开启辅助功能权限，已复制到剪贴板，可按 ⌘V 粘贴",
+        toastSendQueueFull: "待粘贴队列已满，请稍后再试",
+        toastPasterUnavailable: "电脑端粘贴服务未就绪",
         toastPairingCleared: "已断开并清除配对",
         toastSettingsReset: "已恢复默认设置",
         toastVersionCopied: "已复制版本信息",
@@ -331,6 +375,9 @@ struct AppStrings: Equatable {
         toastSendTimeout: "Send timed out, try again",
         toastSendFailedCheckConnection: "Send failed, check connection",
         toastSendFailedGeneric: "Send failed",
+        toastAccessibilityPermissionRequired: "Mac Accessibility permission required. Copied to clipboard — press ⌘V",
+        toastSendQueueFull: "Paste queue is full, try again",
+        toastPasterUnavailable: "Desktop paste service unavailable",
         toastPairingCleared: "Disconnected and cleared pairing",
         toastSettingsReset: "Settings reset to defaults",
         toastVersionCopied: "Version info copied",
