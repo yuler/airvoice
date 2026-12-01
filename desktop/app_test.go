@@ -713,3 +713,54 @@ func TestDesktopStartupPortFallbackIsEphemeral(t *testing.T) {
 		t.Fatalf("expected SaveSettings with explicitly occupied port %d to fail", otherOccupiedPort)
 	}
 }
+
+func TestActiveTransportSwitchesBetweenLANAndRelay(t *testing.T) {
+	app := newTestApp(t)
+
+	// Phone connects over LAN first.
+	app.mu.Lock()
+	app.lanRunning = true
+	app.lanConnected = true
+	app.lanDevice = "iPhone"
+	app.lanHost = "192.168.1.10"
+	app.activeTransport = config.ModeLAN
+	app.recomputeStatusLocked()
+	app.mu.Unlock()
+
+	if st := app.GetConnectionStatus(); st.Mode != config.ModeLAN || st.DeviceName != "iPhone" {
+		t.Fatalf("initial LAN status = %+v", st)
+	}
+
+	// Phone switches to Relay while the old LAN socket is still half-open.
+	app.mu.Lock()
+	app.relayState = "connected"
+	app.relayDevice = "iPhone"
+	app.relayHost = "relay-airvoice.yuler.cc"
+	app.activeTransport = config.ModeRelay
+	app.recomputeStatusLocked()
+	app.mu.Unlock()
+
+	if st := app.GetConnectionStatus(); st.Mode != config.ModeRelay || st.Host != "relay-airvoice.yuler.cc" {
+		t.Fatalf("expected immediate switch to relay while LAN is still open, got %+v", st)
+	}
+
+	// Phone reconnects back over LAN while Relay is still connected.
+	app.mu.Lock()
+	app.activeTransport = config.ModeLAN
+	app.recomputeStatusLocked()
+	app.mu.Unlock()
+
+	if st := app.GetConnectionStatus(); st.Mode != config.ModeLAN || st.Host != "192.168.1.10" {
+		t.Fatalf("expected immediate switch back to LAN, got %+v", st)
+	}
+
+	// When LAN finally drops, status falls back to Relay.
+	app.mu.Lock()
+	app.lanConnected = false
+	app.recomputeStatusLocked()
+	app.mu.Unlock()
+
+	if st := app.GetConnectionStatus(); st.State != "connected" || st.Mode != config.ModeRelay {
+		t.Fatalf("expected fallback to relay after LAN disconnect, got %+v", st)
+	}
+}

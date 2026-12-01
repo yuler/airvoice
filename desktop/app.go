@@ -60,8 +60,9 @@ type App struct {
 	settingsPath   string
 	settings       Settings
 	mu             sync.RWMutex
-	status         ConnectionStatus
-	lanRunning     bool
+	status          ConnectionStatus
+	activeTransport string
+	lanRunning      bool
 	lanConnected   bool
 	lanDevice      string
 	lanHost        string

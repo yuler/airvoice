@@ -24,13 +24,20 @@ func (a *App) recomputeStatusLocked() {
 		RelayError: a.relayError,
 	}
 
+	lanUp := a.lanConnected
+	relayUp := a.relayState == string(relayclient.StateConnected)
 	switch {
-	case a.lanConnected:
+	case lanUp && relayUp && a.activeTransport == config.ModeRelay:
+		st.State = "connected"
+		st.Mode = config.ModeRelay
+		st.DeviceName = a.relayDevice
+		st.Host = a.relayHost
+	case lanUp:
 		st.State = "connected"
 		st.Mode = config.ModeLAN
 		st.DeviceName = a.lanDevice
 		st.Host = a.lanHost
-	case a.relayState == string(relayclient.StateConnected):
+	case relayUp:
 		st.State = "connected"
 		st.Mode = config.ModeRelay
 		st.DeviceName = a.relayDevice
@@ -205,6 +212,16 @@ func (a *App) startServer(preferredPort int, allowFallback bool) error {
 			if a.history != nil {
 				_ = a.history.Add(content, device)
 			}
+			a.mu.Lock()
+			changed := a.activeTransport != config.ModeLAN
+			a.activeTransport = config.ModeLAN
+			if changed {
+				a.recomputeStatusLocked()
+			}
+			a.mu.Unlock()
+			if changed {
+				a.notifyStatusChange()
+			}
 			a.emitLog(content)
 			a.noteIncoming()
 		},
@@ -217,6 +234,7 @@ func (a *App) startServer(preferredPort int, allowFallback bool) error {
 			a.lanConnected = true
 			a.lanDevice = ""
 			a.lanHost = host
+			a.activeTransport = config.ModeLAN
 			a.recomputeStatusLocked()
 			a.mu.Unlock()
 			a.notifyStatusChange()
@@ -326,6 +344,16 @@ func (a *App) startRelay() error {
 			if a.history != nil {
 				_ = a.history.Add(content, device)
 			}
+			a.mu.Lock()
+			changed := a.activeTransport != config.ModeRelay
+			a.activeTransport = config.ModeRelay
+			if changed {
+				a.recomputeStatusLocked()
+			}
+			a.mu.Unlock()
+			if changed {
+				a.notifyStatusChange()
+			}
 			a.emitLog(content)
 			a.noteIncoming()
 		},
@@ -341,6 +369,7 @@ func (a *App) startRelay() error {
 			case relayclient.StateConnected:
 				a.relayDevice = detail
 				a.relayError = ""
+				a.activeTransport = config.ModeRelay
 			case relayclient.StateError:
 				a.relayDevice = ""
 				a.relayError = detail
