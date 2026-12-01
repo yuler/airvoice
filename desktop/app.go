@@ -55,6 +55,8 @@ type App struct {
 	settings       Settings
 	mu             sync.RWMutex
 	status         ConnectionStatus
+	firewallHint   FirewallHint
+	firewallGen    int
 	tray           *TrayManager
 	onUIInvalidate func()
 	onLog          func(msg string)

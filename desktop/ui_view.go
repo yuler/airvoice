@@ -292,9 +292,12 @@ func (v *DesktopView) Render(c *ui.Context) {
 	isRelay := config.NormalizeConnectionMode(settings.ConnectionMode) == config.ModeRelay || status.Mode == config.ModeRelay
 	isConnected := status.State == "connected"
 
+	hint := v.app.GetFirewallHint()
+
 	ui.Column(c).Fill().Background(pal.BgPrimary).Children(func() {
 		v.renderHeader(c, pal, showSettings)
 		v.renderStatusStrip(c, pal, str, status, settings, isRelay, hostIP)
+		v.renderFirewallBanner(c, pal, str, hint, isRelay)
 		v.renderBody(c, pal, str, status, isRelay, isConnected, showSettings, wide, qrBmp, qrErr, pairingLink, pairingMeta, logs)
 		v.renderFooter(c, pal, str, showSettings, isConnected)
 	})
@@ -401,6 +404,43 @@ func (v *DesktopView) renderStatusStrip(c *ui.Context, pal palette, str uiString
 			})
 		})
 	})
+}
+
+func (v *DesktopView) renderFirewallBanner(c *ui.Context, pal palette, str uiStrings, hint FirewallHint, isRelay bool) {
+	if isRelay || !hint.Visible || hint.Port <= 0 {
+		return
+	}
+	frontend := hint.Frontend
+	if frontend == "" {
+		frontend = "firewall"
+	}
+	msg := fmt.Sprintf(str.FirewallBlocked, hint.Port, frontend)
+
+	ui.Column(c).Margin(8, 16, 0, 16).Padding(10, 12).Radius(12).
+		Background(pal.BgSecondary).Border(1, pal.Warning).Gap(8).Children(func() {
+		ui.Text(c, msg).FontSize(12).TextColor(pal.PrimaryText)
+		if hint.AllowCommand != "" {
+			ui.Text(c, hint.AllowCommand).FontSize(11).TextColor(pal.MutedText).Ellipsis("…")
+		}
+		ui.Row(c).Gap(8).Children(func() {
+			if hint.AllowCommand != "" && v.button(c, pal, str.FirewallCopy, "normal") {
+				mygo.Clipboard.WriteText(hint.AllowCommand)
+				v.ShowToast(str.FirewallCopied, "success")
+			}
+			if v.button(c, pal, str.FirewallRecheck, "normal") {
+				go v.runFirewallRecheck(str)
+			}
+		})
+	})
+}
+
+func (v *DesktopView) runFirewallRecheck(str uiStrings) {
+	res := v.app.RecheckFirewall()
+	if res.LikelyBlocked {
+		v.ShowToast(str.FirewallStillBlocked, "error")
+		return
+	}
+	v.ShowToast(str.FirewallLooksOpen, "success")
 }
 
 const (

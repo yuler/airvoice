@@ -21,6 +21,20 @@ curl -fsSL https://github.com/yuler/airvoice/releases/latest/download/install.sh
 
 Desktop または CLI を使う場合、クリップボード / 貼り付けの自動化には、下記の X11 または Wayland 用ツールが別途必要です。
 
+### ファイアウォール（LAN）
+
+Desktop / CLI はデフォルトで TCP ポート `7654` を待ち受けます（変更可能）。ホストのファイアウォールが有効な場合、そのポートを許可しないと LAN 上のスマホから接続できません。例:
+
+```bash
+# ufw
+sudo ufw allow 7654/tcp
+
+# firewalld
+sudo firewall-cmd --add-port=7654/tcp --permanent && sudo firewall-cmd --reload
+```
+
+`7654` は実際に設定しているポートに置き換えてください。Linux Desktop では、UFW / firewalld がアクティブなポートを遮断していそうなときにアプリ内でヒントを表示します。
+
 ## macOS
 
 - **アクセシビリティ API の許可**: バイナリを実行しているターミナルアプリに、アクセシビリティの許可が必要です。
