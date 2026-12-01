@@ -47,12 +47,27 @@ order: 4
 
 ## Wire protocol
 
-Transport: **WebSocket**, JSON text frames, LAN only.
+Transport: **WebSocket**, JSON text frames — direct over LAN by default, or wrapped in an **HKDF-SHA256 + AES-256-GCM** `e2e` envelope over an optional zero-knowledge Relay (see [Relay Mode](/en/docs/relay-mode/)).
 
 ### Pairing QR payload
 
+**LAN-only (`v: 1`):**
+
 ```json
-{ "v": 1, "ws": "ws://192.168.1.42:7383/ws", "token": "uuid" }
+{ "v": 1, "ws": "ws://192.168.1.42:7654/ws", "token": "uuid" }
+```
+
+**Hybrid LAN + Relay (`v: 2`, also encoded as `airvoice://pair?...`):**
+
+```json
+{
+  "v": 2,
+  "mode": "relay",
+  "ws": "wss://relay-airvoice.yuler.cc/ws",
+  "key": "<43-char base64url 32-byte relayKey>",
+  "lanWs": "ws://192.168.1.42:7654/ws",
+  "token": "uuid"
+}
 ```
 
 ### Client → server

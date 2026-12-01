@@ -120,6 +120,7 @@ export function docsMessages(t: Translator) {
     guide: t('docs.sidebar.guide'),
     background: t('docs.sidebar.background'),
     quickStart: t('docs.sidebar.quickStart'),
+    relayMode: t('docs.sidebar.relayMode'),
     development: t('docs.sidebar.development'),
     architecture: t('docs.sidebar.architecture'),
     platformDeps: t('docs.sidebar.platformDeps'),

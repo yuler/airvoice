@@ -88,6 +88,68 @@ jobs:
       version: ${{ needs.plan.outputs.version }}
       ref: ${{ needs.plan.outputs.sha }}
 
+  relay:
+    name: Build Relay
+    needs: plan
+    if: needs.plan.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          fetch-tags: true
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: 'go.mod'
+
+      - name: Determine version
+        id: version
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -n "$INPUT_VERSION" ]; then
+            APP_VERSION="${INPUT_VERSION#v}"
+          else
+            APP_VERSION="$(./scripts/resolve-version.sh)"
+          fi
+          if [[ ! "$APP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid version: $APP_VERSION" >&2
+            exit 1
+          fi
+          echo "app_version=$APP_VERSION" >> "$GITHUB_OUTPUT"
+          echo "Building Relay version: $APP_VERSION"
+
+      - name: Build relay binaries
+        shell: bash
+        env:
+          APP_VERSION: ${{ steps.version.outputs.app_version }}
+        run: |
+          mkdir -p dist
+
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
+            -ldflags "-s -w -X main.version=${APP_VERSION}" \
+            -o dist/airvoice-relay-linux-amd64 ./cmd/airvoice-relay
+
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build \
+            -ldflags "-s -w -X main.version=${APP_VERSION}" \
+            -o dist/airvoice-relay-linux-arm64 ./cmd/airvoice-relay
+
+      - name: Generate checksums
+        run: |
+          cd dist
+          sha256sum airvoice-relay-* > checksums-relay.txt
+
+      - name: Upload Relay artifacts
+        uses: actions/upload-artifact@v5
+        with:
+          name: relay-binaries
+          path: dist/*
+          if-no-files-found: error
+
   desktop:
     name: Build Desktop
     needs: plan
@@ -120,12 +182,13 @@ jobs:
 
   publish:
     name: Tag & Release
-    needs: [plan, cli, desktop, android, ios]
+    needs: [plan, cli, relay, desktop, android, ios]
     if: >-
       always() &&
       needs.plan.result == 'success' &&
       needs.plan.outputs.skip != 'true' &&
       needs.cli.result == 'success' &&
+      needs.relay.result == 'success' &&
       needs.desktop.result == 'success' &&
       needs.android.result == 'success' &&
       (needs.ios.result == 'success' || needs.ios.result == 'skipped')
@@ -171,6 +234,9 @@ jobs:
             "airvoice-cli-linux-amd64"
             "airvoice-cli-windows-amd64.exe"
             "checksums-cli.txt"
+            "airvoice-relay-linux-amd64"
+            "airvoice-relay-linux-arm64"
+            "checksums-relay.txt"
             "airvoice-${VERSION}.dmg"
             "airvoice-setup-${VERSION}-amd64.exe"
             "airvoice-${VERSION}-linux-amd64.tar.gz"

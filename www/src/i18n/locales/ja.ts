@@ -103,6 +103,7 @@ export const ja: UiDict = {
   'docs.sidebar.guide': 'ガイド',
   'docs.sidebar.background': '背景',
   'docs.sidebar.quickStart': 'クイックスタート',
+  'docs.sidebar.relayMode': 'リレーモード',
   'docs.sidebar.development': '開発',
   'docs.sidebar.architecture': 'アーキテクチャ',
   'docs.sidebar.platformDeps': 'プラットフォーム依存',

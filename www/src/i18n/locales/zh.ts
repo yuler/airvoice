@@ -101,6 +101,7 @@ export const zh = {
   'docs.sidebar.guide': '指南',
   'docs.sidebar.background': '背景',
   'docs.sidebar.quickStart': '快速开始',
+  'docs.sidebar.relayMode': '中继模式',
   'docs.sidebar.development': '开发指南',
   'docs.sidebar.architecture': '架构',
   'docs.sidebar.platformDeps': '平台依赖',
