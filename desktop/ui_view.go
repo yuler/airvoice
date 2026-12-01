@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/plugins/updater"
 	"github.com/egoist/mygo/ui"
 	"github.com/yuler/airvoice/cli/config"
 	"github.com/yuler/airvoice/cli/pairing"
@@ -83,11 +82,7 @@ func (v *DesktopView) AttachWindow(win *mygo.Window) {
 }
 
 func (v *DesktopView) syncFormFromSettings(s Settings) {
-	if config.NormalizeConnectionMode(s.ConnectionMode) == config.ModeRelay {
-		v.formModeIdx = 1
-	} else {
-		v.formModeIdx = 0
-	}
+	v.formModeIdx = relayModeIndex(resolveDesktopRelayMode(s))
 	v.formPort = strconv.Itoa(s.Port)
 	v.formRelayURL = s.RelayURL
 	v.formRelayAuth = s.RelayAuthKey
@@ -150,16 +145,14 @@ func (v *DesktopView) ReloadPairing() {
 	link, linkErr := v.app.GetPairingLink()
 	s := v.app.GetSettings()
 
+	relayMode := resolveDesktopRelayMode(s)
 	meta := ""
-	if config.NormalizeConnectionMode(s.ConnectionMode) == config.ModeRelay {
-		raw := strings.TrimSpace(s.RelayURL)
-		if raw == "" {
-			raw = config.DefaultRelayURL
-		}
+	if relayMode != config.RelayModeOff {
+		raw := config.ResolveRelayURLForMode(relayMode, "", s.RelayURL)
 		if u, err := url.Parse(raw); err == nil && u.Host != "" {
-			meta = u.Host
+			meta = "LAN + " + u.Host
 		} else {
-			meta = raw
+			meta = "LAN + " + raw
 		}
 	} else {
 		var p struct {
@@ -171,10 +164,8 @@ func (v *DesktopView) ReloadPairing() {
 		}
 	}
 	hostIP := ""
-	if config.NormalizeConnectionMode(s.ConnectionMode) != config.ModeRelay {
-		if ip, err := pairing.LocalIPv4(); err == nil {
-			hostIP = ip
-		}
+	if ip, err := pairing.LocalIPv4(); err == nil {
+		hostIP = ip
 	}
 
 	v.mu.Lock()
@@ -242,9 +233,7 @@ func (v *DesktopView) Render(c *ui.Context) {
 
 	now := c.Now()
 	locale := c.Locale()
-	if config.NormalizeConnectionMode(settings.ConnectionMode) != config.ModeRelay {
-		v.refreshHostIP()
-	}
+	v.refreshHostIP()
 	v.mu.Lock()
 	dark := v.effectiveDark()
 	lang := v.lang
@@ -289,16 +278,16 @@ func (v *DesktopView) Render(c *ui.Context) {
 	}
 	c.SetTheme(mygoTheme(dark))
 	str := getStrings(displayLang(lang, locale))
-	isRelay := config.NormalizeConnectionMode(settings.ConnectionMode) == config.ModeRelay || status.Mode == config.ModeRelay
+	relayEnabled := resolveDesktopRelayMode(settings) != config.RelayModeOff
 	isConnected := status.State == "connected"
 
 	hint := v.app.GetFirewallHint()
 
 	ui.Column(c).Fill().Background(pal.BgPrimary).Children(func() {
 		v.renderHeader(c, pal, showSettings)
-		v.renderStatusStrip(c, pal, str, status, settings, isRelay, hostIP)
-		v.renderFirewallBanner(c, pal, str, hint, isRelay)
-		v.renderBody(c, pal, str, status, isRelay, isConnected, showSettings, wide, qrBmp, qrErr, pairingLink, pairingMeta, logs)
+		v.renderStatusStrip(c, pal, str, status, settings, relayEnabled, hostIP)
+		v.renderFirewallBanner(c, pal, str, hint, false)
+		v.renderBody(c, pal, str, status, relayEnabled, isConnected, showSettings, wide, qrBmp, qrErr, pairingLink, pairingMeta, logs)
 		v.renderFooter(c, pal, str, showSettings, isConnected)
 	})
 	v.renderToast(c, pal, toastMsg, toastKind, toastUntil)
@@ -379,11 +368,21 @@ func (v *DesktopView) renderStatusStrip(c *ui.Context, pal palette, str uiString
 	if lanPort <= 0 {
 		lanPort = settings.Port
 	}
-	modeText := fmt.Sprintf("LAN :%d", lanPort)
-	modeColor := pal.SecondaryText
+	lanText := fmt.Sprintf("LAN :%d", lanPort)
+	relayPillText := str.RelayPillOff
+	relayPillColor := pal.MutedText
 	if isRelay {
-		modeText = "Relay · E2E"
-		modeColor = pal.AccentBlue
+		switch status.RelayState {
+		case "error":
+			relayPillText = str.RelayPillError
+			relayPillColor = pal.Error
+		case "connecting", "disconnected":
+			relayPillText = str.RelayPillConnecting
+			relayPillColor = pal.Warning
+		default:
+			relayPillText = "Relay · E2E"
+			relayPillColor = pal.AccentBlue
+		}
 	}
 
 	ui.Row(c).Margin(12, 16, 0, 16).Padding(8, 12).Radius(12).
@@ -400,8 +399,15 @@ func (v *DesktopView) renderStatusStrip(c *ui.Context, pal palette, str uiString
 				})
 			}
 			ui.Box(c).Padding(2, 6).Radius(6).Border(1, pal.Border).Shrink(0).Children(func() {
-				ui.Text(c, modeText).FontSize(11).TextColor(modeColor)
+				ui.Text(c, lanText).FontSize(11).TextColor(pal.SecondaryText)
 			})
+			pill := ui.Button(c, "").Padding(2, 6).Radius(6).Border(1, pal.Border).Shrink(0)
+			pill.Children(func() {
+				ui.Text(c, relayPillText).FontSize(11).TextColor(relayPillColor)
+			})
+			if pill.Clicked() {
+				v.toggleSettings()
+			}
 		})
 	})
 }
@@ -559,76 +565,7 @@ func (v *DesktopView) renderLogs(c *ui.Context, pal palette, str uiStrings, logs
 	})
 }
 
-func (v *DesktopView) renderSettings(c *ui.Context, pal palette, str uiStrings) {
-	ui.Scroll(c).Fill().ScrollbarAxes(true, false).Children(func() {
-		ui.Column(c).FillWidth().Gap(12).Children(func() {
-			ui.Column(c).FillWidth().Gap(6).Children(func() {
-				ui.Text(c, str.Language).FontSize(12).TextColor(pal.SecondaryText)
-				langCtl := ui.Segmented(c, &v.langIdx, str.LangSystem, str.LangEN, str.LangZH).FillWidth()
-				if langCtl.Changed() {
-					v.applyLanguage(langFromIndex(v.langIdx))
-				}
-			})
-			ui.Column(c).FillWidth().Gap(6).Children(func() {
-				ui.Text(c, str.Theme).FontSize(12).TextColor(pal.SecondaryText)
-				themeCtl := ui.Segmented(c, &v.themeIdx, str.ThemeSystem, str.ThemeLight, str.ThemeDark).FillWidth()
-				if themeCtl.Changed() {
-					v.applyTheme(themeFromIndex(v.themeIdx))
-				}
-			})
-			ui.Column(c).FillWidth().Gap(6).Children(func() {
-				ui.Text(c, str.ConnectionMode).FontSize(12).TextColor(pal.SecondaryText)
-				modeCtl := ui.Segmented(c, &v.formModeIdx, str.ModeLAN, str.ModeRelay).FillWidth()
-				if modeCtl.Changed() {
-					v.persistForm()
-				}
-			})
-
-			if v.formModeIdx == 0 {
-				ui.Column(c).FillWidth().Gap(6).Children(func() {
-					ui.Text(c, str.Port).FontSize(12).TextColor(pal.SecondaryText)
-					portIn := ui.TextInput(c, &v.formPort).FillWidth().Placeholder("7654")
-					v.commitText(portIn, &v.portFocused)
-				})
-			} else {
-				ui.Column(c).FillWidth().Gap(6).Children(func() {
-					ui.Text(c, str.RelayURL).FontSize(12).TextColor(pal.SecondaryText)
-					urlIn := ui.TextInput(c, &v.formRelayURL).FillWidth().Placeholder(config.DefaultRelayURL)
-					v.commitText(urlIn, &v.relayFocused)
-					ui.Text(c, str.RelayHint).FontSize(11).TextColor(pal.MutedText)
-				})
-				ui.Column(c).FillWidth().Gap(6).Children(func() {
-					ui.Text(c, str.RelayAuthKey).FontSize(12).TextColor(pal.SecondaryText)
-					authIn := ui.TextInput(c, &v.formRelayAuth).FillWidth().Password().Placeholder("Optional")
-					v.commitText(authIn, &v.authFocused)
-				})
-			}
-
-			ui.Row(c).FillWidth().Padding(10, 12).Radius(12).
-				Background(pal.BgSecondary).Border(1, pal.Border).
-				AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-				ui.Text(c, str.AutoStart).FontSize(12).TextColor(pal.PrimaryText)
-				auto := ui.Switch(c, &v.formAutoStart)
-				if auto.Changed() {
-					v.persistForm()
-				}
-			})
-
-			ui.Row(c).FillWidth().Padding(10, 12).Radius(12).
-				Background(pal.BgSecondary).Border(1, pal.Border).
-				AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-				ui.Text(c, str.Updates).FontSize(12).TextColor(pal.PrimaryText)
-				if v.button(c, pal, str.CheckUpdate, "normal") {
-					updater.CheckForUpdates()
-				}
-			})
-
-			if v.formErr != "" {
-				ui.Text(c, v.formErr).FontSize(11).TextColor(pal.Error).Wrap()
-			}
-		})
-	})
-}
+// renderSettings lives in ui_settings.go.
 
 func (v *DesktopView) renderFooter(c *ui.Context, pal palette, str uiStrings, showSettings, isConnected bool) {
 	ui.Row(c).FillWidth().Padding(12, 16, 14, 16).

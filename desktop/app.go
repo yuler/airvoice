@@ -28,6 +28,10 @@ type ConnectionStatus struct {
 	Host       string `json:"host"`
 	Port       int    `json:"port"`
 	Error      string `json:"error,omitempty"`
+	RelayMode  string `json:"relayMode"`
+	RelayState string `json:"relayState,omitempty"`
+	RelayHost  string `json:"relayHost,omitempty"`
+	RelayError string `json:"relayError,omitempty"`
 }
 
 type Settings struct {
@@ -37,6 +41,7 @@ type Settings struct {
 	AutoStart      bool   `json:"autoStart"`
 	Language       string `json:"language"`
 	ConnectionMode string `json:"connectionMode"`
+	RelayMode      string `json:"relayMode"`
 	RelayURL       string `json:"relayUrl"`
 	RelayAuthKey   string `json:"relayAuthKey"`
 	Theme          string `json:"theme,omitempty"`
@@ -55,6 +60,14 @@ type App struct {
 	settings       Settings
 	mu             sync.RWMutex
 	status         ConnectionStatus
+	lanRunning     bool
+	lanConnected   bool
+	lanDevice      string
+	lanHost        string
+	relayState     string
+	relayDevice    string
+	relayHost      string
+	relayError     string
 	firewallHint   FirewallHint
 	firewallGen    int
 	tray           *TrayManager
@@ -89,10 +102,12 @@ func NewApp() (*App, error) {
 			Port:           config.DefaultPort,
 			Language:       "zh-CN",
 			ConnectionMode: config.ModeLAN,
+			RelayMode:      config.RelayModeOff,
 		},
 		status: ConnectionStatus{
-			State: "disconnected",
-			Mode:  config.ModeLAN,
+			State:     "disconnected",
+			Mode:      config.ModeLAN,
+			RelayMode: config.RelayModeOff,
 		},
 	}
 
@@ -183,22 +198,42 @@ func (a *App) Start(ctx context.Context) error {
 	return a.startActiveTransport(true)
 }
 
-// GetPairingLink returns an airvoice://pair?... URI in Relay mode, or the v1 JSON payload in LAN mode.
+func resolveDesktopRelayMode(s Settings) string {
+	return config.EffectiveRelayMode(config.Settings{
+		ConnectionMode: s.ConnectionMode,
+		RelayMode:      s.RelayMode,
+		RelayURL:       s.RelayURL,
+	})
+}
+
+func (a *App) resolvedRelayURL(relayMode, savedURL string) string {
+	return config.ResolveRelayURLForMode(relayMode, "", savedURL)
+}
+
+// GetPairingLink returns an airvoice://pair?... hybrid URI when Relay is enabled,
+// or the v1 JSON payload when Relay is off.
 func (a *App) GetPairingLink() (string, error) {
 	a.mu.RLock()
-	mode := config.NormalizeConnectionMode(a.settings.ConnectionMode)
+	relayMode := resolveDesktopRelayMode(a.settings)
 	port := a.port
 	token := a.token
-	relayURL := config.ResolveRelayURL(a.settings.RelayURL, "")
-	relayAuthKey := strings.TrimSpace(a.settings.RelayAuthKey)
+	relayURL := a.resolvedRelayURL(relayMode, a.settings.RelayURL)
+	relayAuthKey := ""
+	if relayMode == config.RelayModeCustom {
+		relayAuthKey = strings.TrimSpace(a.settings.RelayAuthKey)
+	}
 	a.mu.RUnlock()
 
-	if mode == config.ModeRelay {
+	if relayMode != config.RelayModeOff {
 		relayKey, err := a.ensureRelayKey()
 		if err != nil {
 			return "", err
 		}
-		return pairing.BuildPairingURI(relayURL, relayKey, relayAuthKey)
+		lanWS := ""
+		if ip, ipErr := pairing.LocalIPv4(); ipErr == nil && port > 0 && token != "" {
+			lanWS = fmt.Sprintf("ws://%s:%d/ws", ip, port)
+		}
+		return pairing.BuildHybridPairingURI(relayURL, relayKey, relayAuthKey, lanWS, token)
 	}
 
 	ip, err := pairing.LocalIPv4()
@@ -231,17 +266,20 @@ func (a *App) RefreshPairing() error {
 
 func (a *App) qrCode() (*qr.Code, error) {
 	a.mu.RLock()
-	mode := config.NormalizeConnectionMode(a.settings.ConnectionMode)
+	relayMode := resolveDesktopRelayMode(a.settings)
 	port := a.port
 	token := a.token
-	relayURL := config.ResolveRelayURL(a.settings.RelayURL, "")
-	relayAuthKey := strings.TrimSpace(a.settings.RelayAuthKey)
+	relayURL := a.resolvedRelayURL(relayMode, a.settings.RelayURL)
+	relayAuthKey := ""
+	if relayMode == config.RelayModeCustom {
+		relayAuthKey = strings.TrimSpace(a.settings.RelayAuthKey)
+	}
 	a.mu.RUnlock()
 
 	var payloadBytes []byte
 	var err error
 
-	if mode == config.ModeRelay {
+	if relayMode != config.RelayModeOff {
 		relayKey, keyErr := a.ensureRelayKey()
 		if keyErr != nil {
 			return nil, keyErr
@@ -252,6 +290,10 @@ func (a *App) qrCode() (*qr.Code, error) {
 			WS:      relayURL,
 			Key:     relayKey,
 			Auth:    relayAuthKey,
+		}
+		if ip, ipErr := pairing.LocalIPv4(); ipErr == nil && port > 0 && token != "" {
+			payload.LANWS = fmt.Sprintf("ws://%s:%d/ws", ip, port)
+			payload.Token = token
 		}
 		payloadBytes, err = payload.Marshal()
 	} else {
@@ -328,8 +370,8 @@ func (a *App) loadSettings() error {
 	if err != nil {
 		return fmt.Errorf("failed to load settings: %w", err)
 	}
-	mode := config.NormalizeConnectionMode(s.ConnectionMode)
-	if mode == config.ModeRelay && strings.TrimSpace(s.RelayKey) == "" {
+	relayMode := config.EffectiveRelayMode(s)
+	if relayMode != config.RelayModeOff && strings.TrimSpace(s.RelayKey) == "" {
 		s, err = config.EnsureRelayKey(a.settingsPath)
 		if err != nil {
 			return fmt.Errorf("failed to ensure relay key: %w", err)
@@ -340,13 +382,18 @@ func (a *App) loadSettings() error {
 	if lang == "" {
 		lang = "zh-CN"
 	}
+	connMode := config.ModeLAN
+	if relayMode != config.RelayModeOff {
+		connMode = config.ModeRelay
+	}
 	a.settings = Settings{
 		Token:          s.Token,
 		RelayKey:       s.RelayKey,
 		Port:           port,
 		AutoStart:      s.AutoStart,
 		Language:       lang,
-		ConnectionMode: mode,
+		ConnectionMode: connMode,
+		RelayMode:      relayMode,
 		RelayURL:       strings.TrimSpace(s.RelayURL),
 		RelayAuthKey:   strings.TrimSpace(s.RelayAuthKey),
 		Theme:          config.NormalizeTheme(s.Theme),
@@ -354,7 +401,8 @@ func (a *App) loadSettings() error {
 	a.token = s.Token
 	a.relayKey = s.RelayKey
 	a.port = port
-	a.status.Mode = mode
+	a.status.Mode = config.ModeLAN
+	a.status.RelayMode = relayMode
 	return nil
 }
 
@@ -383,26 +431,33 @@ func (a *App) GetSettings() Settings {
 }
 
 func (a *App) SaveSettings(s Settings) error {
-	mode := config.NormalizeConnectionMode(s.ConnectionMode)
+	relayMode := resolveDesktopRelayMode(s)
+	connMode := config.ModeLAN
+	if relayMode != config.RelayModeOff {
+		connMode = config.ModeRelay
+	}
 	if s.Port < 1024 || s.Port > 65535 {
 		return fmt.Errorf("invalid port: must be between 1024 and 65535")
 	}
 
 	relayURL := strings.TrimSpace(s.RelayURL)
 	relayAuthKey := strings.TrimSpace(s.RelayAuthKey)
-	if mode == config.ModeRelay {
-		resolved := config.ResolveRelayURL(relayURL, "")
-		if err := relayclient.ValidateRelayURL(resolved); err != nil {
+	if relayMode == config.RelayModeCustom {
+		if relayURL == "" {
+			return fmt.Errorf("custom relay URL is required")
+		}
+		if err := relayclient.ValidateRelayURL(relayURL); err != nil {
 			return err
 		}
 	}
 
 	a.mu.RLock()
-	oldMode := config.NormalizeConnectionMode(a.settings.ConnectionMode)
-	modeChanged := oldMode != mode
+	oldRelayMode := resolveDesktopRelayMode(a.settings)
+	relayModeChanged := oldRelayMode != relayMode
 	portChanged := a.settings.Port != s.Port
 	currentPort := a.port
-	relayChanged := a.settings.RelayURL != relayURL || a.settings.RelayAuthKey != relayAuthKey
+	relayConfigChanged := relayMode == config.RelayModeCustom &&
+		(a.settings.RelayURL != relayURL || a.settings.RelayAuthKey != relayAuthKey)
 	wasRunning := a.server != nil || a.relayClient != nil
 	theme := config.NormalizeTheme(s.Theme)
 	if strings.TrimSpace(s.Theme) == "" {
@@ -413,7 +468,7 @@ func (a *App) SaveSettings(s Settings) error {
 	// Skip the pre-check when this process already owns s.Port (e.g. after
 	// ephemeral startup fallback). CheckPortAvailable would otherwise
 	// false-positive and block saving the already-advertised LAN port.
-	if mode == config.ModeLAN && portChanged && s.Port != currentPort {
+	if portChanged && s.Port != currentPort {
 		if err := server.CheckPortAvailable(s.Port); err != nil {
 			return fmt.Errorf("port %d is already in use: %w", s.Port, err)
 		}
@@ -423,7 +478,8 @@ func (a *App) SaveSettings(s Settings) error {
 		Port:           s.Port,
 		AutoStart:      s.AutoStart,
 		Language:       s.Language,
-		ConnectionMode: mode,
+		ConnectionMode: connMode,
+		RelayMode:      relayMode,
 		RelayURL:       relayURL,
 		RelayAuthKey:   relayAuthKey,
 		Theme:          theme,
@@ -431,7 +487,7 @@ func (a *App) SaveSettings(s Settings) error {
 		return err
 	}
 
-	if mode == config.ModeRelay {
+	if relayMode != config.RelayModeOff {
 		if _, err := config.EnsureRelayKey(a.settingsPath); err != nil {
 			return err
 		}
@@ -456,12 +512,13 @@ func (a *App) SaveSettings(s Settings) error {
 		Port:           s.Port,
 		AutoStart:      s.AutoStart,
 		Language:       lang,
-		ConnectionMode: mode,
+		ConnectionMode: connMode,
+		RelayMode:      relayMode,
 		RelayURL:       relayURL,
 		RelayAuthKey:   relayAuthKey,
 		Theme:          theme,
 	}
-	if portChanged || modeChanged {
+	if portChanged {
 		a.port = s.Port
 	}
 	a.token = disk.Token
@@ -469,27 +526,37 @@ func (a *App) SaveSettings(s Settings) error {
 	srv := a.server
 	rc := a.relayClient
 	ctx := a.ctx
+	a.recomputeStatusLocked()
 	a.mu.Unlock()
 
-	transportChanged := modeChanged || (mode == config.ModeLAN && portChanged) || (mode == config.ModeRelay && relayChanged)
-	if transportChanged && (ctx != nil || wasRunning) {
-		_ = a.StopServer()
-		if err := a.startActiveTransport(!portChanged); err != nil {
+	active := ctx != nil || wasRunning
+	lanPortChanged := portChanged && s.Port != currentPort
+	if active && (lanPortChanged || srv == nil) {
+		a.stopLAN()
+		if err := a.startServer(s.Port, false); err != nil {
 			return err
 		}
-		a.emitPairingChanged()
-		a.notifyUI()
-		return nil
+	}
+	if active && (relayModeChanged || relayConfigChanged) {
+		a.stopRelay()
+		if relayMode != config.RelayModeOff {
+			if err := a.startRelay(); err != nil {
+				return err
+			}
+		}
 	}
 
-	if srv != nil && disk.Token != "" && disk.Token != oldToken {
+	if srv != nil && !lanPortChanged && disk.Token != "" && disk.Token != oldToken {
 		srv.SetToken(disk.Token)
 	}
-	if rc != nil && disk.RelayKey != "" && disk.RelayKey != oldRelayKey {
+	if rc != nil && !relayModeChanged && !relayConfigChanged && disk.RelayKey != "" && disk.RelayKey != oldRelayKey {
 		_ = rc.UpdateRelayKey(disk.RelayKey)
 	}
-	if modeChanged || relayChanged {
+	if portChanged || relayModeChanged || relayConfigChanged {
 		a.emitPairingChanged()
+	}
+	if a.tray != nil {
+		a.tray.UpdateStatus()
 	}
 	a.notifyUI()
 

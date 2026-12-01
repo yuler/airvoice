@@ -56,11 +56,17 @@ func PrintPairingWithToken(port int, token, banner, version string) (wsURL strin
 // PrintRelayPairing renders the v2 relay QR code, relay URL, and copyable
 // airvoice://pair?... URI to os.Stderr and returns the URI.
 func PrintRelayPairing(wsURL, relayKey, authKey, banner, version string) (string, error) {
-	return fprintRelayPairing(os.Stderr, wsURL, relayKey, authKey, banner, version)
+	return fprintRelayPairing(os.Stderr, wsURL, relayKey, authKey, "", "", banner, version)
 }
 
-func fprintRelayPairing(w io.Writer, wsURL, relayKey, authKey, banner, version string) (string, error) {
-	uri, err := BuildPairingURI(wsURL, relayKey, authKey)
+// PrintDualPairing renders a hybrid v2 QR code containing both LAN (when
+// lanWS and token are non-empty) and Relay endpoints, plus the pairing URI.
+func PrintDualPairing(wsURL, relayKey, authKey, lanWS, token, banner, version string) (string, error) {
+	return fprintRelayPairing(os.Stderr, wsURL, relayKey, authKey, lanWS, token, banner, version)
+}
+
+func fprintRelayPairing(w io.Writer, wsURL, relayKey, authKey, lanWS, token, banner, version string) (string, error) {
+	uri, err := BuildHybridPairingURI(wsURL, relayKey, authKey, lanWS, token)
 	if err != nil {
 		return "", err
 	}
@@ -70,6 +76,10 @@ func fprintRelayPairing(w io.Writer, wsURL, relayKey, authKey, banner, version s
 		WS:      wsURL,
 		Key:     relayKey,
 		Auth:    authKey,
+	}
+	if lanWS != "" && token != "" {
+		payload.LANWS = lanWS
+		payload.Token = token
 	}
 	payloadBytes, err := payload.Marshal()
 	if err != nil {
@@ -86,9 +96,16 @@ func fprintRelayPairing(w io.Writer, wsURL, relayKey, authKey, banner, version s
 	if version != "" {
 		fmt.Fprintf(w, "  Airvoice %s\n", version)
 	}
+	if payload.LANWS != "" {
+		fmt.Fprintf(w, "  LAN:   %s\n", payload.LANWS)
+	}
 	fmt.Fprintf(w, "  Relay: %s (E2E)\n", wsURL)
-	fmt.Fprintf(w, "  Link: %s\n\n", uri)
-	fmt.Fprintf(w, "  [airvoice] waiting for phone connection via relay...\n\n")
+	fmt.Fprintf(w, "  Link:  %s\n\n", uri)
+	if payload.LANWS != "" {
+		fmt.Fprintf(w, "  [airvoice] waiting for phone connection (LAN + Relay)...\n\n")
+	} else {
+		fmt.Fprintf(w, "  [airvoice] waiting for phone connection via relay...\n\n")
+	}
 	return uri, nil
 }
 
