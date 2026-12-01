@@ -75,7 +75,7 @@ jobs:
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
-      - name: Configure macOS signing and notarization
+      - name: Configure macOS signing and notarization (optional)
         if: matrix.name == 'macos'
         shell: bash
         env:
@@ -91,16 +91,18 @@ jobs:
         run: |
           set -euo pipefail
 
-          require_secret() {
-            local name=$1
-            if [ -z "${!name:-}" ]; then
-              echo "::error::Missing required secret: ${name}" >&2
-              exit 1
-            fi
-          }
+          # Without a Developer ID certificate, fall back to MyGo ad-hoc signing so
+          # Linux/Windows/CLI releases are not blocked. When the certificate IS set,
+          # require a valid identity and notarization credentials.
+          if [ -z "${MACOS_CERTIFICATE}" ]; then
+            echo "MACOS_CERTIFICATE not configured; building with MyGo ad-hoc signing."
+            exit 0
+          fi
 
-          require_secret MACOS_CERTIFICATE
-          require_secret MACOS_CERTIFICATE_PASSWORD
+          if [ -z "${MACOS_CERTIFICATE_PASSWORD}" ]; then
+            echo "::error::MACOS_CERTIFICATE is set but MACOS_CERTIFICATE_PASSWORD is missing" >&2
+            exit 1
+          fi
 
           keychain="$RUNNER_TEMP/signing.keychain-db"
           password="$(openssl rand -base64 24)"
