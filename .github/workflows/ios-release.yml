@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   testflight:
-    runs-on: macos-latest
+    runs-on: ${{ vars.CI_USE_SELF_HOSTED_MAC == 'true' && fromJSON('["self-hosted","macOS","ARM64","airvoice"]') || 'macos-latest' }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -32,7 +32,22 @@ jobs:
           fetch-tags: true
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        shell: bash
+        run: |
+          set -euo pipefail
+          if command -v xcodegen >/dev/null 2>&1; then
+            echo "Using preinstalled xcodegen: $(command -v xcodegen)"
+            exit 0
+          fi
+          XCODEGEN_VERSION="2.48.0"
+          CACHE_DIR="${RUNNER_TOOL_CACHE:-$RUNNER_TEMP}/xcodegen/$XCODEGEN_VERSION"
+          if [[ ! -x "$CACHE_DIR/xcodegen/bin/xcodegen" ]]; then
+            mkdir -p "$CACHE_DIR"
+            curl -fsSL --retry 3 --retry-delay 2 -o "$RUNNER_TEMP/xcodegen.zip" \
+              "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+            unzip -qo "$RUNNER_TEMP/xcodegen.zip" -d "$CACHE_DIR"
+          fi
+          echo "$CACHE_DIR/xcodegen/bin" >> "$GITHUB_PATH"
 
       - name: Check secrets
         env:
@@ -97,26 +112,37 @@ jobs:
             exit 1
           fi
 
+          security delete-keychain "$KEYCHAIN_PATH" 2>/dev/null || true
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security import "$RUNNER_TEMP/AppleWWDRCAG3.cer" -k "$KEYCHAIN_PATH" -T /usr/bin/codesign -T /usr/bin/security
           security import "$RUNNER_TEMP/distribution.p12" -k "$KEYCHAIN_PATH" -P "$IOS_DISTRIBUTION_CERT_PASSWORD" -f pkcs12 -T /usr/bin/codesign -T /usr/bin/security
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security list-keychains -d user -s "$KEYCHAIN_PATH" $(security list-keychains -d user | tr -d '"')
-          security default-keychain -s "$KEYCHAIN_PATH"
 
-          SIGN_IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | awk -F'"' '/Apple Distribution:|iPhone Distribution:/ { print $2; exit }')"
-          if [ -z "$SIGN_IDENTITY" ]; then
+          EXISTING_KEYCHAINS=()
+          while IFS= read -r kc; do
+            kc="$(echo "$kc" | sed -e 's/^[[:space:]]*"//' -e 's/"[[:space:]]*$//')"
+            if [ -n "$kc" ] && [ -f "$kc" ] && [ "$kc" != "$KEYCHAIN_PATH" ]; then
+              EXISTING_KEYCHAINS+=("$kc")
+            fi
+          done < <(security list-keychains -d user)
+          security list-keychains -d user -s "$KEYCHAIN_PATH" ${EXISTING_KEYCHAINS[@]+"${EXISTING_KEYCHAINS[@]}"}
+
+          IDENTITY_LINE="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | awk '/Apple Distribution:|iPhone Distribution:/ { print; exit }')"
+          SIGN_IDENTITY_SHA1="$(printf '%s\n' "$IDENTITY_LINE" | awk '{ print $2 }')"
+          SIGN_IDENTITY_NAME="$(printf '%s\n' "$IDENTITY_LINE" | awk -F'"' '{ print $2 }')"
+          if [ -z "$SIGN_IDENTITY_SHA1" ] || [ -z "$SIGN_IDENTITY_NAME" ]; then
             echo "::error::No Apple Distribution signing identity found in imported keychain"
             security find-identity -v -p codesigning "$KEYCHAIN_PATH"
             exit 1
           fi
-          CERT_SERIAL="$(security find-certificate -c "$SIGN_IDENTITY" -p "$KEYCHAIN_PATH" | openssl x509 -noout -serial | cut -d= -f2 | tr '[:lower:]' '[:upper:]' | sed 's/^0*//')"
+          CERT_SERIAL="$(security find-certificate -c "$SIGN_IDENTITY_NAME" -p "$KEYCHAIN_PATH" | openssl x509 -noout -serial | cut -d= -f2 | tr '[:lower:]' '[:upper:]' | sed 's/^0*//')"
 
-          echo "sign_identity=$SIGN_IDENTITY" >> "$GITHUB_OUTPUT"
+          echo "sign_identity=$SIGN_IDENTITY_SHA1" >> "$GITHUB_OUTPUT"
           echo "cert_serial=$CERT_SERIAL" >> "$GITHUB_OUTPUT"
-          echo "Using signing identity: $SIGN_IDENTITY"
+          echo "keychain_path=$KEYCHAIN_PATH" >> "$GITHUB_OUTPUT"
+          echo "Using signing identity: $SIGN_IDENTITY_NAME ($SIGN_IDENTITY_SHA1)"
 
       - name: Prepare App Store Connect API key and asc CLI
         shell: bash
@@ -248,7 +274,7 @@ jobs:
             <key>signingStyle</key>
             <string>manual</string>
             <key>signingCertificate</key>
-            <string>Apple Distribution</string>
+            <string>${SIGN_IDENTITY}</string>
             <key>teamID</key>
             <string>${IOS_DEVELOPMENT_TEAM}</string>
             <key>provisioningProfiles</key>
@@ -275,6 +301,7 @@ jobs:
           IOS_DEVELOPMENT_TEAM: ${{ secrets.IOS_DEVELOPMENT_TEAM }}
           SIGN_IDENTITY: ${{ steps.cert.outputs.sign_identity }}
           PROFILE_UUID: ${{ steps.signing.outputs.profile_uuid }}
+          KEYCHAIN_PATH: ${{ steps.cert.outputs.keychain_path }}
         run: |
           set -euo pipefail
           xcodebuild \
@@ -287,6 +314,7 @@ jobs:
             CODE_SIGN_STYLE=Manual \
             CODE_SIGN_IDENTITY="$SIGN_IDENTITY" \
             PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID" \
+            OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN_PATH" \
             archive
 
           xcodebuild \
