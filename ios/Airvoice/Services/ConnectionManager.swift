@@ -396,7 +396,9 @@ class ConnectionManager: ObservableObject {
         cancelLANFallbackTimer()
         webSocketTask?.cancel(with: .normalClosure, reason: nil)
         webSocketTask = nil
-        session?.invalidateAndCancel()
+        // Allow the normalClosure frame to flush to the relay/LAN server before
+        // tearing down the session, avoiding a 90s half-open ghost peer.
+        session?.finishTasksAndInvalidate()
         session = nil
         delegateProxy = nil
         relayGuard?.retireCurrent()

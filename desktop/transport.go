@@ -62,7 +62,7 @@ func (a *App) recomputeStatusLocked() {
 			Addr: a.relayHost,
 		})
 	}
-	st.Devices = devices
+	st.Devices = deduplicateTransportDevices(devices, a.activeTransport)
 
 	lanUp := len(a.lanClients) > 0 || a.lanConnected
 	relayUp := a.relayState == string(relayclient.StateConnected)
@@ -99,6 +99,41 @@ func (a *App) recomputeStatusLocked() {
 		a.firewallGen++
 	}
 	a.status = st
+}
+
+// deduplicateTransportDevices removes a stale half-open ghost when the same
+// device name is temporarily present on both LAN and Relay after a network
+// switch (before the old socket hits its 90s PongWait timeout).
+func deduplicateTransportDevices(devices []ConnectedDevice, activeTransport string) []ConnectedDevice {
+	if len(devices) <= 1 {
+		return devices
+	}
+	hasLAN := make(map[string]bool)
+	hasRelay := make(map[string]bool)
+	for _, d := range devices {
+		key := strings.ToLower(strings.TrimSpace(d.Name))
+		if key == "" {
+			continue
+		}
+		if d.Mode == config.ModeRelay {
+			hasRelay[key] = true
+		} else {
+			hasLAN[key] = true
+		}
+	}
+	prefer := activeTransport
+	if prefer != config.ModeRelay {
+		prefer = config.ModeLAN
+	}
+	out := make([]ConnectedDevice, 0, len(devices))
+	for _, d := range devices {
+		key := strings.ToLower(strings.TrimSpace(d.Name))
+		if key != "" && hasLAN[key] && hasRelay[key] && d.Mode != prefer {
+			continue
+		}
+		out = append(out, d)
+	}
+	return out
 }
 
 func (a *App) setStatus(status ConnectionStatus) {
@@ -288,6 +323,7 @@ func (a *App) startServer(preferredPort int, allowFallback bool) error {
 			a.mu.Lock()
 			if a.lanConnected {
 				a.lanDevice = name
+				a.activeTransport = config.ModeLAN
 				a.recomputeStatusLocked()
 			}
 			a.mu.Unlock()
