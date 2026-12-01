@@ -10,43 +10,40 @@ LAN mode remains the default with zero external network traffic. Relay mode is e
 
 ## Design Decisions
 
-| Area                 | Decision                                                                                                                                                     |
-| :------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Connection Modes     | Explicit mode switch: LAN by default (zero outbound traffic); CLI enables Relay via `--relay` / `--relay-url`, Desktop switches `LAN / Relay` in Settings    |
-| Room & Device Model  | 1 room = 1 Host (PC) + at most 1 active Phone (new phone replaces previous phone); mobile stays paired to 1 host at a time                                   |
-| Pairing Entry        | QR code primary + copyable/pasteable pairing link (`airvoice://pair?...`); mobile QR scanner screen adds a bottom "Paste Pairing Link" action                |
-| E2E Encryption       | 32-byte random PSK (`relayKey`) in QR/link + HKDF-SHA256 subkeys + AES-256-GCM (0-RTT, per-direction keys, session replay guard, zero 3rd-party crypto libs) |
-| Server Packaging     | Standalone Go binary in this repo (`relay/` + `cmd/airvoice-relay`) + official Docker image + `deploy/relay/` (Docker Compose + Caddy self-host template)    |
-| Official Relay Host  | `wss://relay.airvoice.yuler.cc/ws` deployed on Aliyun 99 ECS (2C2G / 3 Mbps), reverse-proxied behind Caddy or existing host proxy                            |
-| Official Free Quotas | No accounts; in-memory multi-dimensional quotas (16 KiB frame, 30 msg/min, 1,000 msg/day, 5 rooms/IP, 500 global rooms, 15m orphan timeout); all tunable     |
-| Self-Host Auth       | Optional `--auth-key` on relay server enables `Bearer` access control; included optionally in `v: 2` QR/link so phones need no manual entry                  |
-| Host Config Behavior | Bare `airvoice` always starts LAN; `airvoice --relay` reuses `relayUrl`/`relayAuthKey` from `~/.airvoice/settings.json` (falling back to official URL)       |
-| Mobile Confirmation  | Official host `relay.airvoice.yuler.cc` connects directly with `Relay · E2E` badge; custom relay domains prompt a lightweight domain confirmation dialog     |
-| Host Offline State   | Relay retains room up to 15m orphan timeout and emits `peer_status(online: false)`; phone shows "Waiting for PC" and auto-resumes when host reconnects       |
-| Backwards Compat     | LAN `v: 1` payload and plaintext LAN transport remain unchanged; Relay uses `v: 2` payload so older mobile builds cleanly reject with `unsupportedVersion`   |
+| Area                 | Decision                                                                                                                                              |
+| :------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Connection Modes     | LAN always on; Relay is opt-in (`Off / Official / Custom` in Desktop Settings + status-strip toggle; CLI bare = LAN, `--relay` = LAN + Relay)         |
+| Room & Device Model  | 1 room = 1 Host + at most 1 active Phone (new phone replaces old); mobile stores 1 `PairedHost` with LAN + Relay channels (ready for multi-pair)      |
+| Pairing Entry        | Hybrid `v: 2` QR + `airvoice://pair?...` link carrying LAN (`lanWs`, `token`) & Relay (`ws`, `key`, optional `auth`); QR, paste, and deep link        |
+| Mobile Transport     | LAN-first (~1.5–2s timeout → fallback to Relay); on Wi-Fi return while idle, background-probe LAN and switch back seamlessly                          |
+| E2E Encryption       | 32-byte PSK (`relayKey`) + HKDF-SHA256 subkeys + AES-256-GCM (0-RTT, per-direction keys, replay guard, zero 3rd-party crypto libs)                    |
+| Server Packaging     | Standalone Go binary (`relay/`, `cmd/airvoice-relay`) + Docker/Caddy templates (`deploy/relay/`); Desktop `Custom` shows deploy command/docs link     |
+| Official Relay Host  | `wss://relay.airvoice.yuler.cc/ws` on Aliyun 99 ECS (2C2G / 3 Mbps), reverse-proxied behind existing OpenResty (1Panel)                               |
+| Official Free Quotas | No accounts; in-memory quotas (16 KiB frame, 30 msg/min, 1,000 msg/day, 5 rooms/IP, 500 global rooms, 15m orphan timeout); all tunable                |
+| Self-Host Auth       | Optional `--auth-key` enables `Bearer` access control; included optionally in `v: 2` QR/link so phones need no manual entry                             |
+| Host Config Behavior | Bare `airvoice` always starts LAN-only; `airvoice --relay` starts LAN + Relay using `relayMode`/`relayUrl`/`relayAuthKey` in `settings.json`          |
+| Mobile Confirmation  | Official `relay.airvoice.yuler.cc` connects directly (`Relay · E2E` badge); custom domains prompt a lightweight one-time confirmation dialog          |
+| Host Offline State   | Relay retains room up to 15m orphan timeout and emits `peer_status(online: false)`; phone shows "Waiting for PC" and auto-resumes on host reconnect   |
+| Backwards Compat     | LAN-only `v: 1` payload/transport unchanged; hybrid Relay uses `v: 2` so older mobile builds cleanly reject with `unsupportedVersion`                 |
 
 ---
 
 ## System Architecture
 
 ```text
-┌───────────────────────────┐              ┌──────────────────────────────────┐              ┌───────────────────────────┐
-│  Mobile (iOS / Android)   │              │  airvoice-relay (Zero-Knowledge) │              │  Host (CLI / Desktop)     │
-│                           │  WSS + E2E   │                                  │  WSS + E2E   │                           │
-│  holds: relayKey (32B)    │─────────────▶│  sees only: roomId, role, auth   │◀─────────────│  holds: relayKey (32B)    │
-│  derives: roomId, keys    │  ciphertext  │  forwards opaque e2e frames      │  ciphertext  │  derives: roomId, keys    │
-│  encrypts/decrypts JSON   │◀─────────────│  enforces rate / quota / idle    │─────────────▶│  decrypts -> Paste()      │
-└───────────────────────────┘              └──────────────────────────────────┘              └───────────────────────────┘
+Mobile (iOS / Android)  <--- WSS + E2E ciphertext --->  airvoice-relay (zero-knowledge)  <--- WSS + E2E ciphertext --->  Host (CLI / Desktop)
+  holds: relayKey (32B)                                   sees: roomId, role, auth                                         holds: relayKey (32B)
+  encrypts/decrypts JSON                                  forwards opaque e2e frames & enforces quotas                     decrypts -> Paste()
 ```
 
-- **LAN mode** (`v: 1`): unchanged direct WebSocket from Phone → Host on local port (`7654` CLI / `7655` Desktop).
-- **Relay mode** (`v: 2`): both Host and Phone open outbound WebSockets to the relay. In Relay mode, the Host does **not** bind a local LAN listening port (eliminating port conflicts and LAN-IP detection failures on cellular hotspots).
+- **LAN-only mode** (`v: 1`, Relay = `off`): direct WebSocket from Phone → Host on local port (`7654` default, auto-increment fallback). Zero outbound internet traffic.
+- **Dual mode** (`v: 2`, Relay = `official` or `custom`): Host listens on its local LAN port **and** maintains an outbound E2E WebSocket to the relay concurrently. Both transports feed the same paste processor; LAN stays usable even if the relay is temporarily unreachable. If no local LAN IP is available, Host gracefully emits a relay-only `v: 2` payload.
 
 ---
 
 ## Pairing Payload v2 & Pairing Link
 
-### QR JSON Payload (`v: 2`)
+### Hybrid QR JSON Payload (`v: 2`)
 
 ```json
 {
@@ -54,20 +51,22 @@ LAN mode remains the default with zero external network traffic. Relay mode is e
   "mode": "relay",
   "ws": "wss://relay.airvoice.yuler.cc/ws",
   "key": "<43-char base64url raw 32-byte relayKey>",
-  "auth": "<optional self-hosted relay auth key>"
+  "auth": "<optional self-hosted relay auth key>",
+  "lanWs": "ws://192.168.1.5:7654/ws",
+  "token": "<optional LAN pairing token>"
 }
 ```
 
-- `v: 1` remains strictly for LAN (`{v, ws, token}`).
-- `v: 2` requires `mode == "relay"`, non-empty `ws`, and valid 32-byte base64url-nopad `key`. `auth` is omitted when empty.
+- `v: 1` remains strictly for LAN-only (`{v, ws, token}`).
+- `v: 2` requires `mode == "relay"`, non-empty `ws`, and valid 32-byte base64url-nopad `key`. `auth`, `lanWs`, and `token` are omitted when empty (`lanWs` and `token` are both present when LAN is active alongside Relay).
 
-### Copyable Pairing Link
+### Copyable Pairing Link & Deep Link
 
 ```text
-airvoice://pair?v=2&mode=relay&ws=wss%3A%2F%2Frelay.airvoice.yuler.cc%2Fws&key=<base64url>[&auth=<urlencoded>]
+airvoice://pair?v=2&mode=relay&ws=wss%3A%2F%2Frelay.airvoice.yuler.cc%2Fws&key=<base64url>[&auth=<urlencoded>][&lanWs=<urlencoded>&token=<urlencoded>]
 ```
 
-Mobile paste parsing accepts both `airvoice://pair?...` URIs and raw JSON payloads (`v: 1` or `v: 2`).
+Mobile accepts `airvoice://pair?...` via system URL Scheme deep linking, clipboard paste, or raw JSON (`v: 1` / `v: 2`).
 
 ### Transport Security Validation
 
@@ -195,26 +194,14 @@ All limits live in memory (zero database, zero message logging) and are configur
 | `AIRVOICE_RELAY_SESSION_IDLE_TIMEOUT`  | `2h`             | Inactive room eviction    |
 | `AIRVOICE_RELAY_TRUST_PROXY`           | `false`          | `true` behind Caddy/Nginx |
 
-### Repository Layout & Deployment Templates
+### Deployment Layout
 
-```text
-airvoice/
-├── cli/
-│   ├── e2e/                     # Shared HKDF-SHA256 + AES-256-GCM envelope & replay guard
-│   ├── relayclient/             # Host outbound WebSocket relay transport -> server message handler
-│   └── ...
-├── relay/                       # Relay server hub, room auth, rate/quota limiter, HTTP/WS server
-├── cmd/
-│   └── airvoice-relay/          # Standalone relay binary entrypoint
-└── deploy/
-    └── relay/
-        ├── Dockerfile           # Multi-stage static Go build
-        ├── docker-compose.yml   # Relay service (+ optional Caddy profile)
-        └── Caddyfile            # Auto-TLS reverse proxy template for relay.airvoice.yuler.cc
-```
-
-- On Aliyun `ssh 99`: run `airvoice-relay` container bound to `127.0.0.1:8787` with `AIRVOICE_RELAY_TRUST_PROXY=true`. If 80/443 is already managed by an existing Nginx/Caddy instance on the host, add a WebSocket reverse proxy vhost for `relay.airvoice.yuler.cc` pointing to `127.0.0.1:8787`; otherwise enable the bundled Caddy profile.
-- GitHub Releases workflow will additionally build `airvoice-relay-linux-{amd64,arm64}` (and publish a GHCR image if desired).
+- `cli/e2e/`: shared HKDF-SHA256 + AES-256-GCM envelope & replay guard.
+- `cli/relayclient/`: host outbound WebSocket relay transport.
+- `relay/` & `cmd/airvoice-relay/`: standalone zero-knowledge relay server.
+- `deploy/relay/`: `Dockerfile`, `docker-compose.yml`, and `Caddyfile`.
+- On Aliyun `ssh 99`: run `airvoice-relay` on `127.0.0.1:8787` (`AIRVOICE_RELAY_TRUST_PROXY=true`) behind the existing 1Panel OpenResty HTTPS/WebSocket reverse proxy for `relay.airvoice.yuler.cc`.
+- GitHub Releases builds `airvoice-relay-linux-{amd64,arm64}`.
 
 ---
 
@@ -226,14 +213,16 @@ airvoice/
 {
   "token": "<uuid>",
   "relayKey": "<43-char base64url>",
-  "port": 7655,
+  "port": 7654,
   "autoStart": false,
   "language": "zh-CN",
-  "connectionMode": "lan",
+  "relayMode": "off",
   "relayUrl": "",
   "relayAuthKey": ""
 }
 ```
+
+- `relayMode` is `"off"` (default), `"official"`, or `"custom"`. Legacy `"connectionMode": "relay"` auto-migrates to `"custom"` when `relayUrl` is a non-default URL, or `"official"` otherwise.
 
 ### CLI (`cli/`)
 
@@ -245,31 +234,39 @@ airvoice token refresh
 airvoice settings
 ```
 
-- Bare `airvoice` always starts LAN mode (never unexpectedly connects to the internet even if Desktop is set to Relay).
-- Standard Go `flag` semantics (no optional flag values): `--relay` is a boolean switch, and passing `--relay-url <url>` implicitly enables Relay mode. URL precedence: `--relay-url` → `settings.json` `relayUrl` → `wss://relay.airvoice.yuler.cc/ws`. Auth key precedence: `--relay-auth-key` → `settings.json` `relayAuthKey`.
-- Prints terminal QR (`v: 2`), `Relay: <url> (E2E)`, copyable `Link: airvoice://pair?...`, and live status logs (`relay connected`, `peer online`, `peer offline`, `quota/rate warnings`).
-- Automatic exponential-backoff reconnect to the relay (2s → 30s) when network blips occur; stops on `401`/`403` auth errors.
+- Bare `airvoice` always starts LAN-only (never unexpectedly connects to the internet even if Desktop has Relay enabled).
+- `--relay` (bool) or `--relay-url <url>` starts **LAN + Relay dual mode**: binds the local LAN port (with auto-increment fallback) and connects to the relay concurrently, printing a hybrid `v: 2` QR code + copyable `airvoice://pair?...` link. If LAN IP detection fails, it degrades gracefully to a relay-only `v: 2` QR.
+- URL precedence: `--relay-url` → `settings.json` `relayUrl` (when `relayMode == "custom"` or non-empty) → `wss://relay.airvoice.yuler.cc/ws`. Auth key precedence: `--relay-auth-key` → `settings.json` `relayAuthKey`.
+- Automatic exponential-backoff reconnect to the relay (2s → 30s) when network blips occur; stops on `401`/`403` auth errors without interrupting the LAN server.
 
 ### Desktop GUI (`desktop/`)
 
-- **Settings panel**: adds Connection Mode toggle (`局域网 / 中继` | `LAN / Relay`), Relay Server URL input (placeholder `wss://relay.airvoice.yuler.cc/ws`), optional Relay Auth Key input.
-- **QR card**: displays a compact `Relay · E2E` pill when in Relay mode and a "Copy Pairing Link" button next to Refresh.
-- **Status badge**: distinguishes `Waiting for phone`, `Connected (LAN)`, `Connected (Relay · E2E)`, and `Relay disconnected (reconnecting...)`.
+- **Settings panel**:
+  - Local Port input is always available (LAN is always on).
+  - Relay 3-state segmented control: **关闭 / 官方中继 / 自建中继** (`Off / Official / Custom`).
+    - `Off`: zero outbound network traffic.
+    - `Official`: zero configuration, connects to `wss://relay.airvoice.yuler.cc/ws` with a brief E2E + free quota hint.
+    - `Custom`: reveals Relay URL input, optional Relay Auth Key input, and a one-click copy self-host deploy command / docs link.
+- **Status strip (main window)**: shows active connection (`Waiting`, `Connected · <Device> (LAN)`, `Connected · <Device> (Relay · E2E)`), plus a compact clickable Relay status pill (`LAN` / `Relay · E2E` / `Relay 重连中`) for quick visibility and toggling/jumping to Relay settings.
+- **QR card**: when Relay is enabled, renders the hybrid `v: 2` QR (LAN + Relay) and shows the "Copy Pairing Link" button next to Refresh.
 
 ### Mobile (iOS & Android)
 
-- **Pairing**:
-  - `PairingPayload` parses both `v: 1` (LAN) and `v: 2` (Relay + E2E) from QR JSON or `airvoice://pair?...` URI.
-  - QR Scanner bottom bar adds a **Paste Pairing Link** button (reads clipboard and validates immediately, or opens a text input dialog if clipboard is empty/invalid).
-  - `relayKey` and optional `relayAuthKey` are stored in iOS Keychain / Android `TokenCipher` (encrypted), never plaintext preferences.
+- **Pairing & Data Model**:
+  - `PairingPayload` parses `v: 1` (LAN-only), hybrid `v: 2` (LAN + Relay), and `airvoice://pair?...` URIs.
+  - Persists a single `PairedHost` record holding both optional LAN (`ws`, `token`) and optional Relay (`ws`, `relayKey`, `authKey`) channels (secrets in iOS Keychain / Android `TokenCipher`), structured cleanly for future multi-pair switching.
+  - Entry points: QR Scanner, bottom **"Paste Pairing Link"** button (reads clipboard or opens paste dialog), and OS **URL Scheme deep linking** (`airvoice://pair?...`).
 - **Confirmation**:
-  - Official host `relay.airvoice.yuler.cc` connects directly without an alarming warning dialog.
-  - Custom self-hosted relay hosts display a concise confirmation: *"Connect via custom relay `<host>` (end-to-end encrypted)?"*
+  - Official host `relay.airvoice.yuler.cc` connects directly with `Relay · E2E` badge.
+  - Custom self-hosted relay hosts display a concise one-time confirmation: *"Connect via custom relay `<host>` (end-to-end encrypted)?"*
+- **LAN-First Fallback & Wi-Fi Switch-Back**:
+  - When a paired host has both LAN and Relay channels, try LAN first with a short connect timeout (~1.5–2s). If LAN fails or times out, immediately connect via Relay.
+  - When connected via Relay and the OS reports returning to Wi-Fi (`NWPathMonitor` on iOS / `ConnectivityManager` on Android) while no dictation is actively in flight, perform a lightweight background LAN probe; if reachable, seamlessly switch back to LAN and close the Relay socket.
 - **Runtime States & Errors**:
   - Connected to relay, `peer_status(online: false)` → state `waitingForHost` (`等待电脑上线` / `Waiting for PC`), send button disabled, no error toast spam.
   - `peer_status(online: true)` → phone resets its E2E `sid`/`seq`, sends encrypted `hello`, and transitions to `connected` (`已连接 · E2E`) upon receiving encrypted `hello` reply.
   - Relay `error` frames (`rate_limited`, `quota_exceeded`, `message_too_large`) surface clear localized toasts without wiping saved pairing credentials.
-  - Settings sheet displays `Relay (E2E): <host>` under Connection & Persistence.
+  - Settings sheet displays active transport (`LAN` or `Relay · E2E: <host>`).
 
 ---
 
@@ -283,8 +280,8 @@ airvoice settings
 
 ## Verification Plan
 
-1. **Cross-platform E2E test vectors**: Shared JSON test vectors verified in Go (`cli/e2e`), Swift (`ios/AirvoiceTests`), and Kotlin (`android/.../test`) proving identical HKDF derivation, AAD construction, AES-256-GCM seal/open, and replay rejection.
-2. **Relay unit & integration tests**: Room pairing, `hostAuth`/`clientAuth` slot protection, `peer_status` transitions, per-minute rate limit, daily quota enforcement, 16 KiB frame rejection, orphan & session idle timeouts, and optional `--auth-key` auth.
-3. **Host & Desktop tests**: `cli/config` `relayKey` persistence & dual rotation on refresh, `cli/relayclient` reconnect & paste pipeline, Desktop settings switch & QR/link generation.
-4. **Mobile tests**: `PairingPayload` v1/v2 & URI parsing, official vs custom relay confirmation gating, `waitingForHost` state transitions, encrypted round-trip against mock WebSocket server.
-5. **Live deployment smoke test**: Deploy `airvoice-relay` to Aliyun `ssh 99` behind `wss://relay.airvoice.yuler.cc/ws` and verify cross-network dictation from cellular phone to PC.
+1. **Cross-platform E2E vectors**: Shared `vectors.json` verified in Go, Swift (`XCTest`), and Kotlin (`JUnit`) for HKDF, AAD, AES-GCM, and replay rejection.
+2. **Relay tests**: Room slot auth, `peer_status`, rate/daily limits, 16 KiB cap, idle timeouts, optional `--auth-key`.
+3. **Host tests**: `relayMode` migration, dual rotation, concurrent LAN + Relay lifecycle, hybrid `v: 2` QR/URI, Desktop 3-state UI.
+4. **Mobile tests**: `PairingPayload` v1/v2/URI, `PairedHost` storage, LAN-first fallback & Wi-Fi probe, custom domain confirmation, `waitingForHost`, encrypted round-trip.
+5. **Live smoke test**: `wss://relay.airvoice.yuler.cc/ws` on `ssh 99` with Wi-Fi → 4G/5G → Wi-Fi dictation.
