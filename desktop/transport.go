@@ -12,6 +12,48 @@ import (
 	"github.com/yuler/airvoice/cli/server"
 )
 
+func (a *App) recomputeStatusLocked() {
+	relayMode := resolveDesktopRelayMode(a.settings)
+	st := ConnectionStatus{
+		State:      "disconnected",
+		Mode:       config.ModeLAN,
+		Port:       a.port,
+		RelayMode:  relayMode,
+		RelayState: a.relayState,
+		RelayHost:  a.relayHost,
+		RelayError: a.relayError,
+	}
+
+	switch {
+	case a.lanConnected:
+		st.State = "connected"
+		st.Mode = config.ModeLAN
+		st.DeviceName = a.lanDevice
+		st.Host = a.lanHost
+	case a.relayState == string(relayclient.StateConnected):
+		st.State = "connected"
+		st.Mode = config.ModeRelay
+		st.DeviceName = a.relayDevice
+		st.Host = a.relayHost
+	case a.lanRunning:
+		st.State = "waiting"
+		st.Mode = config.ModeLAN
+	case a.relayClient != nil && a.relayState != "":
+		st.State = a.relayState
+		st.Mode = config.ModeRelay
+		st.Host = a.relayHost
+		if a.relayState == string(relayclient.StateError) {
+			st.Error = a.relayError
+		}
+	}
+
+	if !a.lanRunning {
+		a.firewallHint = FirewallHint{}
+		a.firewallGen++
+	}
+	a.status = st
+}
+
 func (a *App) setStatus(status ConnectionStatus) {
 	a.mu.Lock()
 	a.status = status
@@ -20,6 +62,10 @@ func (a *App) setStatus(status ConnectionStatus) {
 		a.firewallGen++
 	}
 	a.mu.Unlock()
+	a.notifyStatusChange()
+}
+
+func (a *App) notifyStatusChange() {
 	if a.tray != nil {
 		a.tray.UpdateStatus()
 	}
@@ -50,14 +96,19 @@ func (a *App) ensurePaster() (paste.Paster, error) {
 
 func (a *App) startActiveTransport(allowFallback bool) error {
 	a.mu.RLock()
-	mode := config.NormalizeConnectionMode(a.settings.ConnectionMode)
+	relayMode := resolveDesktopRelayMode(a.settings)
 	port := a.settings.Port
 	a.mu.RUnlock()
 
-	if mode == config.ModeRelay {
-		return a.startRelay()
+	lanErr := a.startServer(port, allowFallback)
+	if relayMode == config.RelayModeOff {
+		return lanErr
 	}
-	return a.startServer(port, allowFallback)
+	relayErr := a.startRelay()
+	if lanErr != nil && relayErr != nil {
+		return lanErr
+	}
+	return nil
 }
 
 func (a *App) applyCredentials(newToken, newRelayKey string, disconnect bool) {
@@ -120,24 +171,25 @@ func (a *App) startServer(preferredPort int, allowFallback bool) error {
 		return fmt.Errorf("server already running")
 	}
 	a.port = port
-	a.status = ConnectionStatus{
-		State: "waiting",
-		Mode:  config.ModeLAN,
-		Port:  port,
-	}
+	a.lanRunning = true
+	a.lanConnected = false
+	a.lanDevice = ""
+	a.lanHost = ""
+	a.recomputeStatusLocked()
 	a.mu.Unlock()
-	if a.tray != nil {
-		a.tray.UpdateStatus()
-	}
 	if port != preferredPort {
 		a.emitLog(fmt.Sprintf("[airvoice] port %d is in use, listening on %d instead", preferredPort, port))
 		a.emitPairingChanged()
 	}
-	a.notifyUI()
+	a.notifyStatusChange()
 
 	paster, err := a.ensurePaster()
 	if err != nil {
-		a.setStatus(ConnectionStatus{State: "disconnected", Mode: config.ModeLAN})
+		a.mu.Lock()
+		a.lanRunning = false
+		a.recomputeStatusLocked()
+		a.mu.Unlock()
+		a.notifyStatusChange()
 		return err
 	}
 
@@ -161,15 +213,13 @@ func (a *App) startServer(preferredPort int, allowFallback bool) error {
 			if ip, err := pairing.LocalIPv4(); err == nil {
 				host = ip
 			}
-			a.mu.RLock()
-			curPort := a.port
-			a.mu.RUnlock()
-			a.setStatus(ConnectionStatus{
-				State: "connected",
-				Mode:  config.ModeLAN,
-				Host:  host,
-				Port:  curPort,
-			})
+			a.mu.Lock()
+			a.lanConnected = true
+			a.lanDevice = ""
+			a.lanHost = host
+			a.recomputeStatusLocked()
+			a.mu.Unlock()
+			a.notifyStatusChange()
 		},
 		OnHello: func(device, _ string) {
 			name := strings.TrimSpace(device)
@@ -177,24 +227,21 @@ func (a *App) startServer(preferredPort int, allowFallback bool) error {
 				return
 			}
 			a.mu.Lock()
-			if a.status.State == "connected" && a.status.Mode == config.ModeLAN {
-				a.status.DeviceName = name
+			if a.lanConnected {
+				a.lanDevice = name
+				a.recomputeStatusLocked()
 			}
 			a.mu.Unlock()
-			if a.tray != nil {
-				a.tray.UpdateStatus()
-			}
-			a.notifyUI()
+			a.notifyStatusChange()
 		},
 		OnDisconnect: func() {
-			a.mu.RLock()
-			curPort := a.port
-			a.mu.RUnlock()
-			a.setStatus(ConnectionStatus{
-				State: "waiting",
-				Mode:  config.ModeLAN,
-				Port:  curPort,
-			})
+			a.mu.Lock()
+			a.lanConnected = false
+			a.lanDevice = ""
+			a.lanHost = ""
+			a.recomputeStatusLocked()
+			a.mu.Unlock()
+			a.notifyStatusChange()
 		},
 	})
 
@@ -214,14 +261,14 @@ func (a *App) startServer(preferredPort int, allowFallback bool) error {
 			a.mu.Lock()
 			if a.server == srv {
 				a.server = nil
+				a.lanRunning = false
+				a.lanConnected = false
+				a.lanDevice = ""
+				a.lanHost = ""
+				a.recomputeStatusLocked()
 			}
-			curPort := a.port
 			a.mu.Unlock()
-			a.setStatus(ConnectionStatus{
-				State: "disconnected",
-				Mode:  config.ModeLAN,
-				Port:  curPort,
-			})
+			a.notifyStatusChange()
 		}
 	}()
 
@@ -234,11 +281,13 @@ func (a *App) startRelay() error {
 		a.mu.RUnlock()
 		return fmt.Errorf("relay client already running")
 	}
-	relayURL := config.ResolveRelayURL(a.settings.RelayURL, "")
-	authKey := strings.TrimSpace(a.settings.RelayAuthKey)
+	relayMode := resolveDesktopRelayMode(a.settings)
+	relayURL := a.resolvedRelayURL(relayMode, a.settings.RelayURL)
+	authKey := ""
+	if relayMode == config.RelayModeCustom {
+		authKey = strings.TrimSpace(a.settings.RelayAuthKey)
+	}
 	a.mu.RUnlock()
-
-	a.clearFirewallHint()
 
 	relayKey, err := a.ensureRelayKey()
 	if err != nil {
@@ -246,20 +295,23 @@ func (a *App) startRelay() error {
 	}
 
 	relayHost := relayclient.RelayHost(relayURL)
-	a.setStatus(ConnectionStatus{
-		State: "connecting",
-		Mode:  config.ModeRelay,
-		Host:  relayHost,
-	})
+	a.mu.Lock()
+	a.relayState = string(relayclient.StateConnecting)
+	a.relayHost = relayHost
+	a.relayDevice = ""
+	a.relayError = ""
+	a.recomputeStatusLocked()
+	a.mu.Unlock()
+	a.notifyStatusChange()
 
 	paster, err := a.ensurePaster()
 	if err != nil {
-		a.setStatus(ConnectionStatus{
-			State: "error",
-			Mode:  config.ModeRelay,
-			Host:  relayHost,
-			Error: err.Error(),
-		})
+		a.mu.Lock()
+		a.relayState = string(relayclient.StateError)
+		a.relayError = err.Error()
+		a.recomputeStatusLocked()
+		a.mu.Unlock()
+		a.notifyStatusChange()
 		return err
 	}
 
@@ -278,36 +330,39 @@ func (a *App) startRelay() error {
 			a.noteIncoming()
 		},
 		OnStateChange: func(state relayclient.RelayState, detail string) {
-			a.mu.RLock()
-			active := a.relayClient == client
-			a.mu.RUnlock()
-			if !active {
+			a.mu.Lock()
+			if a.relayClient != client {
+				a.mu.Unlock()
 				return
 			}
-			status := ConnectionStatus{
-				State: string(state),
-				Mode:  config.ModeRelay,
-				Host:  relayHost,
-			}
+			a.relayState = string(state)
+			a.relayHost = relayHost
 			switch state {
 			case relayclient.StateConnected:
-				status.DeviceName = detail
+				a.relayDevice = detail
+				a.relayError = ""
 			case relayclient.StateError:
-				status.Error = detail
+				a.relayDevice = ""
+				a.relayError = detail
+			default:
+				a.relayDevice = ""
+				a.relayError = ""
 			}
-			a.setStatus(status)
+			a.recomputeStatusLocked()
+			a.mu.Unlock()
+			a.notifyStatusChange()
 		},
 		OnRelayError: func(code, message string) {
 			a.emitRelayError(code, message)
 		},
 	})
 	if err != nil {
-		a.setStatus(ConnectionStatus{
-			State: "error",
-			Mode:  config.ModeRelay,
-			Host:  relayHost,
-			Error: err.Error(),
-		})
+		a.mu.Lock()
+		a.relayState = string(relayclient.StateError)
+		a.relayError = err.Error()
+		a.recomputeStatusLocked()
+		a.mu.Unlock()
+		a.notifyStatusChange()
 		return err
 	}
 
@@ -323,56 +378,85 @@ func (a *App) startRelay() error {
 	return nil
 }
 
-// DisconnectClients disconnects active clients while keeping the active transport running.
+func (a *App) stopLAN() {
+	a.mu.Lock()
+	srv := a.server
+	a.server = nil
+	a.lanRunning = false
+	a.lanConnected = false
+	a.lanDevice = ""
+	a.lanHost = ""
+	a.clearFirewallHintLocked()
+	a.recomputeStatusLocked()
+	a.mu.Unlock()
+	if srv != nil {
+		_ = srv.Close()
+	}
+	a.notifyStatusChange()
+}
+
+func (a *App) stopRelay() {
+	a.mu.Lock()
+	rc := a.relayClient
+	a.relayClient = nil
+	a.relayState = ""
+	a.relayDevice = ""
+	a.relayHost = ""
+	a.relayError = ""
+	a.recomputeStatusLocked()
+	a.mu.Unlock()
+	if rc != nil {
+		_ = rc.Close()
+	}
+	a.notifyStatusChange()
+}
+
+// DisconnectClients disconnects active clients on both LAN and Relay transports.
 func (a *App) DisconnectClients() {
 	a.mu.RLock()
 	srv := a.server
 	rc := a.relayClient
-	port := a.port
-	relayHost := relayclient.RelayHost(config.ResolveRelayURL(a.settings.RelayURL, ""))
 	a.mu.RUnlock()
 
 	if srv != nil {
 		srv.DisconnectClients()
-		a.mu.RLock()
-		changed := a.status.State != "waiting"
-		a.mu.RUnlock()
-		if changed {
-			a.setStatus(ConnectionStatus{
-				State: "waiting",
-				Mode:  config.ModeLAN,
-				Port:  port,
-			})
-		}
-		return
 	}
-
 	if rc != nil {
 		rc.Reconnect()
-		a.setStatus(ConnectionStatus{
-			State: "waiting",
-			Mode:  config.ModeRelay,
-			Host:  relayHost,
-		})
 	}
+	a.mu.Lock()
+	a.lanConnected = false
+	a.lanDevice = ""
+	a.lanHost = ""
+	if rc != nil && a.relayState == string(relayclient.StateConnected) {
+		a.relayState = string(relayclient.StateWaiting)
+		a.relayDevice = ""
+	}
+	a.recomputeStatusLocked()
+	a.mu.Unlock()
+	a.notifyStatusChange()
 }
 
-// StopServer stops whichever transport (LAN server or Relay client) is currently active.
+// StopServer stops both the LAN server and the Relay client.
 func (a *App) StopServer() error {
 	a.mu.Lock()
 	srv := a.server
 	rc := a.relayClient
 	a.server = nil
 	a.relayClient = nil
-	mode := config.NormalizeConnectionMode(a.settings.ConnectionMode)
-	a.status = ConnectionStatus{State: "disconnected", Mode: mode}
+	a.lanRunning = false
+	a.lanConnected = false
+	a.lanDevice = ""
+	a.lanHost = ""
+	a.relayState = ""
+	a.relayDevice = ""
+	a.relayHost = ""
+	a.relayError = ""
 	a.clearFirewallHintLocked()
+	a.recomputeStatusLocked()
 	a.mu.Unlock()
 
-	if a.tray != nil {
-		a.tray.UpdateStatus()
-	}
-	a.notifyUI()
+	a.notifyStatusChange()
 
 	var firstErr error
 	if rc != nil {

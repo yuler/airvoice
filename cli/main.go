@@ -274,13 +274,18 @@ func runLANServer(opts serveOptions) int {
 
 func runRelayServer(opts serveOptions) int {
 	settingsPath := config.Path()
-	s, err := config.EnsureRelayKey(settingsPath)
+	s, err := config.EnsureToken(settingsPath)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error loading settings: %v\n", err)
 		return 1
 	}
+	s, err = config.EnsureRelayKey(settingsPath)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error loading relay key: %v\n", err)
+		return 1
+	}
 
-	relayURL := config.ResolveRelayURL(opts.relayURL, s.RelayURL)
+	relayURL := config.ResolveRelayURLForMode(config.EffectiveRelayMode(s), opts.relayURL, s.RelayURL)
 	if err := relayclient.ValidateRelayURL(relayURL); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		return 1
@@ -302,6 +307,36 @@ func runRelayServer(opts serveOptions) int {
 		hostname = "PC"
 	}
 
+	var (
+		lanSrv  *server.Server
+		lanWS   string
+		lanPort int
+	)
+	preferredPort, allowFallback := resolveLANPort(opts, s.Port)
+	ln, port, listenErr := server.ListenAvailable(preferredPort, allowFallback)
+	if listenErr != nil {
+		if opts.portExplicit {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", listenErr)
+			return 1
+		}
+		fmt.Fprintf(os.Stderr, "  [airvoice] LAN unavailable (%v); continuing in relay-only mode\n", listenErr)
+	} else {
+		lanPort = port
+		lanSrv = server.New(server.Config{
+			Addr:     fmt.Sprintf("0.0.0.0:%d", port),
+			Port:     port,
+			Hostname: hostname,
+			Version:  productVersion(),
+			Paster:   paster,
+		})
+		lanSrv.SetToken(s.Token)
+		if ip, ipErr := pairing.LocalIPv4(); ipErr == nil {
+			lanWS = fmt.Sprintf("ws://%s:%d/ws", ip, port)
+		} else {
+			fmt.Fprintf(os.Stderr, "  [airvoice] LAN IP unavailable (%v); QR will omit LAN endpoint\n", ipErr)
+		}
+	}
+
 	client, err := relayclient.New(relayclient.Config{
 		RelayURL: relayURL,
 		RelayKey: s.RelayKey,
@@ -311,34 +346,73 @@ func runRelayServer(opts serveOptions) int {
 		Paster:   paster,
 	})
 	if err != nil {
+		if ln != nil {
+			_ = ln.Close()
+		}
 		fmt.Fprintf(os.Stderr, "Error initializing relay client: %v\n", err)
 		return 1
 	}
 
-	if _, err := pairing.PrintRelayPairing(relayURL, s.RelayKey, authKey, "", productVersion()); err != nil {
+	if _, err := pairing.PrintDualPairing(relayURL, s.RelayKey, authKey, lanWS, s.Token, "", productVersion()); err != nil {
+		if ln != nil {
+			_ = ln.Close()
+		}
 		fmt.Fprintf(os.Stderr, "Error creating relay pairing session: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(os.Stderr, "  Paste backend: %s\n\n", paster.Name())
+	if lanSrv != nil && lanPort != preferredPort {
+		fmt.Fprintf(os.Stderr, "  [airvoice] port %d is in use, listening on %d instead\n", preferredPort, lanPort)
+	}
+	fmt.Fprintf(os.Stderr, "  Paste backend: %s\n", paster.Name())
+	if lanSrv != nil {
+		fmt.Fprintf(os.Stderr, "  [airvoice] LAN listening on 0.0.0.0:%d (health: /health, ws: /ws)\n\n", lanPort)
+	} else {
+		fmt.Fprintf(os.Stderr, "\n")
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	startUpdateCheck(ctx)
 
+	if lanSrv != nil {
+		go func() {
+			if err := lanSrv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				fmt.Fprintf(os.Stderr, "  [airvoice] LAN server stopped: %v\n", err)
+			}
+		}()
+		go func() {
+			<-ctx.Done()
+			_ = lanSrv.Close()
+		}()
+	}
+
+	currentToken := s.Token
 	currentKey := s.RelayKey
-	go config.WatchCredentials(ctx, settingsPath, time.Second, s.Token, currentKey, func(updated config.Settings) {
+	go config.WatchCredentials(ctx, settingsPath, time.Second, currentToken, currentKey, func(updated config.Settings) {
+		newToken := strings.TrimSpace(updated.Token)
 		newKey := strings.TrimSpace(updated.RelayKey)
-		if newKey == "" || newKey == currentKey {
+		tokenChanged := newToken != "" && newToken != currentToken
+		keyChanged := newKey != "" && newKey != currentKey
+		if !tokenChanged && !keyChanged {
 			return
 		}
-		if err := client.UpdateRelayKey(newKey); err != nil {
-			fmt.Fprintf(os.Stderr, "Error applying refreshed relay key: %v\n", err)
-			return
+		if tokenChanged {
+			currentToken = newToken
+			if lanSrv != nil {
+				lanSrv.SetToken(newToken)
+				lanSrv.DisconnectClients()
+			}
 		}
-		currentKey = newKey
+		if keyChanged {
+			if err := client.UpdateRelayKey(newKey); err != nil {
+				fmt.Fprintf(os.Stderr, "Error applying refreshed relay key: %v\n", err)
+				return
+			}
+			currentKey = newKey
+		}
 		fmt.Fprintf(os.Stderr, "  [airvoice] pairing credentials refreshed\n")
-		if _, err := pairing.PrintRelayPairing(relayURL, newKey, authKey, "", productVersion()); err != nil {
+		if _, err := pairing.PrintDualPairing(relayURL, currentKey, authKey, lanWS, currentToken, "", productVersion()); err != nil {
 			fmt.Fprintf(os.Stderr, "Error reprinting relay pairing: %v\n", err)
 		}
 	})

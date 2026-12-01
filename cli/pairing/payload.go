@@ -29,12 +29,15 @@ func (p *Payload) Marshal() ([]byte, error) {
 }
 
 // PayloadV2 represents the v2 E2E Relay pairing payload embedded in QR codes.
+// When LANWS and Token are both set, the payload is hybrid (LAN + Relay).
 type PayloadV2 struct {
 	Version int    `json:"v"`
 	Mode    string `json:"mode"`
 	WS      string `json:"ws"`
 	Key     string `json:"key"`
 	Auth    string `json:"auth,omitempty"`
+	LANWS   string `json:"lanWs,omitempty"`
+	Token   string `json:"token,omitempty"`
 }
 
 // Marshal serializes PayloadV2 to a JSON byte slice.
@@ -44,15 +47,23 @@ func (p *PayloadV2) Marshal() ([]byte, error) {
 
 // PairingURI encodes this v2 relay payload into an airvoice://pair?... URI.
 func (p *PayloadV2) PairingURI() (string, error) {
-	return BuildPairingURI(p.WS, p.Key, p.Auth)
+	return BuildHybridPairingURI(p.WS, p.Key, p.Auth, p.LANWS, p.Token)
 }
 
 // BuildPairingURI constructs a copyable v2 relay pairing link:
 // airvoice://pair?v=2&mode=relay&ws=...&key=...[&auth=...]
 func BuildPairingURI(wsURL, relayKey, authKey string) (string, error) {
+	return BuildHybridPairingURI(wsURL, relayKey, authKey, "", "")
+}
+
+// BuildHybridPairingURI constructs a copyable v2 pairing link carrying relay
+// credentials and, when both lanWS and token are non-empty, LAN credentials.
+func BuildHybridPairingURI(wsURL, relayKey, authKey, lanWS, token string) (string, error) {
 	wsURL = strings.TrimSpace(wsURL)
 	relayKey = strings.TrimSpace(relayKey)
 	authKey = strings.TrimSpace(authKey)
+	lanWS = strings.TrimSpace(lanWS)
+	token = strings.TrimSpace(token)
 
 	if wsURL == "" {
 		return "", errors.New("pairing: relay ws URL is required")
@@ -70,6 +81,9 @@ func BuildPairingURI(wsURL, relayKey, authKey string) (string, error) {
 	)
 	if authKey != "" {
 		u += "&auth=" + escapeQueryParam(authKey)
+	}
+	if lanWS != "" && token != "" {
+		u += "&lanWs=" + escapeQueryParam(lanWS) + "&token=" + escapeQueryParam(token)
 	}
 	return u, nil
 }
