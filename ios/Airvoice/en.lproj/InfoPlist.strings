@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "Scan the QR code on your computer to pair with Airvoice.";
+"NSLocalNetworkUsageDescription" = "Connect to Airvoice on your computer over the local network to send text.";

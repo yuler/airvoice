@@ -40,9 +40,9 @@
     <key>LSRequiresIPhoneOS</key>
     <true/>
     <key>NSCameraUsageDescription</key>
-    <string>扫描二维码以连接电脑</string>
+    <string>Scan the QR code on your computer to pair with Airvoice.</string>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>通过局域网连接电脑上的 Airvoice 服务并发送文字</string>
+    <string>Connect to Airvoice on your computer over the local network to send text.</string>
     <key>NSAppTransportSecurity</key>
     <dict>
         <key>NSAllowsLocalNetworking</key>

@@ -93,6 +93,10 @@ export const ja: UiDict = {
   'footer.documentation': 'ドキュメント',
   'footer.quickStart': 'クイックスタート',
   'footer.architecture': 'アーキテクチャ',
+  'footer.legal': 'サポートと法務',
+  'footer.support': 'サポート',
+  'footer.privacy': 'プライバシーポリシー',
+  'footer.terms': '利用規約',
 
   'docs.toc.title': 'このページの内容',
   'docs.toc.backToTop': 'トップへ戻る',

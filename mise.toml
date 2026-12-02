@@ -6,6 +6,7 @@ node = "24"
 gum = "0.17"
 swift = { version = "6.3", os = ["macos"] }
 xcodegen = { version = "2.44.1", os = ["macos"] }
+"github:RevylAI/greenlight" = { version = "0.2.0", bin = "greenlight" }
 codex = "latest"
 
 [env]
@@ -104,6 +105,27 @@ run = "rm -rf .build/ios build"
 [tasks."ios:device"]
 description = "Build and install on a physical iOS device (macOS + Xcode)"
 run = "./scripts/ios-device.sh"
+
+[tasks."ios:preflight"]
+description = "Run local App Store preflight scan on ios/ (greenlight)"
+run = "greenlight preflight ios"
+
+[tasks."ios:validate"]
+description = "Validate App Store Connect readiness and IAPs (asc)"
+run = '''
+APP_ID="${ASC_APP_ID:-6838608555}"
+VERSION="${ASC_VERSION:-$(./scripts/resolve-version.sh)}"
+PROFILE_ARGS=()
+if [ -n "${ASC_PROFILE:-}" ]; then
+  PROFILE_ARGS=(--profile "$ASC_PROFILE")
+fi
+asc "${PROFILE_ARGS[@]}" validate --app "$APP_ID" --version "$VERSION" --deep
+asc "${PROFILE_ARGS[@]}" validate iap --app "$APP_ID"
+'''
+
+[tasks."ios:audit"]
+description = "Run both local preflight and App Store Connect validation"
+run = "mise run ios:preflight && mise run ios:validate"
 
 # -- Desktop (MyGo Native UI) --
 

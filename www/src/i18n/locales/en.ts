@@ -93,6 +93,10 @@ export const en: UiDict = {
   'footer.documentation': 'Documentation',
   'footer.quickStart': 'Quick Start',
   'footer.architecture': 'Architecture',
+  'footer.legal': 'Support & Legal',
+  'footer.support': 'Support',
+  'footer.privacy': 'Privacy Policy',
+  'footer.terms': 'Terms of Use',
 
   'docs.toc.title': 'On this page',
   'docs.toc.backToTop': 'Back to top',

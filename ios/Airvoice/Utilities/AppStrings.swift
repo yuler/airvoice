@@ -167,7 +167,9 @@ struct AppStrings: Equatable {
     let appVersionLabel: String
     let systemVersionLabel: String
     let tapToCopyHint: String
-    let openInTestFlightLabel: String
+    let privacyPolicyLabel: String
+    let termsOfUseLabel: String
+    let supportLabel: String
 
     // Multi-host switcher & management
     let savedDevicesLabel: String
@@ -272,6 +274,18 @@ struct AppStrings: Equatable {
             return fallback
         }
         return toastSendFailedGeneric
+    }
+
+    var privacyPolicyURL: URL {
+        URL(string: isChinese ? "https://airvoice.yuler.cc/privacy/" : "https://airvoice.yuler.cc/en/privacy/")!
+    }
+
+    var termsOfUseURL: URL {
+        URL(string: isChinese ? "https://airvoice.yuler.cc/terms/" : "https://airvoice.yuler.cc/en/terms/")!
+    }
+
+    var supportURL: URL {
+        URL(string: isChinese ? "https://airvoice.yuler.cc/support/" : "https://airvoice.yuler.cc/en/support/")!
     }
 
     static func forLanguage(
