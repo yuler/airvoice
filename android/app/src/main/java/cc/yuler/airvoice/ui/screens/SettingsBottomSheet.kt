@@ -352,6 +352,7 @@ fun SettingsBottomSheet(
                             )
                         }
                     }
+                    AppUpdateAboutRows(onToast = ::showLocalToast)
                 }
             }
 

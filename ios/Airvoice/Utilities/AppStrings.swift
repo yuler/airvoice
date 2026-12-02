@@ -167,6 +167,7 @@ struct AppStrings: Equatable {
     let appVersionLabel: String
     let systemVersionLabel: String
     let tapToCopyHint: String
+    let openInTestFlightLabel: String
 
     // Multi-host switcher & management
     let savedDevicesLabel: String

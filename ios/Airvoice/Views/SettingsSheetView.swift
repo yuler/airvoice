@@ -429,6 +429,27 @@ struct SettingsSheetView: View {
                 .padding(.vertical, 12)
             }
             .buttonStyle(.plain)
+
+            if AppDistribution.isTestFlight {
+                sectionDivider
+
+                Button {
+                    AppDistribution.openTestFlight()
+                } label: {
+                    HStack {
+                        Text(strings.openInTestFlightLabel)
+                            .font(.subheadline)
+                            .foregroundStyle(theme.primaryText)
+                        Spacer()
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(theme.secondaryText)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 13)
+                }
+                .buttonStyle(.plain)
+            }
         }
     }
 
