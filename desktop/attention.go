@@ -6,6 +6,11 @@ import (
 	"github.com/egoist/mygo"
 )
 
+const (
+	attentionPulseCycles = 3
+	attentionFrameDelay  = 114 * time.Millisecond
+)
+
 // NoteIncoming pulses the menu-bar icon on every message. The Dock plays the
 // same frames only when the window is not in front.
 func (t *TrayManager) NoteIncoming() {
@@ -55,24 +60,26 @@ func (t *TrayManager) playAttention(gen int, skipDock bool) {
 	if n == 0 {
 		return
 	}
-	for i := 0; i < n; i++ {
-		if !t.pulseLive(gen) {
-			return
-		}
-		if !skipDock {
-			frames, _ = currentDockIcons()
-			if i < len(frames) {
-				_ = mygo.App.Dock.SetIcon(frames[i])
+	for cycle := 0; cycle < attentionPulseCycles; cycle++ {
+		for i := 0; i < n; i++ {
+			if !t.pulseLive(gen) {
+				return
 			}
-		}
-		t.mu.Lock()
-		tr := t.tray
-		t.mu.Unlock()
-		if tr != nil {
-			_ = tr.SetIcon(trayFrames[i], true)
-		}
-		if i != n-1 {
-			time.Sleep(114 * time.Millisecond)
+			if !skipDock {
+				frames, _ = currentDockIcons()
+				if i < len(frames) {
+					_ = mygo.App.Dock.SetIcon(frames[i])
+				}
+			}
+			t.mu.Lock()
+			tr := t.tray
+			t.mu.Unlock()
+			if tr != nil {
+				_ = tr.SetIcon(trayFrames[i], true)
+			}
+			if cycle != attentionPulseCycles-1 || i != n-1 {
+				time.Sleep(attentionFrameDelay)
+			}
 		}
 	}
 	if skipDock || !t.pulseLive(gen) {

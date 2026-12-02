@@ -101,17 +101,21 @@ func TestDockDotStaysPutWhileWaveformStretches(t *testing.T) {
 	}
 }
 
-func TestTrayIconOmitsStatusDot(t *testing.T) {
-	img := decodePlate(t, trayIcon)
-	b := img.Bounds()
+func TestTrayIconDrawsMonochromeDot(t *testing.T) {
+	idle := decodePlate(t, trayIcon)
+	b := idle.Bounds()
 	if b.Dx() != trayCanvasSize || b.Dy() != trayCanvasSize {
 		t.Fatalf("tray icon size = %dx%d, want %dx%d", b.Dx(), b.Dy(), trayCanvasSize, trayCanvasSize)
 	}
-	// Tray is a procedural 72x72 waveform and does not sample logo.png,
-	// so logo status-dot coordinates do not apply. The top-right of the
-	// canvas should stay clear, as in TestDockIconRounded.
-	if _, _, _, a := img.At(b.Max.X-b.Dx()/5, b.Min.Y+b.Dy()/5).RGBA(); a != 0 {
-		t.Fatal("menu-bar icon should not draw the status dot")
+	cx, cy := int(math.Floor(trayDotCenterX)), int(math.Floor(trayDotCenterY))
+	r, g, bl, a := idle.At(cx, cy).RGBA()
+	if a == 0 || r != g || g != bl {
+		t.Fatalf("tray dot center (%d,%d) = rgba(%d,%d,%d,%d), want opaque monochrome", cx, cy, r>>8, g>>8, bl>>8, a>>8)
+	}
+	// The dot stays stationary when the waveform stretches during a pulse.
+	stretched := decodePlate(t, trayFrame(1.18))
+	if _, _, _, sa := stretched.At(cx, cy).RGBA(); sa == 0 {
+		t.Fatalf("tray dot center (%d,%d) disappeared when waveform stretched", cx, cy)
 	}
 }
 
