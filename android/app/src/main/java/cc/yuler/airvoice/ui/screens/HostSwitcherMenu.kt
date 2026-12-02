@@ -64,7 +64,7 @@ internal fun HostSwitcherStatusPill(
                 imageVector = Icons.Default.SwapHoriz,
                 contentDescription = strings.switchDeviceHint,
                 tint = subTextColor,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
             if (shouldBlink) {
@@ -86,7 +86,7 @@ internal fun HostSwitcherStatusPill(
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = label,
-                fontSize = 13.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
                 color = textColor.copy(alpha = 0.85f),
                 maxLines = 1,
@@ -98,9 +98,10 @@ internal fun HostSwitcherStatusPill(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = transportBadgeText,
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = if (isRelayTransport) AppColors.accent else subTextColor,
+                    softWrap = false,
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
                         .background(chipBackgroundColor())

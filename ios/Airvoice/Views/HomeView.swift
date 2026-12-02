@@ -243,41 +243,44 @@ struct HomeView: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "arrow.left.arrow.right")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundColor(theme.secondaryText)
 
                     statusIndicator
 
                     Text(statusText)
-                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                        .font(.system(size: 15, weight: .medium, design: .rounded))
                         .foregroundColor(theme.primaryText.opacity(0.85))
                         .lineLimit(1)
+                        .truncationMode(.tail)
+                        .layoutPriority(0)
 
                     if let badgeText = transportBadgeText {
                         Text(badgeText)
-                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
                             .foregroundColor(isRelayTransport ? theme.accent : theme.secondaryText)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background(theme.chipBackground)
                             .clipShape(RoundedRectangle(cornerRadius: 6))
+                            .fixedSize(horizontal: true, vertical: false)
+                            .layoutPriority(1)
                     }
                 }
                 .padding(.vertical, 4)
                 .contentShape(Rectangle())
             }
             .accessibilityLabel(strings.switchDeviceHint)
-
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             HStack(spacing: 8) {
                 Button {
                     showScanner = true
                 } label: {
                     Image(systemName: "qrcode.viewfinder")
-                        .font(.system(size: 15, weight: .bold))
+                        .font(.system(size: 17, weight: .bold))
                         .foregroundColor(theme.primaryText)
-                        .frame(width: 34, height: 34)
+                        .frame(width: 36, height: 36)
                         .background(theme.chipBackground)
                         .clipShape(Circle())
                 }
@@ -286,9 +289,9 @@ struct HomeView: View {
                     showSettings = true
                 } label: {
                     Image(systemName: "gearshape.fill")
-                        .font(.system(size: 15, weight: .bold))
+                        .font(.system(size: 17, weight: .bold))
                         .foregroundColor(theme.primaryText)
-                        .frame(width: 34, height: 34)
+                        .frame(width: 36, height: 36)
                         .background(theme.chipBackground)
                         .clipShape(Circle())
                 }
@@ -340,10 +343,6 @@ struct HomeView: View {
     }
 
     private var transportBadgeText: String? {
-        // Connected header shows device name only — hide LAN/Relay badge.
-        if connection.state == .connected {
-            return nil
-        }
         switch connection.activeTransport {
         case .none:
             return nil

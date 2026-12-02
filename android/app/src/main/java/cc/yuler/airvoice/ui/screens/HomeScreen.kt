@@ -173,10 +173,7 @@ fun HomeScreen(
                     ConnectionStatus.Disconnected -> strings.statusDisconnected
                 }
 
-                // Connected header shows device name only — hide LAN/Relay badge.
-                val transportBadgeText = if (status is ConnectionStatus.Connected) {
-                    null
-                } else when (activeTransport) {
+                val transportBadgeText = when (activeTransport) {
                     is ActiveTransport.Lan -> strings.badgeLan
                     is ActiveTransport.Relay -> strings.badgeRelayE2E
                     ActiveTransport.None -> null
@@ -204,10 +201,10 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.width(8.dp))
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // QR scanner button — 34dp to match shortcut key height
+                    // QR scanner button — slightly above shortcut key height (34dp)
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(36.dp)
                             .clip(CircleShape)
                             .background(chipBackgroundColor())
                             .clickable(onClick = onScanQr),
@@ -217,14 +214,14 @@ fun HomeScreen(
                             imageVector = Icons.Default.PhotoCamera,
                             contentDescription = strings.cdScanQr,
                             tint = textColor,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
 
                     // Settings button
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(36.dp)
                             .clip(CircleShape)
                             .background(chipBackgroundColor())
                             .clickable {
@@ -238,7 +235,7 @@ fun HomeScreen(
                             imageVector = Icons.Default.Settings,
                             contentDescription = strings.cdSettings,
                             tint = textColor,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
