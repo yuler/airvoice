@@ -1,5 +1,7 @@
 package cc.yuler.airvoice.ui.screens
 
+// Top-left status bar host switcher dropdown lives in HostSwitcherMenu.kt.
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.core.Animatable
@@ -17,7 +19,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
@@ -33,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cc.yuler.airvoice.services.ActiveTransport
@@ -57,6 +63,9 @@ fun HomeScreen(
     val inFlight by viewModel.autoSendController.inFlight.collectAsState()
     val sendTimedOut by viewModel.sendTimedOut.collectAsState()
     val settings by viewModel.settings.collectAsState()
+    val pairedHosts by viewModel.pairedHosts.collectAsState()
+    val activeHostId by viewModel.activeHostId.collectAsState()
+    val activeHost by viewModel.pairedHost.collectAsState()
 
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -141,9 +150,10 @@ fun HomeScreen(
                     ConnectionStatus.Disconnected -> AppColors.statusBarDisconnected
                 }
                 val isRelayTransport = activeTransport is ActiveTransport.Relay
+                val activeCustomName = activeHost?.name?.trim()?.takeIf { it.isNotEmpty() }
                 val label = when (status) {
                     is ConnectionStatus.Connected -> strings.statusConnected(
-                        (status as ConnectionStatus.Connected).host,
+                        activeCustomName ?: (status as ConnectionStatus.Connected).host,
                         isRelay = isRelayTransport
                     )
                     is ConnectionStatus.Connecting -> strings.statusConnecting
@@ -152,50 +162,32 @@ fun HomeScreen(
                     ConnectionStatus.Disconnected -> strings.statusDisconnected
                 }
 
-                if (shouldBlinkStatusDot) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .scale(breathScale)
-                            .clip(CircleShape)
-                            .background(dotColor.copy(alpha = breathAlpha))
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(dotColor)
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = label,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = textColor.copy(alpha = 0.8f)
-                )
-
                 val transportBadgeText = when (activeTransport) {
                     is ActiveTransport.Lan -> strings.badgeLan
                     is ActiveTransport.Relay -> strings.badgeRelayE2E
                     ActiveTransport.None -> null
                 }
-                if (transportBadgeText != null) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = transportBadgeText,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = if (isRelayTransport) AppColors.accent else subTextColor,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(chipBackgroundColor())
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
-                }
 
-                Spacer(modifier = Modifier.weight(1f))
+                HostSwitcherStatusPill(
+                    label = label,
+                    dotColor = dotColor,
+                    shouldBlink = shouldBlinkStatusDot,
+                    breathAlpha = breathAlpha,
+                    breathScale = breathScale,
+                    transportBadgeText = transportBadgeText,
+                    isRelayTransport = isRelayTransport,
+                    pairedHosts = pairedHosts,
+                    activeHostId = activeHostId,
+                    onSelectHost = { viewModel.switchHost(it) },
+                    onScanNewDevice = {
+                        suppressNextImeSend = true
+                        keyboardController?.hide()
+                        onScanQr()
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+
+                Spacer(modifier = Modifier.width(8.dp))
 
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     // QR scanner button

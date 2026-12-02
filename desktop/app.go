@@ -62,6 +62,7 @@ type App struct {
 	relayClient    *relayclient.Client
 	history        *HistoryStore
 	paster         paste.Paster
+	hostID         string
 	token          string
 	relayKey       string
 	port           int
@@ -227,6 +228,7 @@ func (a *App) GetPairingLink() (string, error) {
 	a.mu.RLock()
 	relayMode := resolveDesktopRelayMode(a.settings)
 	port := a.port
+	hostID := a.hostID
 	token := a.token
 	relayURL := a.resolvedRelayURL(relayMode, a.settings.RelayURL)
 	relayAuthKey := ""
@@ -235,6 +237,7 @@ func (a *App) GetPairingLink() (string, error) {
 	}
 	a.mu.RUnlock()
 
+	hostName := getLocalHostname()
 	if relayMode != config.RelayModeOff {
 		relayKey, err := a.ensureRelayKey()
 		if err != nil {
@@ -244,7 +247,7 @@ func (a *App) GetPairingLink() (string, error) {
 		if ip, ipErr := pairing.LocalIPv4(); ipErr == nil && port > 0 && token != "" {
 			lanWS = fmt.Sprintf("ws://%s:%d/ws", ip, port)
 		}
-		return pairing.BuildHybridPairingURI(relayURL, relayKey, relayAuthKey, lanWS, token)
+		return pairing.BuildHybridPairingURIWithIdentity(relayURL, relayKey, relayAuthKey, lanWS, token, hostID, hostName)
 	}
 
 	ip, err := pairing.LocalIPv4()
@@ -256,6 +259,8 @@ func (a *App) GetPairingLink() (string, error) {
 		Version: pairing.VersionLAN,
 		WS:      fmt.Sprintf("ws://%s:%d/ws", ip, port),
 		Token:   token,
+		ID:      hostID,
+		Name:    hostName,
 	}
 	payloadBytes, err := payload.Marshal()
 	if err != nil {
@@ -279,6 +284,7 @@ func (a *App) qrCode() (*qr.Code, error) {
 	a.mu.RLock()
 	relayMode := resolveDesktopRelayMode(a.settings)
 	port := a.port
+	hostID := a.hostID
 	token := a.token
 	relayURL := a.resolvedRelayURL(relayMode, a.settings.RelayURL)
 	relayAuthKey := ""
@@ -287,6 +293,7 @@ func (a *App) qrCode() (*qr.Code, error) {
 	}
 	a.mu.RUnlock()
 
+	hostName := getLocalHostname()
 	var payloadBytes []byte
 	var err error
 
@@ -301,6 +308,8 @@ func (a *App) qrCode() (*qr.Code, error) {
 			WS:      relayURL,
 			Key:     relayKey,
 			Auth:    relayAuthKey,
+			ID:      hostID,
+			Name:    hostName,
 		}
 		if ip, ipErr := pairing.LocalIPv4(); ipErr == nil && port > 0 && token != "" {
 			payload.LANWS = fmt.Sprintf("ws://%s:%d/ws", ip, port)
@@ -316,6 +325,8 @@ func (a *App) qrCode() (*qr.Code, error) {
 			Version: pairing.VersionLAN,
 			WS:      fmt.Sprintf("ws://%s:%d/ws", ip, port),
 			Token:   token,
+			ID:      hostID,
+			Name:    hostName,
 		}
 		payloadBytes, err = payload.Marshal()
 	}
@@ -416,6 +427,7 @@ func (a *App) loadSettings() error {
 		Theme:          config.NormalizeTheme(s.Theme),
 		LastRelayMode:  lastRelayMode,
 	}
+	a.hostID = s.HostID
 	a.token = s.Token
 	a.relayKey = s.RelayKey
 	a.port = port

@@ -284,6 +284,9 @@ extension ConnectionManager {
             state = .connected
             let trimmedHost = msg.host?.trimmingCharacters(in: .whitespacesAndNewlines)
             hostName = (trimmedHost?.isEmpty == false) ? trimmedHost : nil
+            if let discovered = hostName {
+                recordDiscoveredHostName(discovered)
+            }
         case "ack":
             if let id = msg.id {
                 onAck?(id, msg.ok ?? false, msg.message)

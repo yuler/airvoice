@@ -65,8 +65,10 @@ struct HomeView: View {
                 settings: settings,
                 connection: connection,
                 theme: theme,
-                onDisconnectAndClear: {
-                    viewModel.disconnectAndClear(connection: connection, autoSend: autoSend, showToast: false)
+                onSwitchHost: { hostId in
+                    autoSend.resetLastAcked()
+                    viewModel.sendTimedOut = false
+                    connection.switchHost(id: hostId)
                 },
                 onSettingsReset: {
                     syncSettingsToControllers()
@@ -160,22 +162,59 @@ struct HomeView: View {
 
     private var statusBar: some View {
         HStack(spacing: 8) {
-            statusIndicator
+            Menu {
+                ForEach(connection.pairedHosts) { host in
+                    let isSelected = (host.id == connection.activeHostId)
+                    let capability = strings.capabilityLabel(hasLAN: host.hasLAN, hasRelay: host.hasRelay)
+                    Button {
+                        autoSend.resetLastAcked()
+                        viewModel.sendTimedOut = false
+                        connection.switchHost(id: host.id)
+                    } label: {
+                        if isSelected {
+                            Label("\(host.displayName) · \(capability)", systemImage: "checkmark")
+                        } else {
+                            Text("\(host.displayName) · \(capability)")
+                        }
+                    }
+                }
 
-            Text(statusText)
-                .font(.system(size: 13, weight: .medium, design: .rounded))
-                .foregroundColor(theme.primaryText.opacity(0.8))
-                .lineLimit(1)
+                if !connection.pairedHosts.isEmpty {
+                    Divider()
+                }
 
-            if let badgeText = transportBadgeText {
-                Text(badgeText)
-                    .font(.system(size: 10, weight: .semibold, design: .rounded))
-                    .foregroundColor(isRelayTransport ? theme.accent : theme.secondaryText)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(theme.chipBackground)
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                Button {
+                    showScanner = true
+                } label: {
+                    Label(strings.scanNewDevice, systemImage: "qrcode.viewfinder")
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    statusIndicator
+
+                    Text(statusText)
+                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                        .foregroundColor(theme.primaryText.opacity(0.85))
+                        .lineLimit(1)
+
+                    if let badgeText = transportBadgeText {
+                        Text(badgeText)
+                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                            .foregroundColor(isRelayTransport ? theme.accent : theme.secondaryText)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(theme.chipBackground)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                    }
+
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundColor(theme.secondaryText)
+                }
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
             }
+            .accessibilityLabel(strings.switchDeviceHint)
 
             Spacer()
 
@@ -285,7 +324,10 @@ struct HomeView: View {
         case .disconnected: return strings.statusDisconnected
         case .connecting: return strings.statusConnecting
         case .waitingForHost: return strings.statusWaitingForHost
-        case .connected: return strings.statusConnected(connection.hostName, isRelay: isRelayTransport)
+        case .connected:
+            let customName = connection.pairedHost?.name?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let resolved = (customName?.isEmpty == false) ? customName : connection.hostName
+            return strings.statusConnected(resolved, isRelay: isRelayTransport)
         case .error: return strings.statusError
         }
     }

@@ -136,11 +136,38 @@ struct AppStrings: Equatable {
     let systemVersionLabel: String
     let tapToCopyHint: String
 
+    // Multi-host switcher & management
+    let savedDevicesLabel: String
+    let scanNewDevice: String
+    let switchDeviceHint: String
+    let renameDeviceTitle: String
+    let renameDevicePlaceholder: String
+    let save: String
+    let rename: String
+    let delete: String
+    let deleteDeviceConfirmTitle: String
+    let deleteDeviceConfirmBodyTemplate: String
+    let toastDeviceRemoved: String
+    let toastDeviceRenamed: String
+    let capabilityLAN: String
+    let capabilityRelay: String
+    let capabilityLANRelay: String
+
     func statusConnected(_ host: String?, isRelay: Bool = false) -> String {
         let trimmed = host?.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedHost = (trimmed?.isEmpty == false) ? trimmed! : defaultHostName
         let prefix = isRelay ? statusConnectedE2EPrefix : statusConnectedPrefix
         return "\(prefix): \(resolvedHost)"
+    }
+
+    func deleteDeviceConfirmBody(_ name: String) -> String {
+        deleteDeviceConfirmBodyTemplate.replacingOccurrences(of: "%NAME%", with: name)
+    }
+
+    func capabilityLabel(hasLAN: Bool, hasRelay: Bool) -> String {
+        if hasLAN && hasRelay { return capabilityLANRelay }
+        if hasRelay { return capabilityRelay }
+        return capabilityLAN
     }
 
     func transportRelayDetail(_ host: String) -> String {
@@ -248,13 +275,13 @@ struct AppStrings: Equatable {
         sectionConnection: "连接与数据",
         sectionAbout: "关于",
         themeLabel: "主题",
-        themeSystem: "跟随系统",
+        themeSystem: "自动",
         themeLight: "浅色",
         themeDark: "深色",
         languageLabel: "语言",
-        languageSystem: "跟随系统",
-        languageZh: "简体中文",
-        languageEn: "English",
+        languageSystem: "自动",
+        languageZh: "中文",
+        languageEn: "EN",
         autoSendLabel: "自动发送",
         autoSendDelayLabel: "停顿延迟",
         hapticFeedbackLabel: "发送震动反馈",
@@ -274,7 +301,22 @@ struct AppStrings: Equatable {
         resetConfirmAction: "恢复默认",
         appVersionLabel: "应用版本",
         systemVersionLabel: "系统版本",
-        tapToCopyHint: "点击复制版本信息"
+        tapToCopyHint: "点击复制版本信息",
+        savedDevicesLabel: "已保存设备",
+        scanNewDevice: "扫码添加新设备",
+        switchDeviceHint: "切换设备",
+        renameDeviceTitle: "重命名设备",
+        renameDevicePlaceholder: "输入设备名称",
+        save: "保存",
+        rename: "重命名",
+        delete: "删除",
+        deleteDeviceConfirmTitle: "删除设备",
+        deleteDeviceConfirmBodyTemplate: "确定删除「%NAME%」？删除后需重新扫码配对。",
+        toastDeviceRemoved: "已删除设备",
+        toastDeviceRenamed: "已重命名设备",
+        capabilityLAN: "LAN",
+        capabilityRelay: "Relay",
+        capabilityLANRelay: "LAN · Relay"
     )
 
     static let en = AppStrings(
@@ -344,13 +386,13 @@ struct AppStrings: Equatable {
         sectionConnection: "Connection & Data",
         sectionAbout: "About",
         themeLabel: "Theme",
-        themeSystem: "System",
+        themeSystem: "Auto",
         themeLight: "Light",
         themeDark: "Dark",
         languageLabel: "Language",
-        languageSystem: "System",
-        languageZh: "简体中文",
-        languageEn: "English",
+        languageSystem: "Auto",
+        languageZh: "中文",
+        languageEn: "EN",
         autoSendLabel: "Auto-send",
         autoSendDelayLabel: "Pause delay",
         hapticFeedbackLabel: "Haptic feedback",
@@ -370,6 +412,21 @@ struct AppStrings: Equatable {
         resetConfirmAction: "Reset",
         appVersionLabel: "App version",
         systemVersionLabel: "System version",
-        tapToCopyHint: "Tap to copy version info"
+        tapToCopyHint: "Tap to copy version info",
+        savedDevicesLabel: "Saved devices",
+        scanNewDevice: "Scan new device",
+        switchDeviceHint: "Switch device",
+        renameDeviceTitle: "Rename device",
+        renameDevicePlaceholder: "Enter device name",
+        save: "Save",
+        rename: "Rename",
+        delete: "Delete",
+        deleteDeviceConfirmTitle: "Delete device",
+        deleteDeviceConfirmBodyTemplate: "Remove \"%NAME%\"? You will need to scan its QR code again.",
+        toastDeviceRemoved: "Device removed",
+        toastDeviceRenamed: "Device renamed",
+        capabilityLAN: "LAN",
+        capabilityRelay: "Relay",
+        capabilityLANRelay: "LAN · Relay"
     )
 }

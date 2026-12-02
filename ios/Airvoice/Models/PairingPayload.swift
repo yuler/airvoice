@@ -62,6 +62,8 @@ struct ValidatedPairing: Equatable {
     let host: String
     let isLocal: Bool
     let isSecure: Bool
+    let explicitHostId: String?
+    let hostName: String?
 
     /// Whether the user must explicitly confirm before connecting.
     var needsConfirmation: Bool {
@@ -95,8 +97,10 @@ struct PairingPayload: Codable, Equatable {
     let key: String?
     let auth: String?
     let lanWs: String?
+    let id: String?
+    let name: String?
 
-    init(v: Int = 1, ws: String, token: String) {
+    init(v: Int = 1, ws: String, token: String, id: String? = nil, name: String? = nil) {
         self.v = v
         self.mode = nil
         self.ws = ws
@@ -104,6 +108,8 @@ struct PairingPayload: Codable, Equatable {
         self.key = nil
         self.auth = nil
         self.lanWs = nil
+        self.id = id
+        self.name = name
     }
 
     init(
@@ -113,7 +119,9 @@ struct PairingPayload: Codable, Equatable {
         token: String? = nil,
         key: String? = nil,
         auth: String? = nil,
-        lanWs: String? = nil
+        lanWs: String? = nil,
+        id: String? = nil,
+        name: String? = nil
     ) {
         self.v = v
         self.mode = mode
@@ -122,6 +130,8 @@ struct PairingPayload: Codable, Equatable {
         self.key = key
         self.auth = auth
         self.lanWs = lanWs
+        self.id = id
+        self.name = name
     }
 
     static func decode(from string: String) throws -> PairingPayload {
@@ -166,7 +176,13 @@ struct PairingPayload: Codable, Equatable {
         }
 
         if version == 1 {
-            return PairingPayload(v: 1, ws: ws, token: params["token"] ?? "")
+            return PairingPayload(
+                v: 1,
+                ws: ws,
+                token: params["token"] ?? "",
+                id: params["id"],
+                name: params["name"]
+            )
         }
 
         return PairingPayload(
@@ -176,7 +192,9 @@ struct PairingPayload: Codable, Equatable {
             token: params["token"],
             key: params["key"],
             auth: params["auth"],
-            lanWs: params["lanWs"]
+            lanWs: params["lanWs"],
+            id: params["id"],
+            name: params["name"]
         )
     }
 
@@ -205,6 +223,11 @@ struct PairingPayload: Codable, Equatable {
             isLocal: endpoint.isLocal,
             isSecure: endpoint.isSecure
         )
+        let trimmedId = id?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let explicitId = (trimmedId?.isEmpty == false) ? trimmedId : nil
+        let trimmedName = name?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedName = (trimmedName?.isEmpty == false) ? trimmedName : nil
+
         return ValidatedPairing(
             payload: self,
             lanChannel: lan,
@@ -212,7 +235,9 @@ struct PairingPayload: Codable, Equatable {
             url: endpoint.url,
             host: endpoint.host,
             isLocal: endpoint.isLocal,
-            isSecure: endpoint.isSecure
+            isSecure: endpoint.isSecure,
+            explicitHostId: explicitId,
+            hostName: resolvedName
         )
     }
 
@@ -256,6 +281,11 @@ struct PairingPayload: Codable, Equatable {
             )
         }
 
+        let trimmedId = id?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let explicitId = (trimmedId?.isEmpty == false) ? trimmedId : nil
+        let trimmedName = name?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedName = (trimmedName?.isEmpty == false) ? trimmedName : nil
+
         return ValidatedPairing(
             payload: self,
             lanChannel: lan,
@@ -263,7 +293,9 @@ struct PairingPayload: Codable, Equatable {
             url: relayEndpoint.url,
             host: relayEndpoint.host,
             isLocal: relayEndpoint.isLocal,
-            isSecure: relayEndpoint.isSecure
+            isSecure: relayEndpoint.isSecure,
+            explicitHostId: explicitId,
+            hostName: resolvedName
         )
     }
 

@@ -65,23 +65,71 @@ final class RelayConnectionTests: XCTestCase {
 
         XCTAssertEqual(manager1.pairedHost?.lan?.ws, "ws://192.168.1.5:7654/ws")
         XCTAssertEqual(manager1.pairedHost?.relay?.ws, "wss://relay-airvoice.yuler.cc/ws")
-        XCTAssertEqual(tokenStore.storedToken, "lan-secret-token")
-        XCTAssertEqual(tokenStore.secrets[PairingStore.relayKeyAccount], key)
-        XCTAssertEqual(tokenStore.secrets[PairingStore.relayAuthKeyAccount], "relay-secret-auth")
+        let hostId = try XCTUnwrap(manager1.activeHostId)
+        XCTAssertEqual(tokenStore.secrets[PairingStore.lanTokenAccount(for: hostId)], "lan-secret-token")
+        XCTAssertEqual(tokenStore.secrets[PairingStore.relayKeyAccount(for: hostId)], key)
+        XCTAssertEqual(tokenStore.secrets[PairingStore.relayAuthKeyAccount(for: hostId)], "relay-secret-auth")
 
-        if let metaData = defaults.data(forKey: ConnectionManager.savedMetadataKey),
-           let metaString = String(data: metaData, encoding: .utf8) {
-            XCTAssertFalse(metaString.contains("lan-secret-token"))
-            XCTAssertFalse(metaString.contains(key))
-            XCTAssertFalse(metaString.contains("relay-secret-auth"))
+        if let regData = defaults.data(forKey: PairingStore.savedHostsRegistryKey),
+           let regString = String(data: regData, encoding: .utf8) {
+            XCTAssertFalse(regString.contains("lan-secret-token"))
+            XCTAssertFalse(regString.contains(key))
+            XCTAssertFalse(regString.contains("relay-secret-auth"))
         } else {
-            XCTFail("Expected paired host metadata in UserDefaults")
+            XCTFail("Expected paired host registry metadata in UserDefaults")
         }
 
         let manager2 = ConnectionManager(userDefaults: defaults, tokenStore: tokenStore, startWiFiMonitor: false)
         XCTAssertEqual(manager2.pairedHost?.lan?.token, "lan-secret-token")
         XCTAssertEqual(manager2.pairedHost?.relay?.relayKey, key)
         XCTAssertEqual(manager2.pairedHost?.relay?.authKey, "relay-secret-auth")
+    }
+
+    func testMultiHostSwitchRenameRemoveAndUpgradeToRelay() throws {
+        let key = "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA"
+        let manager = ConnectionManager(userDefaults: defaults, tokenStore: tokenStore, startWiFiMonitor: false)
+        manager.connectHandlerForTesting = { _ in }
+
+        let pc1Lan = PairingPayload(v: 1, ws: "ws://192.168.1.10:7654/ws", token: "tok-1", id: "pc-1", name: "Work Mac")
+        let pc2Lan = PairingPayload(v: 1, ws: "ws://192.168.1.20:7654/ws", token: "tok-2", id: "pc-2", name: "Home PC")
+
+        manager.connect(payload: pc1Lan)
+        manager.connect(payload: pc2Lan)
+
+        XCTAssertEqual(manager.pairedHosts.count, 2)
+        XCTAssertEqual(manager.activeHostId, "pc-2")
+        XCTAssertEqual(manager.pairedHost?.displayName, "Home PC")
+
+        // Switch back to pc-1 and rename it.
+        manager.switchHost(id: "pc-1")
+        XCTAssertEqual(manager.activeHostId, "pc-1")
+        manager.renameHost(id: "pc-1", to: "Studio Mac")
+        XCTAssertEqual(manager.pairedHost?.displayName, "Studio Mac")
+
+        // Upgrade pc-1 with Relay while preserving its custom name.
+        let pc1Hybrid = PairingPayload(
+            v: 2,
+            mode: "relay",
+            ws: "wss://relay-airvoice.yuler.cc/ws",
+            token: "tok-1-new",
+            key: key,
+            lanWs: "ws://192.168.1.10:7654/ws",
+            id: "pc-1",
+            name: "Work Mac"
+        )
+        manager.connect(payload: pc1Hybrid)
+        XCTAssertEqual(manager.pairedHosts.count, 2)
+        XCTAssertEqual(manager.pairedHost?.id, "pc-1")
+        XCTAssertEqual(manager.pairedHost?.displayName, "Studio Mac")
+        XCTAssertTrue(manager.pairedHost?.hasRelay ?? false)
+        XCTAssertTrue(manager.pairedHost?.hasLAN ?? false)
+
+        // Remove active host disconnects and keeps pc-2 intact.
+        manager.removeHost(id: "pc-1")
+        XCTAssertEqual(manager.pairedHosts.count, 1)
+        XCTAssertNil(manager.activeHostId)
+        XCTAssertEqual(manager.state, .disconnected)
+        XCTAssertEqual(manager.pairedHosts.first?.id, "pc-2")
     }
 
     func testRelayRequestHeadersAndOfficialVsCustomRelayConfirmation() throws {

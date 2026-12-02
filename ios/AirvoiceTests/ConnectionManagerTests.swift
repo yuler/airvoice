@@ -64,7 +64,7 @@ final class ConnectionManagerTests: XCTestCase {
         PairingPayload(v: 1, ws: ws, token: token)
     }
 
-    func testConnectPersistsPayloadAcrossInstancesUsingTokenStore() {
+    func testConnectPersistsPayloadAcrossInstancesUsingTokenStore() throws {
         let payload = makePayload(token: "persisted-token")
         let manager1 = ConnectionManager(userDefaults: defaults, tokenStore: tokenStore)
         var connectedPayloads: [PairingPayload] = []
@@ -74,15 +74,16 @@ final class ConnectionManagerTests: XCTestCase {
         XCTAssertEqual(connectedPayloads, [payload])
         XCTAssertEqual(manager1.lastPayload, payload)
         XCTAssertTrue(manager1.canReconnect)
-        XCTAssertEqual(tokenStore.storedToken, "persisted-token")
+        let hostId = try XCTUnwrap(manager1.activeHostId)
+        XCTAssertEqual(tokenStore.secrets[PairingStore.lanTokenAccount(for: hostId)], "persisted-token")
 
         // Token must NOT be stored in plaintext UserDefaults.
         XCTAssertNil(defaults.data(forKey: ConnectionManager.savedPayloadKey))
-        if let metaData = defaults.data(forKey: ConnectionManager.savedMetadataKey),
-           let metaString = String(data: metaData, encoding: .utf8) {
-            XCTAssertFalse(metaString.contains("persisted-token"))
+        if let regData = defaults.data(forKey: PairingStore.savedHostsRegistryKey),
+           let regString = String(data: regData, encoding: .utf8) {
+            XCTAssertFalse(regString.contains("persisted-token"))
         } else {
-            XCTFail("Expected pairing metadata to be saved in UserDefaults")
+            XCTFail("Expected pairing registry metadata to be saved in UserDefaults")
         }
 
         // Simulate cold app restart with a fresh ConnectionManager backed by the same stores.
@@ -105,7 +106,8 @@ final class ConnectionManagerTests: XCTestCase {
 
         let manager = ConnectionManager(userDefaults: defaults, tokenStore: tokenStore)
         XCTAssertEqual(manager.lastPayload, legacy)
-        XCTAssertEqual(tokenStore.storedToken, "legacy-secret-token")
+        let hostId = try XCTUnwrap(manager.activeHostId)
+        XCTAssertEqual(tokenStore.secrets[PairingStore.lanTokenAccount(for: hostId)], "legacy-secret-token")
         XCTAssertNil(defaults.data(forKey: ConnectionManager.savedPayloadKey))
     }
 

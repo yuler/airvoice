@@ -7,6 +7,7 @@ import cc.yuler.airvoice.models.AppLanguage
 import cc.yuler.airvoice.models.AppSettings
 import cc.yuler.airvoice.models.LanChannel
 import cc.yuler.airvoice.models.PairedHost
+import cc.yuler.airvoice.models.PairedHostRegistry
 import cc.yuler.airvoice.models.RelayChannel
 import cc.yuler.airvoice.models.ThemeMode
 import kotlinx.coroutines.flow.first
@@ -178,5 +179,56 @@ class StorageManagerTest {
         assertEquals("ws://192.168.1.8:7654/ws", migrated?.lan?.ws)
         assertEquals("legacy-tok", migrated?.lan?.token)
         assertNull(migrated?.relay)
+    }
+
+    @Test
+    fun testMultiHostRegistryUpsertSwitchRenameRemoveAndPersistence() = runBlocking {
+        val relayKey = "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA"
+        val pc1Lan = PairedHost(
+            id = "pc-1",
+            name = "Work Mac",
+            lan = LanChannel(ws = "ws://192.168.1.10:7654/ws", token = "tok-1")
+        )
+        val pc2Lan = PairedHost(
+            id = "pc-2",
+            name = "Home PC",
+            lan = LanChannel(ws = "ws://192.168.1.20:7654/ws", token = "tok-2")
+        )
+
+        var registry = PairedHostRegistry()
+            .upsert(pc1Lan, hasExplicitId = true)
+            .upsert(pc2Lan, hasExplicitId = true)
+
+        assertEquals(2, registry.hosts.size)
+        assertEquals("pc-2", registry.activeHostId)
+
+        // Rename pc-1 and upgrade it to LAN+Relay; custom name must be preserved.
+        registry = registry
+            .select("pc-1")
+            .rename("pc-1", "Studio Mac")
+            .upsert(
+                PairedHost(
+                    id = "pc-1",
+                    name = "Work Mac",
+                    lan = LanChannel(ws = "ws://192.168.1.10:7654/ws", token = "tok-1-new"),
+                    relay = RelayChannel(ws = "wss://relay-airvoice.yuler.cc/ws", relayKey = relayKey)
+                ),
+                hasExplicitId = true
+            )
+
+        assertEquals(2, registry.hosts.size)
+        assertEquals("pc-1", registry.activeHostId)
+        assertEquals("Studio Mac", registry.activeHost?.displayName)
+        assertEquals(true, registry.activeHost?.hasRelay)
+        assertEquals(true, registry.activeHost?.hasLan)
+
+        storageManager.savePairedHostRegistry(registry)
+        val loaded = storageManager.readPairedHostRegistryAndMigrateLegacy()
+        assertEquals(registry, loaded)
+
+        val afterRemove = loaded.remove("pc-1")
+        assertEquals(1, afterRemove.hosts.size)
+        assertNull(afterRemove.activeHostId)
+        assertEquals("pc-2", afterRemove.hosts.first().id)
     }
 }

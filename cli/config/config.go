@@ -27,6 +27,7 @@ const (
 
 // Settings is the on-disk ~/.airvoice/settings.json document.
 type Settings struct {
+	HostID         string `json:"hostId,omitempty"`
 	Token          string `json:"token,omitempty"`
 	RelayKey       string `json:"relayKey,omitempty"`
 	Port           int    `json:"port,omitempty"`
@@ -179,19 +180,29 @@ func Load(path string) (Settings, error) {
 	return s, nil
 }
 
-// EnsureToken returns persisted settings, minting and writing a token if needed.
+// EnsureToken returns persisted settings, minting and writing a token and hostId if needed.
 func EnsureToken(path string) (Settings, error) {
 	s, err := Load(path)
 	if err != nil {
 		return Settings{}, err
 	}
+	changed := false
 	if strings.TrimSpace(s.Token) != "" {
 		s.Token = strings.TrimSpace(s.Token)
-		return s, nil
+	} else {
+		s.Token = uuid.NewString()
+		changed = true
 	}
-	s.Token = uuid.NewString()
-	if err := writeFile(path, s); err != nil {
-		return Settings{}, err
+	if strings.TrimSpace(s.HostID) != "" {
+		s.HostID = strings.TrimSpace(s.HostID)
+	} else {
+		s.HostID = uuid.NewString()
+		changed = true
+	}
+	if changed {
+		if err := writeFile(path, s); err != nil {
+			return Settings{}, err
+		}
 	}
 	return s, nil
 }
@@ -246,6 +257,12 @@ func Save(path string, incoming Settings) error {
 	existing, err := Load(path)
 	if err != nil {
 		return err
+	}
+	if strings.TrimSpace(incoming.HostID) == "" {
+		incoming.HostID = existing.HostID
+	}
+	if strings.TrimSpace(incoming.HostID) == "" {
+		incoming.HostID = uuid.NewString()
 	}
 	if strings.TrimSpace(incoming.Token) == "" {
 		incoming.Token = existing.Token

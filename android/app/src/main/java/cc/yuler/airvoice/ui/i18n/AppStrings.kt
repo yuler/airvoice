@@ -102,7 +102,23 @@ data class AppStrings(
     val resetConfirmAction: String,
     val appVersionLabel: String,
     val systemVersionLabel: String,
-    val tapToCopyHint: String
+    val tapToCopyHint: String,
+    // Multi-host switcher & management
+    val savedDevicesLabel: String,
+    val scanNewDevice: String,
+    val switchDeviceHint: String,
+    val renameDeviceTitle: String,
+    val renameDevicePlaceholder: String,
+    val save: String,
+    val rename: String,
+    val delete: String,
+    val deleteDeviceConfirmTitle: String,
+    val deleteDeviceConfirmBodyTemplate: String,
+    val toastDeviceRemoved: String,
+    val toastDeviceRenamed: String,
+    val capabilityLan: String,
+    val capabilityRelay: String,
+    val capabilityLanRelay: String
 ) {
     fun statusConnected(host: String?, isRelay: Boolean = false): String {
         val name = host?.takeIf { it.isNotBlank() } ?: defaultHostName
@@ -111,6 +127,15 @@ data class AppStrings(
         } else {
             "$statusConnectedPrefix: $name"
         }
+    }
+
+    fun deleteDeviceConfirmBody(name: String): String =
+        deleteDeviceConfirmBodyTemplate.replace("%NAME%", name)
+
+    fun capabilityLabel(hasLan: Boolean, hasRelay: Boolean): String = when {
+        hasLan && hasRelay -> capabilityLanRelay
+        hasRelay -> capabilityRelay
+        else -> capabilityLan
     }
 
     fun remoteAlertBody(host: String): String = remoteAlertBodyTemplate.replace("%HOST%", host)
@@ -191,13 +216,13 @@ val ZhStrings = AppStrings(
     sectionConnection = "连接与数据",
     sectionAbout = "关于",
     themeLabel = "主题",
-    themeSystem = "跟随系统",
+    themeSystem = "自动",
     themeLight = "浅色",
     themeDark = "深色",
     languageLabel = "语言",
-    languageSystem = "跟随系统",
-    languageZh = "简体中文",
-    languageEn = "English",
+    languageSystem = "自动",
+    languageZh = "中文",
+    languageEn = "EN",
     autoSendLabel = "自动发送",
     autoSendDelayLabel = "停顿延迟",
     hapticFeedbackLabel = "发送震动反馈",
@@ -217,7 +242,22 @@ val ZhStrings = AppStrings(
     resetConfirmAction = "恢复默认",
     appVersionLabel = "应用版本",
     systemVersionLabel = "系统版本",
-    tapToCopyHint = "点击复制版本信息"
+    tapToCopyHint = "点击复制版本信息",
+    savedDevicesLabel = "已保存设备",
+    scanNewDevice = "扫码添加新设备",
+    switchDeviceHint = "切换设备",
+    renameDeviceTitle = "重命名设备",
+    renameDevicePlaceholder = "输入设备名称",
+    save = "保存",
+    rename = "重命名",
+    delete = "删除",
+    deleteDeviceConfirmTitle = "删除设备",
+    deleteDeviceConfirmBodyTemplate = "确定删除「%NAME%」？删除后需重新扫码配对。",
+    toastDeviceRemoved = "已删除设备",
+    toastDeviceRenamed = "已重命名设备",
+    capabilityLan = "LAN",
+    capabilityRelay = "Relay",
+    capabilityLanRelay = "LAN · Relay"
 )
 
 val EnStrings = AppStrings(
@@ -284,13 +324,13 @@ val EnStrings = AppStrings(
     sectionConnection = "Connection & Data",
     sectionAbout = "About",
     themeLabel = "Theme",
-    themeSystem = "System",
+    themeSystem = "Auto",
     themeLight = "Light",
     themeDark = "Dark",
     languageLabel = "Language",
-    languageSystem = "System",
-    languageZh = "简体中文",
-    languageEn = "English",
+    languageSystem = "Auto",
+    languageZh = "中文",
+    languageEn = "EN",
     autoSendLabel = "Auto-send",
     autoSendDelayLabel = "Pause delay",
     hapticFeedbackLabel = "Haptic feedback",
@@ -310,7 +350,22 @@ val EnStrings = AppStrings(
     resetConfirmAction = "Reset",
     appVersionLabel = "App version",
     systemVersionLabel = "System version",
-    tapToCopyHint = "Tap to copy version info"
+    tapToCopyHint = "Tap to copy version info",
+    savedDevicesLabel = "Saved devices",
+    scanNewDevice = "Scan new device",
+    switchDeviceHint = "Switch device",
+    renameDeviceTitle = "Rename device",
+    renameDevicePlaceholder = "Enter device name",
+    save = "Save",
+    rename = "Rename",
+    delete = "Delete",
+    deleteDeviceConfirmTitle = "Delete device",
+    deleteDeviceConfirmBodyTemplate = "Remove \"%NAME%\"? You will need to scan its QR code again.",
+    toastDeviceRemoved = "Device removed",
+    toastDeviceRenamed = "Device renamed",
+    capabilityLan = "LAN",
+    capabilityRelay = "Relay",
+    capabilityLanRelay = "LAN · Relay"
 )
 
 fun stringsFor(language: AppLanguage, locale: Locale = Locale.getDefault()): AppStrings =
