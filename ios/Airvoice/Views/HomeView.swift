@@ -474,8 +474,7 @@ struct HomeView: View {
     // MARK: - Helpers
 
     private func switchToHost(_ hostId: String) {
-        viewModel.clearSendStateOnHostChange(autoSend: autoSend, resetLastAcked: true)
-        connection.switchHost(id: hostId)
+        viewModel.switchToHost(hostId, connection: connection, autoSend: autoSend)
     }
 
     private func removePairedHost(_ hostId: String) {

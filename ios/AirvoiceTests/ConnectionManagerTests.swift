@@ -495,8 +495,7 @@ final class ConnectionManagerTests: XCTestCase {
         let pendingKeyId = sentKeys[0].0
         viewModel.toastMessage = nil
 
-        viewModel.clearSendStateOnHostChange(autoSend: autoSend, resetLastAcked: true)
-        manager.switchHost(id: "pc-1")
+        viewModel.switchToHost("pc-1", connection: manager, autoSend: autoSend)
 
         XCTAssertEqual(manager.activeHostId, "pc-1")
         XCTAssertNil(manager.hostName)
@@ -540,5 +539,68 @@ final class ConnectionManagerTests: XCTestCase {
 
         try? await Task.sleep(nanoseconds: 400_000_000)
         XCTAssertEqual(sentMessages.count, 2)
+    }
+
+    func testTappingConnectedCurrentHostDoesNotClearSendState() async {
+        let settings = AppSettings(userDefaults: defaults)
+        settings.language = .en
+        let manager = ConnectionManager(userDefaults: defaults, tokenStore: tokenStore, startWiFiMonitor: false)
+        manager.connectHandlerForTesting = { _ in }
+        var sentMessages: [(String, String)] = []
+        manager.sendTextHandlerForTesting = { id, content in
+            sentMessages.append((id, content))
+            return true
+        }
+        var sentKeys: [(String, String, [String])] = []
+        manager.sendKeyHandlerForTesting = { id, key, modifiers in
+            sentKeys.append((id, key, modifiers))
+            return true
+        }
+
+        let autoSend = AutoSendController()
+        autoSend.autoSendDelay = 0.2
+        let viewModel = HomeViewModel(settings: settings)
+        viewModel.wire(connection: manager, autoSend: autoSend)
+
+        let pc1 = PairingPayload(v: 1, ws: "ws://192.168.1.10:7654/ws", token: "tok-1", id: "pc-1", name: "Work Mac")
+        let pc2 = PairingPayload(v: 1, ws: "ws://192.168.1.20:7654/ws", token: "tok-2", id: "pc-2", name: "Home PC")
+        manager.connect(payload: pc1)
+        manager.connect(payload: pc2)
+        manager.processIncomingText("""
+        {"type":"hello","host":"Home PC","os":"darwin","capabilities":["key"]}
+        """)
+        XCTAssertEqual(manager.activeHostId, "pc-2")
+        XCTAssertEqual(manager.state, .connected)
+
+        viewModel.text = "hello"
+        viewModel.manualSend(connection: manager, autoSend: autoSend)
+        XCTAssertEqual(sentMessages.count, 1)
+        XCTAssertTrue(autoSend.inFlight)
+        viewModel.sendTimedOut = true
+        autoSend.markAcked("already-sent")
+        autoSend.textDidChange("hello")
+        XCTAssertTrue(autoSend.countdownActive)
+        viewModel.sendKey(ShortcutKey(key: "enter"), connection: manager)
+        XCTAssertEqual(sentKeys.count, 1)
+        let pendingKeyId = sentKeys[0].0
+        viewModel.toastMessage = nil
+
+        viewModel.switchToHost("pc-2", connection: manager, autoSend: autoSend)
+
+        XCTAssertEqual(manager.activeHostId, "pc-2")
+        XCTAssertEqual(manager.state, .connected)
+        XCTAssertEqual(manager.hostName, "Home PC")
+        XCTAssertTrue(autoSend.inFlight)
+        XCTAssertTrue(autoSend.countdownActive)
+        XCTAssertTrue(viewModel.sendTimedOut)
+        autoSend.clearInFlight()
+        // lastAcked must stay so the same text is not re-sent.
+        XCTAssertFalse(autoSend.attemptSend("already-sent"))
+        XCTAssertEqual(sentMessages.count, 1)
+
+        // Pending key IDs must still be honored.
+        manager.onAck?(pendingKeyId, false, "invalid_key", "bad key")
+        try? await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertNotNil(viewModel.toastMessage)
     }
 }

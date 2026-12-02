@@ -178,6 +178,17 @@ final class HomeViewModel: ObservableObject {
         }
     }
 
+    /// Clear and switch only when the target is not the current host, or the
+    /// current host is already disconnected. Matches Settings / Android so
+    /// tapping the connected current host does not cancel in-flight work.
+    func switchToHost(_ hostId: String, connection: ConnectionManager, autoSend: AutoSendController) {
+        if hostId == connection.activeHostId && connection.state != .disconnected {
+            return
+        }
+        clearSendStateOnHostChange(autoSend: autoSend, resetLastAcked: true)
+        connection.switchHost(id: hostId)
+    }
+
     func disconnectAndClear(
         connection: ConnectionManager,
         autoSend: AutoSendController,
