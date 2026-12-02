@@ -172,7 +172,7 @@ class ConnectionManager: ObservableObject {
         isPaused = false
         activeTransport = .none
         state = .connecting
-        hostName = nil
+        resetHostInfo()
         connectHost(target)
     }
 

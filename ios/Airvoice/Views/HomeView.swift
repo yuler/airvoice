@@ -92,9 +92,10 @@ struct HomeView: View {
                 shortcutStore: shortcutStore,
                 theme: theme,
                 onSwitchHost: { hostId in
-                    autoSend.resetLastAcked()
-                    viewModel.sendTimedOut = false
-                    connection.switchHost(id: hostId)
+                    switchToHost(hostId)
+                },
+                onRemoveHost: { hostId in
+                    removePairedHost(hostId)
                 },
                 onSettingsReset: {
                     syncSettingsToControllers()
@@ -208,9 +209,7 @@ struct HomeView: View {
                     let isSelected = (host.id == connection.activeHostId)
                     let capability = strings.capabilityLabel(hasLAN: host.hasLAN, hasRelay: host.hasRelay)
                     Button {
-                        autoSend.resetLastAcked()
-                        viewModel.sendTimedOut = false
-                        connection.switchHost(id: host.id)
+                        switchToHost(host.id)
                     } label: {
                         if isSelected {
                             Label("\(host.displayName) · \(capability)", systemImage: "checkmark")
@@ -473,6 +472,18 @@ struct HomeView: View {
     }
 
     // MARK: - Helpers
+
+    private func switchToHost(_ hostId: String) {
+        viewModel.clearSendStateOnHostChange(autoSend: autoSend, resetLastAcked: true)
+        connection.switchHost(id: hostId)
+    }
+
+    private func removePairedHost(_ hostId: String) {
+        if connection.activeHostId == hostId {
+            viewModel.clearSendStateOnHostChange(autoSend: autoSend, resetLastAcked: false)
+        }
+        connection.removeHost(id: hostId)
+    }
 
     private func syncSettingsToControllers() {
         autoSend.setAutoSendEnabled(settings.autoSendEnabled)

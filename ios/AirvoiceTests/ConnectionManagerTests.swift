@@ -446,4 +446,99 @@ final class ConnectionManagerTests: XCTestCase {
         viewModel.flushPendingAutoSend(connection: manager, autoSend: autoSend)
         XCTAssertTrue(sentMessages.isEmpty)
     }
+
+    func testSwitchHostAndActiveHostRemovalClearSendStateAndResetHostInfo() async {
+        let settings = AppSettings(userDefaults: defaults)
+        settings.language = .en
+        let manager = ConnectionManager(userDefaults: defaults, tokenStore: tokenStore, startWiFiMonitor: false)
+        manager.connectHandlerForTesting = { _ in }
+        var sentMessages: [(String, String)] = []
+        manager.sendTextHandlerForTesting = { id, content in
+            sentMessages.append((id, content))
+            return true
+        }
+        var sentKeys: [(String, String, [String])] = []
+        manager.sendKeyHandlerForTesting = { id, key, modifiers in
+            sentKeys.append((id, key, modifiers))
+            return true
+        }
+
+        let autoSend = AutoSendController()
+        autoSend.autoSendDelay = 0.2
+        let viewModel = HomeViewModel(settings: settings)
+        viewModel.wire(connection: manager, autoSend: autoSend)
+
+        let pc1 = PairingPayload(v: 1, ws: "ws://192.168.1.10:7654/ws", token: "tok-1", id: "pc-1", name: "Work Mac")
+        let pc2 = PairingPayload(v: 1, ws: "ws://192.168.1.20:7654/ws", token: "tok-2", id: "pc-2", name: "Home PC")
+        manager.connect(payload: pc1)
+        manager.connect(payload: pc2)
+        XCTAssertEqual(manager.activeHostId, "pc-2")
+
+        manager.processIncomingText("""
+        {"type":"hello","host":"Home PC","os":"darwin","capabilities":["key"]}
+        """)
+        XCTAssertEqual(manager.hostName, "Home PC")
+        XCTAssertEqual(manager.hostOS, .macos)
+        XCTAssertTrue(manager.hostSupportsKey)
+
+        // In-flight send, timeout flag, countdown, pending key, and lastAcked from the current host.
+        viewModel.text = "hello"
+        viewModel.manualSend(connection: manager, autoSend: autoSend)
+        XCTAssertEqual(sentMessages.count, 1)
+        XCTAssertTrue(autoSend.inFlight)
+        viewModel.sendTimedOut = true
+        autoSend.markAcked("already-sent")
+        autoSend.textDidChange("hello")
+        XCTAssertTrue(autoSend.countdownActive)
+        viewModel.sendKey(ShortcutKey(key: "enter"), connection: manager)
+        XCTAssertEqual(sentKeys.count, 1)
+        let pendingKeyId = sentKeys[0].0
+        viewModel.toastMessage = nil
+
+        viewModel.clearSendStateOnHostChange(autoSend: autoSend, resetLastAcked: true)
+        manager.switchHost(id: "pc-1")
+
+        XCTAssertEqual(manager.activeHostId, "pc-1")
+        XCTAssertNil(manager.hostName)
+        XCTAssertNil(manager.hostOS)
+        XCTAssertFalse(manager.hostSupportsKey)
+        XCTAssertFalse(autoSend.inFlight)
+        XCTAssertFalse(autoSend.countdownActive)
+        XCTAssertFalse(viewModel.sendTimedOut)
+
+        // Cancelled countdown must not paste to the next host.
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        XCTAssertEqual(sentMessages.count, 1)
+
+        // lastAcked was reset, so the same text can be sent to the new host.
+        manager.processIncomingText("""
+        {"type":"hello","host":"Work Mac","os":"linux","capabilities":["key"]}
+        """)
+        XCTAssertTrue(autoSend.attemptSend("already-sent"))
+        XCTAssertEqual(sentMessages.count, 2)
+
+        // Stale key ACK from the previous host must not surface after cleanup.
+        manager.onAck?(pendingKeyId, false, "invalid_key", "bad key")
+        try? await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertNil(viewModel.toastMessage)
+
+        // Deleting the active host also clears send state and host info.
+        autoSend.clearInFlight()
+        viewModel.sendTimedOut = true
+        autoSend.textDidChange("hello")
+        XCTAssertTrue(autoSend.countdownActive)
+        viewModel.clearSendStateOnHostChange(autoSend: autoSend, resetLastAcked: false)
+        manager.removeHost(id: "pc-1")
+
+        XCTAssertEqual(manager.state, .disconnected)
+        XCTAssertNil(manager.hostName)
+        XCTAssertNil(manager.hostOS)
+        XCTAssertFalse(manager.hostSupportsKey)
+        XCTAssertFalse(autoSend.inFlight)
+        XCTAssertFalse(autoSend.countdownActive)
+        XCTAssertFalse(viewModel.sendTimedOut)
+
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        XCTAssertEqual(sentMessages.count, 2)
+    }
 }

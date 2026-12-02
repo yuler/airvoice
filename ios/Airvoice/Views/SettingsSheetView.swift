@@ -7,6 +7,7 @@ struct SettingsSheetView: View {
     @ObservedObject var shortcutStore: ShortcutStore = .shared
     let theme: AppTheme
     let onSwitchHost: (String) -> Void
+    let onRemoveHost: (String) -> Void
     let onSettingsReset: () -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -89,7 +90,7 @@ struct SettingsSheetView: View {
                     deletingHost = nil
                 }
                 Button(strings.delete, role: .destructive) {
-                    connection.removeHost(id: target.id)
+                    onRemoveHost(target.id)
                     deletingHost = nil
                     showLocalToast(strings.toastDeviceRemoved)
                 }
