@@ -40,6 +40,12 @@ val hasReleaseSigning = listOf(
     releaseKeyPassword
 ).all { !it.isNullOrBlank() }
 
+// Robolectric 4.11.1 defaults to preinstrumented android-all for API 34 (SDK U).
+val robolectricAndroidAll by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+}
+
 android {
     namespace = "cc.yuler.airvoice"
     compileSdk = 34
@@ -138,4 +144,22 @@ dependencies {
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     testImplementation("org.robolectric:robolectric:4.11.1")
     testImplementation("androidx.test:core:1.5.0")
+    // Prefetch via Gradle cache instead of Robolectric's runtime HTTP fetcher.
+    robolectricAndroidAll("org.robolectric:android-all-instrumented:14-robolectric-10818077-i4")
+}
+
+// Sync the SDK jar into a flat dir and point Robolectric at it so tests never
+// call MavenArtifactFetcher over HTTP (flaky on CI cold/miss paths).
+val robolectricJarsDir = layout.buildDirectory.dir("robolectric-jars")
+val syncRobolectricJars by tasks.registering(Sync::class) {
+    from(robolectricAndroidAll)
+    into(robolectricJarsDir)
+}
+
+tasks.withType<Test>().configureEach {
+    dependsOn(syncRobolectricJars)
+    systemProperty(
+        "robolectric.dependency.dir",
+        robolectricJarsDir.get().asFile.absolutePath
+    )
 }
