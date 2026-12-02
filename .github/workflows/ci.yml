@@ -67,7 +67,9 @@ jobs:
           p2=$!
           GOOS=linux GOARCH=arm64 go build -o /dev/null ./cmd/airvoice-relay &
           p3=$!
-          wait "$p1" "$p2" "$p3"
+          wait "$p1"
+          wait "$p2"
+          wait "$p3"
 
   desktop:
     name: Desktop Test & Build
@@ -99,7 +101,9 @@ jobs:
           p2=$!
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -X main.version=${VERSION}" -o desktop/build/bin/Airvoice-windows.exe ./desktop &
           p3=$!
-          wait "$p1" "$p2" "$p3"
+          wait "$p1"
+          wait "$p2"
+          wait "$p3"
 
   android-test:
     name: Android Test & Build

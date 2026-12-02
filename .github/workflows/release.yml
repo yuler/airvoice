@@ -130,7 +130,8 @@ jobs:
             -o dist/airvoice-relay-linux-arm64 ./cmd/airvoice-relay &
           p2=$!
 
-          wait "$p1" "$p2"
+          wait "$p1"
+          wait "$p2"
 
       - name: Generate checksums
         run: |

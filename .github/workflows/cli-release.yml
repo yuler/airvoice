@@ -84,7 +84,11 @@ jobs:
           GOOS=windows GOARCH=amd64 go build -ldflags "-s -w -X main.version=${APP_VERSION}" -o dist/airvoice-cli-windows-amd64.exe ./cli &
           p5=$!
 
-          wait "$p1" "$p2" "$p3" "$p4" "$p5"
+          wait "$p1"
+          wait "$p2"
+          wait "$p3"
+          wait "$p4"
+          wait "$p5"
 
       - name: Generate checksums
         run: |
