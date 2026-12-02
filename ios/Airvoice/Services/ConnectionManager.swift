@@ -24,6 +24,8 @@ class ConnectionManager: ObservableObject {
 
     @Published var state: ConnectionState = .disconnected
     @Published var hostName: String? = nil
+    @Published var hostOS: ShortcutOS? = nil
+    @Published var hostSupportsKey: Bool = false
     @Published var activeTransport: ActiveTransport = .none
     @Published private(set) var pairedHosts: [PairedHost] = []
     @Published private(set) var activeHostId: String? = nil
@@ -33,7 +35,7 @@ class ConnectionManager: ObservableObject {
 
     var lastPayload: PairingPayload? { pairedHost?.pairingPayload }
 
-    var onAck: ((String, Bool, String?) -> Void)?
+    var onAck: ((String, Bool, String?, String?) -> Void)?
     var onTransportError: ((String) -> Void)?
     var onRelayError: ((String, String?) -> Void)?
     var onAuthExpired: (() -> Void)?
@@ -68,6 +70,7 @@ class ConnectionManager: ObservableObject {
     /// Test hooks to intercept actual socket creation/sends/probes; nil uses URLSession.
     var connectHandlerForTesting: ((PairingPayload) -> Void)?
     var sendTextHandlerForTesting: ((String, String) -> Bool)?
+    var sendKeyHandlerForTesting: ((String, String, [String]) -> Bool)?
     var lanProbeHandlerForTesting: ((URL, String) async -> Bool)?
 
     init(
@@ -99,6 +102,12 @@ class ConnectionManager: ObservableObject {
         }
     }
 
+    func resetHostInfo() {
+        hostName = nil
+        hostOS = nil
+        hostSupportsKey = false
+    }
+
     /// Auto-connect using the previously saved pairing on app launch.
     func connectSavedIfAvailable() {
         guard state == .disconnected, let host = pairedHost else { return }
@@ -106,7 +115,7 @@ class ConnectionManager: ObservableObject {
         isDisconnecting = false
         isPaused = false
         state = .connecting
-        hostName = nil
+        resetHostInfo()
         connectHost(host)
     }
 
@@ -141,7 +150,7 @@ class ConnectionManager: ObservableObject {
         isDisconnecting = false
         isPaused = false
         state = .connecting
-        hostName = nil
+        resetHostInfo()
 
         connectHost(activeHost)
     }
@@ -208,7 +217,7 @@ class ConnectionManager: ObservableObject {
         cancelReconnectTimer()
         isDisconnecting = false
         state = .connecting
-        hostName = nil
+        resetHostInfo()
 
         connectHost(host)
     }
@@ -241,7 +250,7 @@ class ConnectionManager: ObservableObject {
         cancelActiveSocket()
         activeTransport = .none
         state = .disconnected
-        hostName = nil
+        resetHostInfo()
     }
 
     func clearStoredPayload() {
@@ -265,15 +274,28 @@ class ConnectionManager: ObservableObject {
             guard state == .connected else { return false }
             return handler(id, content)
         }
-        guard state == .connected, let task = webSocketTask else {
-            return false
-        }
-
         let outbound = OutboundText(
             id: id,
             content: content,
             ts: Int(Date().timeIntervalSince1970)
         )
+        return sendEncryptedOrPlaintext(outbound)
+    }
+
+    @discardableResult
+    func sendKey(id: String, key: String, modifiers: [String]) -> Bool {
+        if let handler = sendKeyHandlerForTesting {
+            guard state == .connected else { return false }
+            return handler(id, key, modifiers)
+        }
+        let outbound = OutboundKey(id: id, key: key, modifiers: modifiers)
+        return sendEncryptedOrPlaintext(outbound)
+    }
+
+    private func sendEncryptedOrPlaintext<T: Encodable>(_ outbound: T) -> Bool {
+        guard state == .connected, let task = webSocketTask else {
+            return false
+        }
 
         do {
             let plaintext = try JSONEncoder().encode(outbound)
@@ -368,7 +390,7 @@ class ConnectionManager: ObservableObject {
         if case .relay = connectingMode { wasRelay = true } else if case .relay = activeTransport { wasRelay = true } else { wasRelay = false }
 
         cancelActiveSocket()
-        hostName = nil
+        resetHostInfo()
         activeTransport = .none
 
         // Fast fallback from LAN to Relay when both channels exist.
@@ -418,7 +440,7 @@ class ConnectionManager: ObservableObject {
         if case .relay = connectingMode { wasRelay = true } else if case .relay = activeTransport { wasRelay = true } else { wasRelay = false }
 
         cancelActiveSocket()
-        hostName = nil
+        resetHostInfo()
         activeTransport = .none
 
         if let fallbackRelay, !wasRelay {

@@ -14,6 +14,9 @@ final class HomeViewModel: ObservableObject {
     /// Maps in-flight message IDs to the content actually sent (for dedup after ack).
     private var pendingSendContent: [String: String] = [:]
     private var pendingSendMsgId: String?
+    /// Tracks in-flight key event IDs separately from text sends so rapid taps never
+    /// block on or interfere with AutoSendController.
+    private var pendingKeyIds: Set<String> = []
     /// Auto-send queued while WebSocket hello handshake is still in progress.
     private var pendingAutoSendText: String?
     /// Details of the current in-flight send, used to auto-retry a failed auto-send
@@ -41,10 +44,10 @@ final class HomeViewModel: ObservableObject {
             )
         }
 
-        connection.onAck = { [weak self, weak connection, weak autoSend] id, ok, errMsg in
+        connection.onAck = { [weak self, weak connection, weak autoSend] id, ok, code, errMsg in
             Task { @MainActor in
                 guard let self, let connection, let autoSend else { return }
-                self.handleAck(id: id, ok: ok, errMsg: errMsg, connection: connection, autoSend: autoSend)
+                self.handleAck(id: id, ok: ok, code: code, errMsg: errMsg, connection: connection, autoSend: autoSend)
             }
         }
 
@@ -112,6 +115,28 @@ final class HomeViewModel: ObservableObject {
         autoSend.sendNow(text, force: true)
     }
 
+    func sendKey(_ shortcut: ShortcutKey, connection: ConnectionManager) {
+        let strings = settings.strings
+        guard connection.state == .connected else {
+            showToast(strings.toastConnectFirst, isError: true)
+            return
+        }
+        guard connection.hostSupportsKey else {
+            showToast(strings.toastHostKeyUnsupported, isError: true)
+            return
+        }
+        if pendingKeyIds.count >= 128 {
+            pendingKeyIds.removeAll()
+        }
+        let msgId = UUID().uuidString
+        pendingKeyIds.insert(msgId)
+        guard connection.sendKey(id: msgId, key: shortcut.key, modifiers: shortcut.modifiers) else {
+            pendingKeyIds.remove(msgId)
+            showToast(strings.toastSendFailedNotConnected, isError: true)
+            return
+        }
+    }
+
     /// Stop waiting on the in-flight send so the user can keep editing immediately.
     func cancelSend(autoSend: AutoSendController) {
         let hadPendingRetry = retryTask != nil
@@ -141,6 +166,7 @@ final class HomeViewModel: ObservableObject {
         if let msgId = pendingSendMsgId {
             clearPendingSend(msgId: msgId)
         }
+        pendingKeyIds.removeAll()
         pendingAutoSendText = nil
         inFlightContent = nil
         inFlightIsRetry = false
@@ -239,6 +265,7 @@ final class HomeViewModel: ObservableObject {
         if let msgId = pendingSendMsgId {
             clearPendingSend(msgId: msgId)
         }
+        pendingKeyIds.removeAll()
         autoSend.clearInFlight()
         inFlightContent = nil
         inFlightIsRetry = false
@@ -258,6 +285,7 @@ final class HomeViewModel: ObservableObject {
         if let msgId = pendingSendMsgId {
             clearPendingSend(msgId: msgId)
         }
+        pendingKeyIds.removeAll()
         pendingAutoSendText = nil
         autoSend.clearInFlight()
         inFlightContent = nil
@@ -294,10 +322,19 @@ final class HomeViewModel: ObservableObject {
     private func handleAck(
         id: String,
         ok: Bool,
+        code: String?,
         errMsg: String?,
         connection: ConnectionManager,
         autoSend: AutoSendController
     ) {
+        if pendingKeyIds.remove(id) != nil {
+            if !ok {
+                let localized = settings.strings.ackErrorMessage(code: code, fallbackMessage: errMsg)
+                showToast(localized, isError: true)
+            }
+            return
+        }
+
         // Ignore stale, duplicate, or unknown ACKs (e.g. after timeout or user cancel)
         // so they never cancel an active send's timeout, clear newly typed text, or
         // release a newer in-flight lock.
@@ -332,9 +369,11 @@ final class HomeViewModel: ObservableObject {
 
             // The desktop's first paste right after (re)connecting can transiently
             // fail. Auto-retry an auto-send once before surfacing the error so the
-            // user doesn't have to manually re-send.
+            // user doesn't have to manually re-send. Permission errors won't resolve
+            // on an immediate retry, so surface them right away.
+            let isPermissionError = AppStrings.isAccessibilityPermissionError(code: code, message: errMsg)
             let retryContent = inFlightContent ?? sentContent
-            let shouldRetry = (inFlightTrigger == .auto) && !inFlightIsRetry
+            let shouldRetry = (inFlightTrigger == .auto) && !inFlightIsRetry && !isPermissionError
             inFlightContent = nil
 
             if shouldRetry,
@@ -359,7 +398,8 @@ final class HomeViewModel: ObservableObject {
                 }
             } else {
                 inFlightIsRetry = false
-                showToast(errMsg ?? settings.strings.toastSendFailedGeneric, isError: true)
+                let localized = settings.strings.ackErrorMessage(code: code, fallbackMessage: errMsg)
+                showToast(localized, isError: true)
             }
         }
     }

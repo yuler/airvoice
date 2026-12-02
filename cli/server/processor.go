@@ -2,6 +2,8 @@ package server
 
 import (
 	"errors"
+	"runtime"
+	"strings"
 	"sync"
 	"time"
 
@@ -14,6 +16,7 @@ import (
 type ProcessorConfig struct {
 	Hostname         string
 	Version          string
+	OS               string
 	Paster           paste.Paster
 	PasteMu          *sync.Mutex
 	MaxPendingPastes int
@@ -23,10 +26,11 @@ type ProcessorConfig struct {
 	Now              func() time.Time
 }
 
-// MessageProcessor handles inbound hello/text/ping protocol messages with a
-// bounded paste queue and serialized paster access.
+// MessageProcessor handles inbound hello/text/key/ping protocol messages with a
+// bounded action queue and serialized paster access.
 type MessageProcessor struct {
 	cfg        ProcessorConfig
+	os         string
 	pasteMu    *sync.Mutex
 	now        func() time.Time
 	pasteSem   chan struct{}
@@ -52,9 +56,14 @@ func NewMessageProcessor(cfg ProcessorConfig) *MessageProcessor {
 	if nowFn == nil {
 		nowFn = time.Now
 	}
+	hostOS := cfg.OS
+	if hostOS == "" {
+		hostOS = runtime.GOOS
+	}
 
 	p := &MessageProcessor{
 		cfg:        cfg,
+		os:         hostOS,
 		pasteMu:    pasteMu,
 		now:        nowFn,
 		pasteSem:   make(chan struct{}, maxPending),
@@ -64,7 +73,12 @@ func NewMessageProcessor(cfg ProcessorConfig) *MessageProcessor {
 
 	go func() {
 		for inbound := range p.pasteQueue {
-			p.processText(inbound)
+			switch inbound.Type {
+			case "key":
+				p.processKey(inbound)
+			default:
+				p.processText(inbound)
+			}
 			<-p.pasteSem
 		}
 	}()
@@ -106,16 +120,18 @@ func (p *MessageProcessor) HandleInbound(inbound protocol.Inbound) error {
 			p.cfg.OnHello(inbound.Device, inbound.App)
 		}
 		outbound := protocol.Outbound{
-			Type:    "hello",
-			Host:    p.cfg.Hostname,
-			Version: p.cfg.Version,
-			TS:      p.now().Unix(),
+			Type:         "hello",
+			Host:         p.cfg.Hostname,
+			Version:      p.cfg.Version,
+			OS:           p.os,
+			Capabilities: p.capabilities(),
+			TS:           p.now().Unix(),
 		}
 		if err := p.writeOutbound(outbound); err != nil {
 			logStatus("write error: %v", err)
 			return err
 		}
-		logStatus("hello reply host=%s version=%s", outbound.Host, outbound.Version)
+		logStatus("hello reply host=%s version=%s os=%s", outbound.Host, outbound.Version, outbound.OS)
 		return nil
 
 	case "text":
@@ -129,7 +145,30 @@ func (p *MessageProcessor) HandleInbound(inbound protocol.Inbound) error {
 				Type:    "ack",
 				ID:      inbound.ID,
 				OK:      false,
+				Code:    protocol.ErrCodeQueueFull,
 				Message: "too many pending paste requests",
+			}
+			if err := p.writeOutbound(outbound); err != nil {
+				logStatus("write error: %v", err)
+				return err
+			}
+			logStatus("ack fail id=%s message=%s", outbound.ID, outbound.Message)
+		}
+		return nil
+
+	case "key":
+		logStatus("key id=%s key=%q mods=%s", inbound.ID, inbound.Key, strings.Join(inbound.Modifiers, "+"))
+		enqueued, closed := p.enqueueText(inbound)
+		if closed {
+			return nil
+		}
+		if !enqueued {
+			outbound := protocol.Outbound{
+				Type:    "ack",
+				ID:      inbound.ID,
+				OK:      false,
+				Code:    protocol.ErrCodeQueueFull,
+				Message: "too many pending key requests",
 			}
 			if err := p.writeOutbound(outbound); err != nil {
 				logStatus("write error: %v", err)
@@ -170,11 +209,90 @@ func (p *MessageProcessor) enqueueText(inbound protocol.Inbound) (enqueued bool,
 	}
 }
 
+func (p *MessageProcessor) capabilities() []string {
+	if _, ok := p.cfg.Paster.(paste.KeySender); ok {
+		return []string{"key"}
+	}
+	return nil
+}
+
 func (p *MessageProcessor) writeOutbound(outbound protocol.Outbound) error {
 	if p.cfg.WriteOutbound == nil {
 		return nil
 	}
 	return p.cfg.WriteOutbound(outbound)
+}
+
+func (p *MessageProcessor) processKey(inbound protocol.Inbound) {
+	select {
+	case <-p.done:
+		return
+	default:
+	}
+
+	combo := paste.KeyCombo{
+		Key:       inbound.Key,
+		Modifiers: inbound.Modifiers,
+	}
+
+	var outbound protocol.Outbound
+	var err error
+	var errCode string
+	method := "none"
+
+	if valErr := paste.ValidateKeyCombo(combo); valErr != nil {
+		err = valErr
+		errCode = protocol.ErrCodeInvalidKey
+	} else if p.cfg.Paster == nil {
+		err = errors.New("paster not initialized")
+		errCode = protocol.ErrCodePasterUnavailable
+	} else if ks, ok := p.cfg.Paster.(paste.KeySender); !ok {
+		method = p.cfg.Paster.Name()
+		err = errors.New("key input not supported by paster")
+		errCode = protocol.ErrCodePasterUnavailable
+	} else {
+		method = p.cfg.Paster.Name()
+		p.pasteMu.Lock()
+		err = ks.SendKey(combo)
+		p.pasteMu.Unlock()
+		if paste.IsKeystrokePermissionError(err) {
+			errCode = protocol.ErrCodeAccessibilityPermission
+		}
+	}
+
+	if err != nil {
+		logStatus("key failed id=%s method=%s: %v", inbound.ID, method, err)
+		outbound = protocol.Outbound{
+			Type:    "ack",
+			ID:      inbound.ID,
+			OK:      false,
+			Code:    errCode,
+			Message: err.Error(),
+		}
+	} else {
+		logStatus("key ok id=%s method=%s", inbound.ID, method)
+		outbound = protocol.Outbound{
+			Type: "ack",
+			ID:   inbound.ID,
+			OK:   true,
+		}
+	}
+
+	select {
+	case <-p.done:
+		return
+	default:
+	}
+
+	if err := p.writeOutbound(outbound); err != nil {
+		logStatus("write error: %v", err)
+		return
+	}
+	if outbound.OK {
+		logStatus("ack ok id=%s", outbound.ID)
+	} else {
+		logStatus("ack fail id=%s message=%s", outbound.ID, outbound.Message)
+	}
 }
 
 func (p *MessageProcessor) processText(inbound protocol.Inbound) {
@@ -190,14 +308,19 @@ func (p *MessageProcessor) processText(inbound protocol.Inbound) {
 
 	var outbound protocol.Outbound
 	var err error
+	var errCode string
 	method := "none"
 	if p.cfg.Paster != nil {
 		method = p.cfg.Paster.Name()
 		p.pasteMu.Lock()
 		err = p.cfg.Paster.Paste(inbound.Content)
 		p.pasteMu.Unlock()
+		if paste.IsKeystrokePermissionError(err) {
+			errCode = protocol.ErrCodeAccessibilityPermission
+		}
 	} else {
 		err = errors.New("paster not initialized")
+		errCode = protocol.ErrCodePasterUnavailable
 	}
 
 	if err != nil {
@@ -206,6 +329,7 @@ func (p *MessageProcessor) processText(inbound protocol.Inbound) {
 			Type:    "ack",
 			ID:      inbound.ID,
 			OK:      false,
+			Code:    errCode,
 			Message: err.Error(),
 		}
 	} else {

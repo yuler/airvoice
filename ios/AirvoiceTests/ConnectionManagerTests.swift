@@ -314,7 +314,7 @@ final class ConnectionManagerTests: XCTestCase {
         // User keeps dictating while the first segment is in flight.
         viewModel.text = "hello world"
 
-        manager.onAck?(msgId, true, nil)
+        manager.onAck?(msgId, true, nil, nil)
         try? await Task.sleep(nanoseconds: 50_000_000)
 
         XCTAssertEqual(viewModel.text, " world")
@@ -355,18 +355,18 @@ final class ConnectionManagerTests: XCTestCase {
         XCTAssertTrue(autoSend.inFlight)
 
         // Late ACK (both ok: true and ok: false) for the cancelled message must be ignored.
-        manager.onAck?(cancelledMsgId, true, nil)
+        manager.onAck?(cancelledMsgId, true, nil, nil)
         try? await Task.sleep(nanoseconds: 50_000_000)
         XCTAssertEqual(viewModel.text, "second message")
         XCTAssertTrue(autoSend.inFlight)
 
-        manager.onAck?(cancelledMsgId, false, "late error")
+        manager.onAck?(cancelledMsgId, false, nil, "late error")
         try? await Task.sleep(nanoseconds: 50_000_000)
         XCTAssertEqual(viewModel.text, "second message")
         XCTAssertTrue(autoSend.inFlight)
 
         // Active message ACK still succeeds normally.
-        manager.onAck?(activeMsgId, true, nil)
+        manager.onAck?(activeMsgId, true, nil, nil)
         try? await Task.sleep(nanoseconds: 50_000_000)
         XCTAssertEqual(viewModel.text, "")
         XCTAssertFalse(autoSend.inFlight)
@@ -381,11 +381,45 @@ final class ConnectionManagerTests: XCTestCase {
         viewModel.wire(connection: manager, autoSend: autoSend)
 
         viewModel.text = "unsent draft"
-        manager.onAck?("unknown-stale-id", true, nil)
+        manager.onAck?("unknown-stale-id", true, nil, nil)
         try? await Task.sleep(nanoseconds: 50_000_000)
 
         XCTAssertEqual(viewModel.text, "unsent draft")
         XCTAssertFalse(autoSend.inFlight)
+    }
+
+    func testHomeViewModelLocalizesAccessibilityPermissionErrorInEnglishAndChinese() async {
+        let settings = AppSettings(userDefaults: defaults)
+        settings.language = .en
+        let manager = ConnectionManager(userDefaults: defaults, tokenStore: tokenStore)
+        var sentMessages: [(String, String)] = []
+        manager.sendTextHandlerForTesting = { id, content in
+            sentMessages.append((id, content))
+            return true
+        }
+        manager.state = .connected
+
+        let autoSend = AutoSendController()
+        let viewModel = HomeViewModel(settings: settings)
+        viewModel.wire(connection: manager, autoSend: autoSend)
+
+        viewModel.text = "hello"
+        viewModel.manualSend(connection: manager, autoSend: autoSend)
+        XCTAssertEqual(sentMessages.count, 1)
+
+        // Legacy server Chinese error message without code should still localize to English.
+        manager.onAck?(sentMessages[0].0, false, nil, "系统设置 → 隐私与安全性 → 辅助功能，启用以下全部项")
+        try? await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(viewModel.toastMessage, AppStrings.en.toastAccessibilityPermissionRequired)
+        XCTAssertTrue(viewModel.isToastError)
+
+        // Structured code in Chinese mode.
+        settings.language = .zh
+        viewModel.manualSend(connection: manager, autoSend: autoSend)
+        XCTAssertEqual(sentMessages.count, 2)
+        manager.onAck?(sentMessages[1].0, false, "accessibility_permission", "raw english error")
+        try? await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(viewModel.toastMessage, AppStrings.zh.toastAccessibilityPermissionRequired)
     }
 
     func testFlushPendingAutoSendSkipsWhenAutoSendDisabled() {

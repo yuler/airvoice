@@ -242,13 +242,13 @@ extension ConnectionManager {
                 }
             } else {
                 relayGuard?.retireCurrent()
-                hostName = nil
+                resetHostInfo()
                 state = .waitingForHost
             }
 
         case "error":
             if msg.code == "peer_offline" {
-                hostName = nil
+                resetHostInfo()
                 state = .waitingForHost
             }
             if let code = msg.code {
@@ -261,7 +261,7 @@ extension ConnectionManager {
                   let plaintext = try? guardObj.open(envelope),
                   let appMsg = try? JSONDecoder().decode(InboundMessage.self, from: plaintext) else {
                 relayGuard?.retireCurrent()
-                hostName = nil
+                resetHostInfo()
                 state = .waitingForHost
                 return
             }
@@ -287,9 +287,11 @@ extension ConnectionManager {
             if let discovered = hostName {
                 recordDiscoveredHostName(discovered)
             }
+            hostOS = ShortcutOS.fromProtocolOS(msg.os)
+            hostSupportsKey = msg.capabilities?.contains("key") ?? false
         case "ack":
             if let id = msg.id {
-                onAck?(id, msg.ok ?? false, msg.message)
+                onAck?(id, msg.ok ?? false, msg.code, msg.message)
             }
         case "pong":
             break

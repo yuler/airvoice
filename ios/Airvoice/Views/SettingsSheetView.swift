@@ -4,6 +4,7 @@ import UIKit
 struct SettingsSheetView: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var connection: ConnectionManager
+    @ObservedObject var shortcutStore: ShortcutStore = .shared
     let theme: AppTheme
     let onSwitchHost: (String) -> Void
     let onSettingsReset: () -> Void
@@ -14,6 +15,7 @@ struct SettingsSheetView: View {
     @State private var renameDraft = ""
     @State private var deletingHost: PairedHost?
     @State private var showResetConfirm = false
+    @State private var showShortcutEditor = false
     @State private var toastMessage: String?
     @State private var isToastError = false
 
@@ -36,6 +38,7 @@ struct SettingsSheetView: View {
                     VStack(spacing: 20) {
                         appearanceSection
                         generalSection
+                        shortcutBarSection
                         connectionSection
                         aboutSection
                     }
@@ -102,6 +105,14 @@ struct SettingsSheetView: View {
                 }
             } message: {
                 Text(strings.resetConfirmBody)
+            }
+            .sheet(isPresented: $showShortcutEditor) {
+                ShortcutEditorSheetView(
+                    store: shortcutStore,
+                    initialOS: connection.hostOS ?? settings.defaultShortcutOS,
+                    settings: settings,
+                    theme: theme
+                )
             }
         }
         .preferredColorScheme(settings.themeMode.preferredColorScheme)
@@ -183,6 +194,43 @@ struct SettingsSheetView: View {
                     theme: theme
                 ) { timeoutMs in
                     settings.sendTimeoutMs = timeoutMs
+                }
+            }
+        }
+    }
+
+    private var shortcutBarSection: some View {
+        SettingsSectionCard(title: strings.sectionShortcutBar, theme: theme) {
+            toggleRow(title: strings.showShortcutBarLabel, isOn: $settings.showShortcutBar)
+
+            sectionDivider
+
+            Button {
+                showShortcutEditor = true
+            } label: {
+                HStack {
+                    Text(strings.customizeShortcutsLabel)
+                        .font(.subheadline)
+                        .foregroundStyle(theme.primaryText)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(theme.secondaryText)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 13)
+            }
+            .buttonStyle(.plain)
+
+            sectionDivider
+
+            SettingsLabelledControl(label: strings.defaultShortcutOSLabel, theme: theme) {
+                SettingsSegmentedControl(
+                    options: ShortcutOS.allCases.map { ($0, $0.displayName) },
+                    selected: settings.defaultShortcutOS,
+                    theme: theme
+                ) { os in
+                    settings.defaultShortcutOS = os
                 }
             }
         }

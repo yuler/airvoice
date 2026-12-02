@@ -12,6 +12,9 @@ import cc.yuler.airvoice.models.PairedHostRegistry
 import cc.yuler.airvoice.models.PairingPayload
 import cc.yuler.airvoice.models.PairingValidationResult
 import cc.yuler.airvoice.models.PairingValidator
+import cc.yuler.airvoice.models.ProtocolMessage
+import cc.yuler.airvoice.models.ShortcutKey
+import cc.yuler.airvoice.models.ShortcutOS
 import cc.yuler.airvoice.models.ThemeMode
 import cc.yuler.airvoice.services.ActiveTransport
 import cc.yuler.airvoice.services.AutoSendController
@@ -19,11 +22,14 @@ import cc.yuler.airvoice.services.ConnectionManager
 import cc.yuler.airvoice.services.ConnectionStatus
 import cc.yuler.airvoice.services.SendResult
 import cc.yuler.airvoice.services.SendTrigger
+import cc.yuler.airvoice.services.ShortcutStore
 import cc.yuler.airvoice.services.StorageManager
 import cc.yuler.airvoice.services.WifiNetworkMonitor
 import cc.yuler.airvoice.ui.i18n.AppStrings
 import cc.yuler.airvoice.ui.i18n.stringsFor
 import cc.yuler.airvoice.utils.VibratorHelper
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -31,11 +37,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 
 enum class Screen {
     SCANNER,
@@ -46,13 +56,15 @@ class AirvoiceViewModel internal constructor(
     application: Application,
     private val storage: StorageManager,
     val connectionManager: ConnectionManager,
-    enableWifiMonitor: Boolean = false
+    enableWifiMonitor: Boolean = false,
+    val shortcutStore: ShortcutStore = ShortcutStore(application)
 ) : AndroidViewModel(application) {
     constructor(application: Application) : this(
         application = application,
         storage = StorageManager(application),
         connectionManager = ConnectionManager((application as AirvoiceApplication).okHttpClient),
-        enableWifiMonitor = true
+        enableWifiMonitor = true,
+        shortcutStore = ShortcutStore(application)
     )
 
     private val vibratorHelper = VibratorHelper(application)
@@ -93,7 +105,15 @@ class AirvoiceViewModel internal constructor(
     private val _sendTimedOut = MutableStateFlow(false)
     val sendTimedOut: StateFlow<Boolean> = _sendTimedOut.asStateFlow()
 
+    val activeShortcutOS: StateFlow<ShortcutOS> = combine(
+        connectionManager.hostOS,
+        _settings
+    ) { hostOs, currentSettings ->
+        hostOs ?: currentSettings.defaultShortcutOS
+    }.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, ShortcutOS.MACOS)
+
     val autoSendController: AutoSendController
+    private val pendingKeyIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private var wifiMonitor: WifiNetworkMonitor? = null
 
     private var isRetry = false
@@ -159,6 +179,28 @@ class AirvoiceViewModel internal constructor(
             connectionManager.relayErrorEvents.collect { event ->
                 if (event.code != "peer_offline") {
                     showToast(currentStrings().relayErrorToast(event.code, event.message), isError = true)
+                }
+            }
+        }
+
+        viewModelScope.launch(Dispatchers.Default) {
+            connectionManager.incomingMessages.collect { msg ->
+                if (msg.type == "ack") {
+                    val msgId = msg.id ?: return@collect
+                    if (pendingKeyIds.remove(msgId) && msg.ok == false) {
+                        showToast(
+                            currentStrings().keyAckErrorToast(msg.code, msg.message),
+                            isError = true
+                        )
+                    }
+                }
+            }
+        }
+
+        viewModelScope.launch(Dispatchers.Default) {
+            connectionManager.status.collect { status ->
+                if (status !is ConnectionStatus.Connected) {
+                    pendingKeyIds.clear()
                 }
             }
         }
@@ -249,6 +291,46 @@ class AirvoiceViewModel internal constructor(
     fun setSendTimeoutMs(timeoutMs: Long) {
         val sanitized = AppSettings.sanitizeTimeoutMs(timeoutMs)
         updateSettings { it.copy(sendTimeoutMs = sanitized) }
+    }
+
+    fun setShowShortcutBar(enabled: Boolean) {
+        updateSettings { it.copy(showShortcutBar = enabled) }
+    }
+
+    fun setDefaultShortcutOS(os: ShortcutOS) {
+        updateSettings { it.copy(defaultShortcutOS = os) }
+    }
+
+    fun sendShortcutKey(shortcut: ShortcutKey): Boolean {
+        val strings = currentStrings()
+        if (connectionManager.status.value !is ConnectionStatus.Connected) {
+            return false
+        }
+        if (!connectionManager.hostSupportsKey.value) {
+            showToast(strings.toastUpdatePcForShortcuts, isError = true)
+            return false
+        }
+        if (_settings.value.hapticFeedbackEnabled) {
+            vibratorHelper.triggerHapticClick()
+        }
+        val msgId = UUID.randomUUID().toString()
+        pendingKeyIds.add(msgId)
+        val msg = ProtocolMessage.key(
+            id = msgId,
+            key = shortcut.key,
+            modifiers = shortcut.modifiers
+        )
+        val sent = connectionManager.send(msg)
+        if (!sent) {
+            pendingKeyIds.remove(msgId)
+            showToast(strings.toastSendFailed, isError = true)
+            return false
+        }
+        viewModelScope.launch {
+            delay(10_000L)
+            pendingKeyIds.remove(msgId)
+        }
+        return true
     }
 
     fun resetSettings(showToast: Boolean = true) {
@@ -508,6 +590,7 @@ class AirvoiceViewModel internal constructor(
         wifiMonitor?.stop()
         wifiMonitor = null
         cancelPendingRetry()
+        pendingKeyIds.clear()
         persistenceQueue.close()
         connectionManager.disconnect()
         autoSendController.cleanup()
