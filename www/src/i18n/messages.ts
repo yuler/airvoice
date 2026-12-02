@@ -106,6 +106,10 @@ export function footerMessages(t: Translator) {
     documentation: t('footer.documentation'),
     quickStart: t('footer.quickStart'),
     architecture: t('footer.architecture'),
+    legal: t('footer.legal'),
+    support: t('footer.support'),
+    privacy: t('footer.privacy'),
+    terms: t('footer.terms'),
   };
 }
 

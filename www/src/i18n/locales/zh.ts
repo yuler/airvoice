@@ -91,6 +91,10 @@ export const zh = {
   'footer.documentation': '文档',
   'footer.quickStart': '快速开始',
   'footer.architecture': '架构',
+  'footer.legal': '支持与合规',
+  'footer.support': '技术支持',
+  'footer.privacy': '隐私政策',
+  'footer.terms': '使用条款',
 
   'docs.toc.title': '本页目录',
   'docs.toc.backToTop': '回到顶部',

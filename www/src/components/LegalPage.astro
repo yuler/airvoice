@@ -1,0 +1,87 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Header from './react/Header';
+import Footer from './react/Footer';
+import { useTranslations, useTranslatedPath, getLocalePaths } from '../i18n/utils';
+import { headerMessages, footerMessages } from '../i18n/messages';
+import { getLegalDocument } from '../lib/legal';
+import type { LegalSlug } from '../lib/legal';
+import type { Locale } from '../i18n/ui';
+
+interface Props {
+  slug: LegalSlug;
+}
+
+const { slug } = Astro.props;
+const lang = Astro.currentLocale as Locale;
+const t = useTranslations(lang);
+const path = useTranslatedPath(lang);
+const doc = getLegalDocument(slug, lang, path);
+---
+
+<BaseLayout title={doc.metaTitle} description={doc.metaDescription} lang={lang}>
+  <Header
+    m={headerMessages(t)}
+    lang={lang}
+    homeUrl={path('/')}
+    docsUrl={path('/docs/background/')}
+    localePaths={getLocalePaths(Astro.url.pathname)}
+    client:load
+  />
+
+  <article class="mx-auto max-w-3xl px-4 py-14 md:px-6 md:py-20">
+    <header class="border-b border-av-border pb-6">
+      <h1 class="text-3xl font-semibold tracking-tight text-av-text md:text-4xl">{doc.title}</h1>
+      {doc.updatedAt && (
+        <p class="mt-2 text-xs text-av-muted">{doc.updatedAt}</p>
+      )}
+      <p class="mt-4 text-base leading-relaxed text-av-text-2">{doc.intro}</p>
+    </header>
+
+    <div class="mt-8 space-y-8">
+      {doc.sections.map((section) => (
+        <section class="space-y-3">
+          <h2 class="text-lg font-semibold text-av-text">{section.heading}</h2>
+          {section.paragraphs?.map((paragraph) => (
+            <p class="text-sm leading-relaxed text-av-text-2 md:text-base">{paragraph}</p>
+          ))}
+          {section.bullets && (
+            <ul class="list-disc space-y-2 pl-5 text-sm leading-relaxed text-av-text-2 md:text-base">
+              {section.bullets.map((bullet) => (
+                <li>{bullet}</li>
+              ))}
+            </ul>
+          )}
+          {section.links && (
+            <ul class="flex flex-wrap gap-3 pt-1">
+              {section.links.map((link) => (
+                <li>
+                  <a
+                    href={link.href}
+                    class="inline-flex items-center rounded-lg border border-av-border px-3 py-1.5 text-sm text-av-text transition-colors hover:border-av-text-2"
+                    {...(link.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                  >
+                    {link.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
+    </div>
+  </article>
+
+  <Footer
+    m={footerMessages(t)}
+    paths={{
+      home: path('/'),
+      docs: path('/docs/background/'),
+      quickStart: path('/docs/quick-start/'),
+      architecture: path('/docs/architecture/'),
+      privacy: path('/privacy/'),
+      terms: path('/terms/'),
+      support: path('/support/'),
+    }}
+  />
+</BaseLayout>

@@ -9,6 +9,9 @@ interface FooterProps {
     docs: string;
     quickStart: string;
     architecture: string;
+    privacy: string;
+    terms: string;
+    support: string;
   };
 }
 
@@ -51,10 +54,15 @@ export default function Footer({ m, paths }: FooterProps) {
     { href: paths.architecture, label: m.architecture },
     { href: REPO_URL, label: 'GitHub', external: true },
   ];
+  const legal: FooterLink[] = [
+    { href: paths.support, label: m.support },
+    { href: paths.privacy, label: m.privacy },
+    { href: paths.terms, label: m.terms },
+  ];
 
   return (
     <footer className="bg-av-bg">
-      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-10 px-4 py-12 md:grid-cols-4 md:px-6">
+      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-10 px-4 py-12 md:grid-cols-5 md:px-6">
         <div className="order-last col-span-2 md:order-none">
           <div className="flex items-center gap-2 text-av-text">
             <Logo size={18} />
@@ -67,6 +75,7 @@ export default function Footer({ m, paths }: FooterProps) {
         </div>
         <LinkColumn title={m.product} links={product} />
         <LinkColumn title={m.resources} links={resources} />
+        <LinkColumn title={m.legal} links={legal} />
       </div>
     </footer>
   );

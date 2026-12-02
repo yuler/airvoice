@@ -430,30 +430,36 @@ struct SettingsSheetView: View {
             }
             .buttonStyle(.plain)
 
-            if AppDistribution.isTestFlight {
-                sectionDivider
+            sectionDivider
+            externalLinkRow(title: strings.privacyPolicyLabel, destination: strings.privacyPolicyURL)
 
-                Button {
-                    AppDistribution.openTestFlight()
-                } label: {
-                    HStack {
-                        Text(strings.openInTestFlightLabel)
-                            .font(.subheadline)
-                            .foregroundStyle(theme.primaryText)
-                        Spacer()
-                        Image(systemName: "arrow.up.right")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(theme.secondaryText)
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 13)
-                }
-                .buttonStyle(.plain)
-            }
+            sectionDivider
+            externalLinkRow(title: strings.termsOfUseLabel, destination: strings.termsOfUseURL)
+
+            sectionDivider
+            externalLinkRow(title: strings.supportLabel, destination: strings.supportURL)
         }
     }
 
     // MARK: - Helpers
+
+    private func externalLinkRow(title: String, destination: URL) -> some View {
+        Link(destination: destination) {
+            HStack {
+                Text(title)
+                    .font(.subheadline)
+                    .foregroundStyle(theme.primaryText)
+                Spacer()
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(theme.secondaryText)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 13)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
 
     private func toggleRow(title: String, isOn: Binding<Bool>) -> some View {
         Toggle(isOn: isOn) {

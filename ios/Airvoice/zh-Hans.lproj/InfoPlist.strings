@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "扫描电脑端二维码以配对连接 Airvoice。";
+"NSLocalNetworkUsageDescription" = "通过局域网连接电脑上的 Airvoice 服务并发送文字。";
