@@ -3,10 +3,12 @@ package cc.yuler.airvoice.services
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.io.File
+import java.io.IOException
 
 class AppUpdateTest {
     @Test
@@ -125,5 +127,134 @@ class AppUpdateTest {
         } catch (_: IllegalArgumentException) {
             // expected
         }
+    }
+
+    @Test
+    fun downloadToFileRejectsOversizedContentLengthAndLeavesNoFile() {
+        val server = MockWebServer()
+        val payload = "this-payload-is-over-the-test-cap"
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBody(payload)
+                .addHeader("Content-Length", payload.length.toString())
+        )
+        server.start()
+        val dest = File.createTempFile("airvoice-update-cap-len", ".apk")
+        val partial = File(dest.absolutePath + ".partial")
+        dest.delete()
+        try {
+            AppUpdate.downloadToFile(
+                url = server.url("/airvoice-android-0.0.1.apk").toString(),
+                destination = dest,
+                client = AppUpdate.createDownloadClient(),
+                maxBytes = 8
+            )
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertTrue(e.message!!.contains("maximum allowed size"))
+        } finally {
+            server.shutdown()
+        }
+        assertFalse(dest.exists())
+        assertFalse(partial.exists())
+    }
+
+    @Test
+    fun downloadToFileRejectsOversizedChunkedBodyAndLeavesNoFile() {
+        val server = MockWebServer()
+        val payload = "0123456789abcdef"
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setChunkedBody(payload, 4)
+        )
+        server.start()
+        val dest = File.createTempFile("airvoice-update-cap-body", ".apk")
+        val partial = File(dest.absolutePath + ".partial")
+        dest.writeText("stale-apk")
+        try {
+            AppUpdate.downloadToFile(
+                url = server.url("/airvoice-android-0.0.1.apk").toString(),
+                destination = dest,
+                client = AppUpdate.createDownloadClient(),
+                maxBytes = 8
+            )
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertTrue(e.message!!.contains("maximum allowed size"))
+        } finally {
+            server.shutdown()
+        }
+        assertFalse(dest.exists())
+        assertFalse(partial.exists())
+    }
+
+    @Test
+    fun isExpectedUpdateApkAcceptsMatchingPackageAndVersionCode() {
+        val identity = AppUpdate.ApkArchiveIdentity(
+            packageName = AppUpdate.ANDROID_APPLICATION_ID,
+            versionCode = 6_000L
+        )
+        assertTrue(AppUpdate.isExpectedUpdateApk(identity, expectedVersionCode = 6_000))
+    }
+
+    @Test
+    fun verifyDownloadedApkAcceptsMatchingPackageAndVersionCode() {
+        val dest = File.createTempFile("airvoice-verify-ok", ".apk")
+        dest.writeText("apk-placeholder")
+        dest.deleteOnExit()
+        val accepted = AppUpdate.verifyDownloadedApk(
+            apkFile = dest,
+            expectedVersionCode = 6_000,
+            readArchive = {
+                AppUpdate.ApkArchiveIdentity(AppUpdate.ANDROID_APPLICATION_ID, 6_000L)
+            }
+        )
+        assertTrue(accepted)
+        assertTrue(dest.exists())
+    }
+
+    @Test
+    fun verifyDownloadedApkRejectsDifferentPackageAndDeletesFile() {
+        val dest = File.createTempFile("airvoice-verify-pkg", ".apk")
+        dest.writeText("apk-placeholder")
+        val accepted = AppUpdate.verifyDownloadedApk(
+            apkFile = dest,
+            expectedVersionCode = 6_000,
+            readArchive = {
+                AppUpdate.ApkArchiveIdentity("com.example.evil", 6_000L)
+            }
+        )
+        assertFalse(accepted)
+        assertFalse(dest.exists())
+    }
+
+    @Test
+    fun verifyDownloadedApkRejectsDifferentVersionCodeAndDeletesFile() {
+        val dest = File.createTempFile("airvoice-verify-code", ".apk")
+        dest.writeText("apk-placeholder")
+        val accepted = AppUpdate.verifyDownloadedApk(
+            apkFile = dest,
+            expectedVersionCode = 6_000,
+            readArchive = {
+                AppUpdate.ApkArchiveIdentity(AppUpdate.ANDROID_APPLICATION_ID, 5_009L)
+            }
+        )
+        assertFalse(accepted)
+        assertFalse(dest.exists())
+    }
+
+    @Test
+    fun verifyDownloadedApkRejectsUnreadableArchiveAndDeletesFile() {
+        val dest = File.createTempFile("airvoice-verify-null", ".apk")
+        dest.writeText("not-an-apk")
+        val accepted = AppUpdate.verifyDownloadedApk(
+            apkFile = dest,
+            expectedVersionCode = 6_000,
+            readArchive = { null }
+        )
+        assertFalse(accepted)
+        assertFalse(dest.exists())
     }
 }

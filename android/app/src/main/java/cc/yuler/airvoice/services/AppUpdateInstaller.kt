@@ -3,6 +3,7 @@ package cc.yuler.airvoice.services
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import java.io.File
@@ -47,4 +48,34 @@ object AppUpdateInstaller {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
     }
+
+    fun readApkArchiveIdentity(context: Context, apkFile: File): AppUpdate.ApkArchiveIdentity? {
+        @Suppress("DEPRECATION")
+        val packageInfo = context.packageManager.getPackageArchiveInfo(apkFile.absolutePath, 0)
+            ?: return null
+        val versionCode = if (Build.VERSION.SDK_INT >= 28) {
+            packageInfo.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            packageInfo.versionCode.toLong()
+        }
+        return AppUpdate.ApkArchiveIdentity(
+            packageName = packageInfo.packageName,
+            versionCode = versionCode
+        )
+    }
+
+    /**
+     * Confirms [apkFile] is the Airvoice package at [expectedVersionCode].
+     * Deletes [apkFile] and returns false when verification fails.
+     */
+    fun verifyDownloadedApk(
+        context: Context,
+        apkFile: File,
+        expectedVersionCode: Int
+    ): Boolean = AppUpdate.verifyDownloadedApk(
+        apkFile = apkFile,
+        expectedVersionCode = expectedVersionCode,
+        readArchive = { file -> readApkArchiveIdentity(context, file) }
+    )
 }

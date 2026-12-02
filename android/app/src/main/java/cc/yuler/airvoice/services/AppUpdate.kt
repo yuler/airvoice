@@ -13,6 +13,9 @@ object AppUpdate {
     const val LATEST_RELEASE_URL = "$REPO_URL/releases/latest"
     const val BROWSER_DOWNLOAD_URL = "https://airvoice.yuler.cc"
     const val USER_AGENT = "airvoice-android"
+    const val ANDROID_APPLICATION_ID = "cc.yuler.airvoice"
+    /** 100 MiB, matching CLI `defaultMaxBinaryBytes`. */
+    const val MAX_APK_BYTES = 100L shl 20
 
     private const val TAG_MARKER = "/releases/tag/"
     private val SEMVER_CORE = Regex("""^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$""")
@@ -94,12 +97,14 @@ object AppUpdate {
 
     /**
      * Downloads [url] into [destination], reporting fractional progress when Content-Length is known.
-     * Overwrites any existing file at [destination].
+     * Overwrites any existing file at [destination]. Aborts and deletes partial files when
+     * Content-Length or the actual byte count exceeds [maxBytes].
      */
     fun downloadToFile(
         url: String,
         destination: File,
         client: OkHttpClient = createDownloadClient(),
+        maxBytes: Long = MAX_APK_BYTES,
         onProgress: (Float?) -> Unit = {}
     ) {
         destination.parentFile?.mkdirs()
@@ -117,37 +122,88 @@ object AppUpdate {
             .get()
             .build()
 
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                throw IOException("download failed with status ${response.code}")
-            }
-            val body = response.body ?: throw IOException("download response missing body")
-            val total = body.contentLength().takeIf { it > 0L }
-            body.byteStream().use { input ->
-                partial.outputStream().use { output ->
-                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                    var readTotal = 0L
-                    while (true) {
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        output.write(buffer, 0, read)
-                        readTotal += read
-                        if (total != null) {
-                            onProgress((readTotal.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f))
-                        } else {
-                            onProgress(null)
+        try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    throw IOException("download failed with status ${response.code}")
+                }
+                val body = response.body ?: throw IOException("download response missing body")
+                val total = body.contentLength().takeIf { it > 0L }
+                if (total != null && total > maxBytes) {
+                    throw IOException("download exceeds maximum allowed size ($maxBytes bytes)")
+                }
+                body.byteStream().use { input ->
+                    partial.outputStream().use { output ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        var readTotal = 0L
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            readTotal += read
+                            if (readTotal > maxBytes) {
+                                throw IOException("download exceeds maximum allowed size ($maxBytes bytes)")
+                            }
+                            output.write(buffer, 0, read)
+                            if (total != null) {
+                                onProgress((readTotal.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f))
+                            } else {
+                                onProgress(null)
+                            }
                         }
+                        output.flush()
                     }
-                    output.flush()
                 }
             }
-        }
 
-        if (!partial.renameTo(destination)) {
-            partial.copyTo(destination, overwrite = true)
+            if (!partial.renameTo(destination)) {
+                partial.copyTo(destination, overwrite = true)
+                partial.delete()
+            }
+            onProgress(1f)
+        } catch (e: Exception) {
             partial.delete()
+            if (destination.exists()) {
+                destination.delete()
+            }
+            throw e
         }
-        onProgress(1f)
+    }
+
+    data class ApkArchiveIdentity(
+        val packageName: String?,
+        val versionCode: Long?
+    )
+
+    fun isExpectedUpdateApk(
+        identity: ApkArchiveIdentity?,
+        expectedVersionCode: Int,
+        expectedPackageName: String = ANDROID_APPLICATION_ID
+    ): Boolean {
+        if (identity == null) return false
+        val versionCode = identity.versionCode ?: return false
+        return identity.packageName == expectedPackageName &&
+            versionCode == expectedVersionCode.toLong()
+    }
+
+    /**
+     * Returns true when [apkFile] is [expectedPackageName] at [expectedVersionCode].
+     * Deletes [apkFile] when verification fails.
+     */
+    fun verifyDownloadedApk(
+        apkFile: File,
+        expectedVersionCode: Int,
+        expectedPackageName: String = ANDROID_APPLICATION_ID,
+        readArchive: (File) -> ApkArchiveIdentity?
+    ): Boolean {
+        val accepted = apkFile.isFile && isExpectedUpdateApk(
+            identity = readArchive(apkFile),
+            expectedVersionCode = expectedVersionCode,
+            expectedPackageName = expectedPackageName
+        )
+        if (!accepted) {
+            apkFile.delete()
+        }
+        return accepted
     }
 }
 

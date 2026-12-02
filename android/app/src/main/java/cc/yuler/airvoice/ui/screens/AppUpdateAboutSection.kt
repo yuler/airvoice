@@ -33,6 +33,7 @@ import cc.yuler.airvoice.ui.theme.primaryTextColor
 import cc.yuler.airvoice.ui.theme.secondaryBackgroundColor
 import cc.yuler.airvoice.ui.theme.secondaryTextColor
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -42,7 +43,7 @@ private sealed interface UpdateFlowState {
     data object Checking : UpdateFlowState
     data class Available(val current: String, val latest: String, val apkUrl: String) : UpdateFlowState
     data class Downloading(val latest: String, val progress: Float?) : UpdateFlowState
-    data class NeedInstallPermission(val apkFile: File) : UpdateFlowState
+    data class NeedInstallPermission(val apkFile: File, val expectedVersionCode: Int) : UpdateFlowState
     data object Failed : UpdateFlowState
 }
 
@@ -61,7 +62,12 @@ internal fun AppUpdateAboutRows(
         val pending = flow as? UpdateFlowState.NeedInstallPermission
             ?: return@rememberLauncherForActivityResult
         if (AppUpdateInstaller.canInstallPackages(context) && pending.apkFile.exists()) {
-            if (launchInstaller(context, pending.apkFile)) {
+            val verified = AppUpdateInstaller.verifyDownloadedApk(
+                context,
+                pending.apkFile,
+                pending.expectedVersionCode
+            )
+            if (verified && launchInstaller(context, pending.apkFile)) {
                 flow = UpdateFlowState.Idle
             } else {
                 flow = UpdateFlowState.Failed
@@ -74,9 +80,13 @@ internal fun AppUpdateAboutRows(
         flow = UpdateFlowState.Idle
     }
 
-    fun startInstall(apkFile: File) {
+    fun startInstall(apkFile: File, expectedVersionCode: Int) {
+        if (!AppUpdateInstaller.verifyDownloadedApk(context, apkFile, expectedVersionCode)) {
+            flow = UpdateFlowState.Failed
+            return
+        }
         if (!AppUpdateInstaller.canInstallPackages(context)) {
-            flow = UpdateFlowState.NeedInstallPermission(apkFile)
+            flow = UpdateFlowState.NeedInstallPermission(apkFile, expectedVersionCode)
             return
         }
         flow = if (launchInstaller(context, apkFile)) {
@@ -87,6 +97,7 @@ internal fun AppUpdateAboutRows(
     }
 
     fun beginDownload(latest: String, apkUrl: String) {
+        val expectedVersionCode = AppUpdate.versionCodeFrom(latest)
         flow = UpdateFlowState.Downloading(latest, null)
         scope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -98,11 +109,14 @@ internal fun AppUpdateAboutRows(
                             flow = UpdateFlowState.Downloading(latest, progress)
                         }
                     }
+                    if (!AppUpdateInstaller.verifyDownloadedApk(context, dest, expectedVersionCode)) {
+                        throw IOException("downloaded APK failed verification")
+                    }
                     dest
                 }
             }
             result.fold(
-                onSuccess = { file -> startInstall(file) },
+                onSuccess = { file -> startInstall(file, expectedVersionCode) },
                 onFailure = { flow = UpdateFlowState.Failed }
             )
         }
