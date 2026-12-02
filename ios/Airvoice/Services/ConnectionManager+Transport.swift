@@ -284,6 +284,9 @@ extension ConnectionManager {
             state = .connected
             let trimmedHost = msg.host?.trimmingCharacters(in: .whitespacesAndNewlines)
             hostName = (trimmedHost?.isEmpty == false) ? trimmedHost : nil
+            if let discovered = hostName {
+                recordDiscoveredHostName(discovered)
+            }
             hostOS = ShortcutOS.fromProtocolOS(msg.os)
             hostSupportsKey = msg.capabilities?.contains("key") ?? false
         case "ack":

@@ -7,13 +7,18 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -24,9 +29,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cc.yuler.airvoice.models.AppLanguage
 import cc.yuler.airvoice.models.AppSettings
+import cc.yuler.airvoice.models.PairedHost
 import cc.yuler.airvoice.models.ShortcutOS
 import cc.yuler.airvoice.models.ThemeMode
 import cc.yuler.airvoice.services.ActiveTransport
+import cc.yuler.airvoice.services.ConnectionStatus
 import cc.yuler.airvoice.ui.i18n.LocalAppStrings
 import cc.yuler.airvoice.ui.theme.*
 import cc.yuler.airvoice.ui.viewmodel.AirvoiceViewModel
@@ -42,14 +49,17 @@ fun SettingsBottomSheet(
 ) {
     val strings = LocalAppStrings.current
     val settings by viewModel.settings.collectAsState()
-    val pairedWsUrl by viewModel.pairedWsUrl.collectAsState()
-    val pairedHost by viewModel.pairedHost.collectAsState()
+    val pairedHosts by viewModel.pairedHosts.collectAsState()
+    val activeHostId by viewModel.activeHostId.collectAsState()
+    val connectionStatus by viewModel.connectionManager.status.collectAsState()
     val activeTransport by viewModel.connectionManager.activeTransport.collectAsState()
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var showDisconnectConfirm by remember { mutableStateOf(false) }
+    var renamingHost by remember { mutableStateOf<PairedHost?>(null) }
+    var renameDraft by remember { mutableStateOf("") }
+    var deletingHost by remember { mutableStateOf<PairedHost?>(null) }
     var showResetConfirm by remember { mutableStateOf(false) }
     var sheetToastMessage by remember { mutableStateOf<String?>(null) }
     var sheetToastToken by remember { mutableIntStateOf(0) }
@@ -256,58 +266,16 @@ fun SettingsBottomSheet(
                         }
                         SettingsDivider()
                     }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = strings.pairedServerLabel,
-                            fontSize = 14.sp,
-                            color = primaryTextColor()
-                        )
-                        val lanWs = pairedHost?.lan?.ws
-                        val relayWs = pairedHost?.relay?.ws
-                        if (lanWs == null && relayWs == null) {
-                            Text(
-                                text = pairedWsUrl ?: strings.notPaired,
-                                fontSize = 13.sp,
-                                fontFamily = if (pairedWsUrl != null) FontFamily.Monospace else FontFamily.Default,
-                                color = secondaryTextColor(),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        } else {
-                            if (lanWs != null) {
-                                Text(
-                                    text = lanWs,
-                                    fontSize = 13.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = secondaryTextColor(),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            if (relayWs != null) {
-                                Text(
-                                    text = relayWs,
-                                    fontSize = 13.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = secondaryTextColor(),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                    SettingsDivider()
-                    val hasPairing = pairedHost?.hasAnyChannel == true || !pairedWsUrl.isNullOrEmpty()
-                    SettingsActionRow(
-                        label = strings.disconnectAndClear,
-                        textColor = AppColors.statusBarError,
-                        enabled = hasPairing,
-                        onClick = { showDisconnectConfirm = true }
+                    SavedDevicesSection(
+                        pairedHosts = pairedHosts,
+                        activeHostId = activeHostId,
+                        connectionStatus = connectionStatus,
+                        onSelectHost = { viewModel.switchHost(it.id) },
+                        onRenameHost = { host ->
+                            renamingHost = host
+                            renameDraft = host.name ?: host.displayName
+                        },
+                        onDeleteHost = { deletingHost = it }
                     )
                     SettingsDivider()
                     SettingsActionRow(
@@ -398,27 +366,62 @@ fun SettingsBottomSheet(
         }
     }
 
-    if (showDisconnectConfirm) {
+    renamingHost?.let { target ->
         AlertDialog(
-            onDismissRequest = { showDisconnectConfirm = false },
+            onDismissRequest = { renamingHost = null },
             containerColor = secondaryBackgroundColor(),
             titleContentColor = primaryTextColor(),
             textContentColor = secondaryTextColor(),
-            title = { Text(strings.disconnectConfirmTitle) },
-            text = { Text(strings.disconnectConfirmBody) },
+            title = { Text(strings.renameDeviceTitle) },
+            text = {
+                OutlinedTextField(
+                    value = renameDraft,
+                    onValueChange = { renameDraft = it },
+                    placeholder = { Text(strings.renameDevicePlaceholder) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        showDisconnectConfirm = false
-                        viewModel.disconnectAndClear(showToast = false)
-                        showLocalToast(strings.toastPairingCleared)
+                        viewModel.renameHost(target.id, renameDraft, showToast = false)
+                        renamingHost = null
+                        showLocalToast(strings.toastDeviceRenamed)
                     }
                 ) {
-                    Text(strings.disconnectConfirmAction, color = AppColors.statusBarError)
+                    Text(strings.save, color = AppColors.accent)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDisconnectConfirm = false }) {
+                TextButton(onClick = { renamingHost = null }) {
+                    Text(strings.cancel, color = secondaryTextColor())
+                }
+            }
+        )
+    }
+
+    deletingHost?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deletingHost = null },
+            containerColor = secondaryBackgroundColor(),
+            titleContentColor = primaryTextColor(),
+            textContentColor = secondaryTextColor(),
+            title = { Text(strings.deleteDeviceConfirmTitle) },
+            text = { Text(strings.deleteDeviceConfirmBody(target.displayName)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.removeHost(target.id, showToast = false)
+                        deletingHost = null
+                        showLocalToast(strings.toastDeviceRemoved)
+                    }
+                ) {
+                    Text(strings.delete, color = AppColors.statusBarError)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingHost = null }) {
                     Text(strings.cancel, color = secondaryTextColor())
                 }
             }

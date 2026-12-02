@@ -6,12 +6,15 @@ struct SettingsSheetView: View {
     @ObservedObject var connection: ConnectionManager
     @ObservedObject var shortcutStore: ShortcutStore = .shared
     let theme: AppTheme
-    let onDisconnectAndClear: () -> Void
+    let onSwitchHost: (String) -> Void
+    let onRemoveHost: (String) -> Void
     let onSettingsReset: () -> Void
 
     @Environment(\.dismiss) private var dismiss
 
-    @State private var showDisconnectConfirm = false
+    @State private var renamingHost: PairedHost?
+    @State private var renameDraft = ""
+    @State private var deletingHost: PairedHost?
     @State private var showResetConfirm = false
     @State private var showShortcutEditor = false
     @State private var toastMessage: String?
@@ -57,14 +60,42 @@ struct SettingsSheetView: View {
                 }
             }
             .toast(message: $toastMessage, isError: $isToastError, theme: theme)
-            .alert(strings.disconnectConfirmTitle, isPresented: $showDisconnectConfirm) {
-                Button(strings.cancel, role: .cancel) {}
-                Button(strings.disconnectConfirmAction, role: .destructive) {
-                    onDisconnectAndClear()
-                    showLocalToast(strings.toastPairingCleared)
+            .alert(
+                strings.renameDeviceTitle,
+                isPresented: Binding(
+                    get: { renamingHost != nil },
+                    set: { if !$0 { renamingHost = nil } }
+                ),
+                presenting: renamingHost
+            ) { target in
+                TextField(strings.renameDevicePlaceholder, text: $renameDraft)
+                Button(strings.cancel, role: .cancel) {
+                    renamingHost = nil
                 }
-            } message: {
-                Text(strings.disconnectConfirmBody)
+                Button(strings.save) {
+                    connection.renameHost(id: target.id, to: renameDraft)
+                    renamingHost = nil
+                    showLocalToast(strings.toastDeviceRenamed)
+                }
+            }
+            .alert(
+                strings.deleteDeviceConfirmTitle,
+                isPresented: Binding(
+                    get: { deletingHost != nil },
+                    set: { if !$0 { deletingHost = nil } }
+                ),
+                presenting: deletingHost
+            ) { target in
+                Button(strings.cancel, role: .cancel) {
+                    deletingHost = nil
+                }
+                Button(strings.delete, role: .destructive) {
+                    onRemoveHost(target.id)
+                    deletingHost = nil
+                    showLocalToast(strings.toastDeviceRemoved)
+                }
+            } message: { target in
+                Text(strings.deleteDeviceConfirmBody(target.displayName))
             }
             .alert(strings.resetConfirmTitle, isPresented: $showResetConfirm) {
                 Button(strings.cancel, role: .cancel) {}
@@ -237,35 +268,29 @@ struct SettingsSheetView: View {
                 sectionDivider
             }
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text(strings.pairedServerLabel)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(strings.savedDevicesLabel)
                     .font(.subheadline)
                     .foregroundStyle(theme.primaryText)
 
-                Text(connection.savedServerAddress ?? strings.notPaired)
-                    .font(connection.savedServerAddress != nil ? .system(size: 13, design: .monospaced) : .footnote)
-                    .foregroundStyle(theme.secondaryText)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                if connection.pairedHosts.isEmpty {
+                    Text(strings.notPaired)
+                        .font(.footnote)
+                        .foregroundStyle(theme.secondaryText)
+                } else {
+                    ForEach(Array(connection.pairedHosts.enumerated()), id: \.element.id) { index, host in
+                        if index > 0 {
+                            Rectangle()
+                                .fill(theme.border)
+                                .frame(height: 1)
+                        }
+                        savedHostRow(host)
+                    }
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-
-            sectionDivider
-
-            let hasPairing = connection.savedServerAddress != nil
-            Button {
-                showDisconnectConfirm = true
-            } label: {
-                Text(strings.disconnectAndClear)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(theme.statusBarError.opacity(hasPairing ? 1.0 : 0.30))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 13)
-            }
-            .disabled(!hasPairing)
+            .padding(.vertical, 10)
 
             sectionDivider
 
@@ -280,6 +305,87 @@ struct SettingsSheetView: View {
                     .padding(.vertical, 13)
             }
         }
+    }
+
+    private func savedHostRow(_ host: PairedHost) -> some View {
+        let isActive = (host.id == connection.activeHostId)
+        let dotColor: Color = {
+            if isActive && connection.state == .connected {
+                return theme.statusBarConnected
+            }
+            if isActive {
+                return theme.statusBarConnecting
+            }
+            return theme.statusBarDisconnected
+        }()
+        let capability = strings.capabilityLabel(hasLAN: host.hasLAN, hasRelay: host.hasRelay)
+
+        return HStack(spacing: 10) {
+            Button {
+                if !isActive {
+                    onSwitchHost(host.id)
+                }
+            } label: {
+                HStack(spacing: 10) {
+                    Circle()
+                        .fill(dotColor)
+                        .frame(width: 8, height: 8)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(host.displayName)
+                                .font(.subheadline.weight(isActive ? .semibold : .regular))
+                                .foregroundStyle(theme.primaryText)
+                                .lineLimit(1)
+
+                            Text(capability)
+                                .font(.system(size: 10, weight: .medium, design: .rounded))
+                                .foregroundStyle(host.hasRelay ? theme.accent : theme.secondaryText)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(theme.chipBackground)
+                                .clipShape(RoundedRectangle(cornerRadius: 6))
+                        }
+
+                        if let address = host.primaryAddress {
+                            Text(address)
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(theme.secondaryText)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
+                    }
+
+                    Spacer(minLength: 4)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                renameDraft = host.name ?? host.displayName
+                renamingHost = host
+            } label: {
+                Image(systemName: "pencil")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(theme.secondaryText)
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(strings.rename)
+
+            Button {
+                deletingHost = host
+            } label: {
+                Image(systemName: "trash")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(theme.statusBarError)
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(strings.delete)
+        }
+        .padding(.vertical, 4)
     }
 
     private var aboutSection: some View {
@@ -387,15 +493,19 @@ private struct SettingsLabelledControl<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        HStack(alignment: .center, spacing: 10) {
             Text(label)
                 .font(.subheadline)
                 .foregroundStyle(theme.primaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+
+            Spacer(minLength: 4)
 
             content()
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.vertical, 10)
     }
 }
 
@@ -406,27 +516,27 @@ private struct SettingsSegmentedControl<T: Equatable>: View {
     let onSelect: (T) -> Void
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 2) {
             ForEach(Array(options.enumerated()), id: \.offset) { _, item in
                 let isSelected = item.0 == selected
                 Button {
                     onSelect(item.0)
                 } label: {
                     Text(item.1)
-                        .font(.footnote.weight(isSelected ? .semibold : .regular))
+                        .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
                         .foregroundStyle(isSelected ? Color.white : theme.primaryText)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 7)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
                         .background(isSelected ? theme.accent : Color.clear)
                         .clipShape(RoundedRectangle(cornerRadius: 6))
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(3)
+        .padding(2)
         .background(theme.chipBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 }

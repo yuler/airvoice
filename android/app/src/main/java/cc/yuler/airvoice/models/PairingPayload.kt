@@ -9,6 +9,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
+import java.util.UUID
 
 @Serializable
 data class PairingPayload(
@@ -18,7 +19,9 @@ data class PairingPayload(
     val mode: String? = null,
     val key: String? = null,
     val auth: String? = null,
-    val lanWs: String? = null
+    val lanWs: String? = null,
+    val id: String? = null,
+    val name: String? = null
 )
 
 enum class PairingValidationError {
@@ -41,7 +44,8 @@ sealed class PairingValidationResult {
         val isSecure: Boolean,
         val pairedHost: PairedHost,
         val isRelay: Boolean = false,
-        val isOfficialRelay: Boolean = false
+        val isOfficialRelay: Boolean = false,
+        val hasExplicitHostId: Boolean = false
     ) : PairingValidationResult() {
         val requiresConfirmation: Boolean
             get() = if (isRelay) !isOfficialRelay else !isLocal
@@ -110,7 +114,9 @@ object PairingValidator {
             mode = parsed.queryParameter("mode")?.trim(),
             key = parsed.queryParameter("key")?.trim(),
             auth = parsed.queryParameter("auth")?.trim()?.takeIf { it.isNotEmpty() },
-            lanWs = parsed.queryParameter("lanWs")?.trim()?.takeIf { it.isNotEmpty() }
+            lanWs = parsed.queryParameter("lanWs")?.trim()?.takeIf { it.isNotEmpty() },
+            id = parsed.queryParameter("id")?.trim()?.takeIf { it.isNotEmpty() },
+            name = parsed.queryParameter("name")?.trim()?.takeIf { it.isNotEmpty() }
         )
         return validate(payload)
     }
@@ -137,7 +143,11 @@ object PairingValidator {
         }
         val validUrl = urlResult as ValidatedWsUrl
         val payload = originalPayload ?: PairingPayload(v = 1, ws = validUrl.normalizedUrl, token = trimmedToken)
+        val explicitId = payload.id?.trim()?.takeIf { it.isNotEmpty() }
+        val explicitName = payload.name?.trim()?.takeIf { it.isNotEmpty() }
         val pairedHost = PairedHost(
+            id = explicitId ?: UUID.randomUUID().toString(),
+            name = explicitName,
             lan = LanChannel(
                 ws = validUrl.normalizedUrl,
                 token = trimmedToken,
@@ -152,7 +162,8 @@ object PairingValidator {
             isSecure = validUrl.isSecure,
             pairedHost = pairedHost,
             isRelay = false,
-            isOfficialRelay = false
+            isOfficialRelay = false,
+            hasExplicitHostId = explicitId != null
         )
     }
 
@@ -197,7 +208,11 @@ object PairingValidator {
         }
 
         val isOfficial = validRelayUrl.host.equals(OFFICIAL_RELAY_HOST, ignoreCase = true)
+        val explicitId = payload.id?.trim()?.takeIf { it.isNotEmpty() }
+        val explicitName = payload.name?.trim()?.takeIf { it.isNotEmpty() }
         val pairedHost = PairedHost(
+            id = explicitId ?: UUID.randomUUID().toString(),
+            name = explicitName,
             lan = lanChannel,
             relay = RelayChannel(
                 ws = validRelayUrl.normalizedUrl,
@@ -215,7 +230,8 @@ object PairingValidator {
             isSecure = validRelayUrl.isSecure,
             pairedHost = pairedHost,
             isRelay = true,
-            isOfficialRelay = isOfficial
+            isOfficialRelay = isOfficial,
+            hasExplicitHostId = explicitId != null
         )
     }
 

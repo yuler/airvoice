@@ -154,6 +154,41 @@ final class HomeViewModel: ObservableObject {
         showToast(settings.strings.toastSendCancelled, isError: false)
     }
 
+    /// Cancel countdown and clear in-flight send / retry / timeout / pending key
+    /// IDs so a host switch or active-host delete cannot paste or time out
+    /// against the next connection. `cancelActiveSocket` nils the socket first,
+    /// so this cannot rely on `onTransportError`.
+    func clearSendStateOnHostChange(autoSend: AutoSendController, resetLastAcked: Bool) {
+        retryTask?.cancel()
+        retryTask = nil
+        sendTimeoutTask?.cancel()
+        sendTimeoutTask = nil
+        if let msgId = pendingSendMsgId {
+            clearPendingSend(msgId: msgId)
+        }
+        pendingKeyIds.removeAll()
+        pendingAutoSendText = nil
+        inFlightContent = nil
+        inFlightIsRetry = false
+        sendTimedOut = false
+        autoSend.cancelCountdown()
+        autoSend.clearInFlight()
+        if resetLastAcked {
+            autoSend.resetLastAcked()
+        }
+    }
+
+    /// Clear and switch only when the target is not the current host, or the
+    /// current host is already disconnected. Matches Settings / Android so
+    /// tapping the connected current host does not cancel in-flight work.
+    func switchToHost(_ hostId: String, connection: ConnectionManager, autoSend: AutoSendController) {
+        if hostId == connection.activeHostId && connection.state != .disconnected {
+            return
+        }
+        clearSendStateOnHostChange(autoSend: autoSend, resetLastAcked: true)
+        connection.switchHost(id: hostId)
+    }
+
     func disconnectAndClear(
         connection: ConnectionManager,
         autoSend: AutoSendController,

@@ -27,7 +27,11 @@ class ConnectionManager: ObservableObject {
     @Published var hostOS: ShortcutOS? = nil
     @Published var hostSupportsKey: Bool = false
     @Published var activeTransport: ActiveTransport = .none
+    @Published private(set) var pairedHosts: [PairedHost] = []
+    @Published private(set) var activeHostId: String? = nil
     @Published private(set) var pairedHost: PairedHost?
+
+    private var registry = PairedHostRegistry()
 
     var lastPayload: PairingPayload? { pairedHost?.pairingPayload }
 
@@ -83,7 +87,6 @@ class ConnectionManager: ObservableObject {
         self.maxBackoffNanoseconds = maxBackoffNanoseconds
         self.lanFallbackTimeoutNanoseconds = lanFallbackTimeoutNanoseconds
         self.backoffNanoseconds = initialBackoffNanoseconds
-        self.pairedHost = PairingStore.loadAndMigrate(from: userDefaults, tokenStore: tokenStore)
 
         if startWiFiMonitor {
             let monitor = WiFiPathMonitor()
@@ -95,6 +98,9 @@ class ConnectionManager: ObservableObject {
         } else {
             self.wifiMonitor = nil
         }
+
+        let loadedRegistry = PairingStore.loadRegistryAndMigrate(from: userDefaults, tokenStore: tokenStore)
+        self.applyRegistry(loadedRegistry)
     }
 
     func resetHostInfo() {
@@ -135,16 +141,73 @@ class ConnectionManager: ObservableObject {
         cancelReconnectTimer()
         cancelLANProbe()
 
-        let host = PairedHost.from(validated: validated, allowRemote: allowRemote)
-        pairedHost = host
-        PairingStore.save(host, to: userDefaults, tokenStore: tokenStore)
+        let incoming = PairedHost.from(validated: validated, allowRemote: allowRemote)
+        let updated = registry.upserting(incoming, hasExplicitId: validated.explicitHostId != nil)
+        applyRegistry(updated)
+        PairingStore.saveRegistry(updated, to: userDefaults, tokenStore: tokenStore)
+        guard let activeHost = updated.activeHost else { return }
+
         backoffNanoseconds = initialBackoffNanoseconds
         isDisconnecting = false
         isPaused = false
         state = .connecting
         resetHostInfo()
 
-        connectHost(host)
+        connectHost(activeHost)
+    }
+
+    func switchHost(id: String) {
+        if id == activeHostId && state != .disconnected {
+            return
+        }
+        let updated = registry.selecting(hostId: id)
+        guard let target = updated.activeHost else { return }
+        cancelActiveSocket()
+        cancelReconnectTimer()
+        cancelLANProbe()
+        applyRegistry(updated)
+        PairingStore.saveRegistry(updated, to: userDefaults, tokenStore: tokenStore)
+        backoffNanoseconds = initialBackoffNanoseconds
+        isDisconnecting = false
+        isPaused = false
+        activeTransport = .none
+        state = .connecting
+        resetHostInfo()
+        connectHost(target)
+    }
+
+    func renameHost(id: String, to newName: String) {
+        let updated = registry.renaming(hostId: id, to: newName)
+        guard updated != registry else { return }
+        applyRegistry(updated)
+        PairingStore.saveRegistry(updated, to: userDefaults, tokenStore: tokenStore)
+    }
+
+    func removeHost(id: String) {
+        let wasActive = (activeHostId == id)
+        let updated = registry.removing(hostId: id)
+        guard updated != registry else { return }
+        PairingStore.deleteSecrets(forHostId: id, tokenStore: tokenStore)
+        applyRegistry(updated)
+        PairingStore.saveRegistry(updated, to: userDefaults, tokenStore: tokenStore)
+        if wasActive {
+            disconnect()
+        }
+    }
+
+    func recordDiscoveredHostName(_ discoveredName: String) {
+        guard let activeId = activeHostId else { return }
+        let updated = registry.fillingNameIfMissing(hostId: activeId, discoveredName: discoveredName)
+        guard updated != registry else { return }
+        applyRegistry(updated)
+        PairingStore.saveRegistry(updated, to: userDefaults, tokenStore: tokenStore)
+    }
+
+    private func applyRegistry(_ next: PairedHostRegistry) {
+        registry = next
+        pairedHosts = next.hosts
+        activeHostId = next.activeHostId
+        pairedHost = next.activeHost
     }
 
     /// Reconnect using the stored host. No-op if no host or already active.
@@ -192,7 +255,7 @@ class ConnectionManager: ObservableObject {
     }
 
     func clearStoredPayload() {
-        pairedHost = nil
+        applyRegistry(PairedHostRegistry())
         PairingStore.clear(from: userDefaults, tokenStore: tokenStore)
     }
 
@@ -343,7 +406,11 @@ class ConnectionManager: ObservableObject {
         if isAuthError {
             cancelReconnectTimer()
             backoffNanoseconds = initialBackoffNanoseconds
-            clearStoredPayload()
+            if let id = activeHostId {
+                removeHost(id: id)
+            } else {
+                clearStoredPayload()
+            }
             state = .disconnected
             onAuthExpired?()
             return

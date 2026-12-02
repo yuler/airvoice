@@ -99,7 +99,7 @@ func TestPayloadV2MarshalAndURI(t *testing.T) {
 func TestFprintRelayPairing(t *testing.T) {
 	key := "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 	var buf bytes.Buffer
-	uri, err := fprintRelayPairing(&buf, "wss://relay-airvoice.yuler.cc/ws", key, "", "", "", "", "0.5.1")
+	uri, err := fprintRelayPairing(&buf, "wss://relay-airvoice.yuler.cc/ws", key, "", "", "", "", "", "", "0.5.1")
 	if err != nil {
 		t.Fatalf("fprintRelayPairing: %v", err)
 	}
@@ -140,5 +140,33 @@ func TestHybridPayloadV2AndURI(t *testing.T) {
 	}
 	if !bytes.Contains([]byte(uri), []byte("&lanWs=ws%3A%2F%2F192.168.1.5%3A7654%2Fws&token=tok-123")) {
 		t.Fatalf("unexpected hybrid URI: %q", uri)
+	}
+}
+
+func TestPayloadIdentityFields(t *testing.T) {
+	key := "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	p := &PayloadV2{
+		Version: VersionRelay,
+		Mode:    ModeRelay,
+		WS:      "wss://relay-airvoice.yuler.cc/ws",
+		Key:     key,
+		ID:      "host-uuid-1",
+		Name:    "Work MacBook",
+	}
+	raw, err := p.Marshal()
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	for _, want := range []string{`"id":"host-uuid-1"`, `"name":"Work MacBook"`} {
+		if !bytes.Contains(raw, []byte(want)) {
+			t.Fatalf("JSON missing %s: %s", want, raw)
+		}
+	}
+	uri, err := p.PairingURI()
+	if err != nil {
+		t.Fatalf("PairingURI: %v", err)
+	}
+	if !bytes.Contains([]byte(uri), []byte("&id=host-uuid-1&name=Work%20MacBook")) {
+		t.Fatalf("unexpected identity URI: %q", uri)
 	}
 }

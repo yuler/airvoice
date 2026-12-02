@@ -168,11 +168,38 @@ struct AppStrings: Equatable {
     let systemVersionLabel: String
     let tapToCopyHint: String
 
+    // Multi-host switcher & management
+    let savedDevicesLabel: String
+    let scanNewDevice: String
+    let switchDeviceHint: String
+    let renameDeviceTitle: String
+    let renameDevicePlaceholder: String
+    let save: String
+    let rename: String
+    let delete: String
+    let deleteDeviceConfirmTitle: String
+    let deleteDeviceConfirmBodyTemplate: String
+    let toastDeviceRemoved: String
+    let toastDeviceRenamed: String
+    let capabilityLAN: String
+    let capabilityRelay: String
+    let capabilityLANRelay: String
+
     func statusConnected(_ host: String?, isRelay: Bool = false) -> String {
         let trimmed = host?.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedHost = (trimmed?.isEmpty == false) ? trimmed! : defaultHostName
         let prefix = isRelay ? statusConnectedE2EPrefix : statusConnectedPrefix
         return "\(prefix): \(resolvedHost)"
+    }
+
+    func deleteDeviceConfirmBody(_ name: String) -> String {
+        deleteDeviceConfirmBodyTemplate.replacingOccurrences(of: "%NAME%", with: name)
+    }
+
+    func capabilityLabel(hasLAN: Bool, hasRelay: Bool) -> String {
+        if hasLAN && hasRelay { return capabilityLANRelay }
+        if hasRelay { return capabilityRelay }
+        return capabilityLAN
     }
 
     func transportRelayDetail(_ host: String) -> String {

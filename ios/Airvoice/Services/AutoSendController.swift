@@ -65,6 +65,10 @@ enum SendTrigger {
         stopCountdown()
     }
 
+    func cancelCountdown() {
+        stopCountdown()
+    }
+
     func beginSend() {
         stopCountdown()
         inFlight = true

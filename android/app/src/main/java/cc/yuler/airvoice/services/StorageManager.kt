@@ -13,6 +13,7 @@ import cc.yuler.airvoice.models.AppLanguage
 import cc.yuler.airvoice.models.AppSettings
 import cc.yuler.airvoice.models.LanChannel
 import cc.yuler.airvoice.models.PairedHost
+import cc.yuler.airvoice.models.PairedHostRegistry
 import cc.yuler.airvoice.models.ShortcutOS
 import cc.yuler.airvoice.models.ThemeMode
 import java.io.IOException
@@ -47,6 +48,7 @@ class StorageManager(
         internal val KEY_ENCRYPTED_TOKEN = stringPreferencesKey("token_enc")
         internal val KEY_ALLOW_REMOTE = booleanPreferencesKey("allow_remote")
         internal val KEY_PAIRED_HOST_ENC = stringPreferencesKey("paired_host_enc")
+        internal val KEY_PAIRED_HOSTS_ENC = stringPreferencesKey("paired_hosts_enc")
         internal val KEY_THEME = stringPreferencesKey("app_theme")
         internal val KEY_LANGUAGE = stringPreferencesKey("app_language")
         internal val KEY_AUTO_SEND_ENABLED = booleanPreferencesKey("auto_send_enabled")
@@ -63,9 +65,12 @@ class StorageManager(
         .handleIOException()
         .map { prefs -> decodeConnectionInfo(prefs) }
 
-    val pairedHostFlow: Flow<PairedHost?> = context.dataStore.data
+    val pairedHostRegistryFlow: Flow<PairedHostRegistry> = context.dataStore.data
         .handleIOException()
-        .map { prefs -> decodePairedHost(prefs) }
+        .map { prefs -> decodePairedHostRegistry(prefs) }
+
+    val pairedHostFlow: Flow<PairedHost?> = pairedHostRegistryFlow
+        .map { registry -> registry.activeHost }
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data
         .handleIOException()
@@ -93,6 +98,26 @@ class StorageManager(
         }
         val allowRemote = prefs[KEY_ALLOW_REMOTE] ?: false
         return ConnectionInfo(wsUrl = wsUrl, token = token, allowRemote = allowRemote)
+    }
+
+    private fun decodePairedHostRegistry(prefs: Preferences): PairedHostRegistry {
+        val encryptedRegistry = prefs[KEY_PAIRED_HOSTS_ENC]
+        if (!encryptedRegistry.isNullOrEmpty()) {
+            val plaintext = tokenCipher.decrypt(encryptedRegistry) ?: return PairedHostRegistry()
+            return try {
+                val decoded = lenientJson.decodeFromString<PairedHostRegistry>(plaintext)
+                val validHosts = decoded.hosts.filter { it.hasAnyChannel }
+                val activeId = decoded.activeHostId?.takeIf { id -> validHosts.any { it.id == id } }
+                PairedHostRegistry(hosts = validHosts, activeHostId = activeId)
+            } catch (_: Exception) {
+                PairedHostRegistry()
+            }
+        }
+        val legacyHost = decodePairedHost(prefs)
+        if (legacyHost != null && legacyHost.hasAnyChannel) {
+            return PairedHostRegistry(hosts = listOf(legacyHost), activeHostId = legacyHost.id)
+        }
+        return PairedHostRegistry()
     }
 
     private fun decodePairedHost(prefs: Preferences): PairedHost? {
@@ -154,11 +179,64 @@ class StorageManager(
     }
 
     /**
+     * Reads the persisted PairedHostRegistry, migrating any legacy single-host
+     * or LAN-only connection record into multi-host encrypted storage if needed.
+     */
+    suspend fun readPairedHostRegistryAndMigrateLegacy(): PairedHostRegistry = withContext(Dispatchers.IO) {
+        val prefs = context.dataStore.data.handleIOException().first()
+        if (!prefs[KEY_PAIRED_HOSTS_ENC].isNullOrEmpty()) {
+            return@withContext decodePairedHostRegistry(prefs)
+        }
+        val legacyHost = readPairedHostAndMigrateLegacy()
+        if (legacyHost != null && legacyHost.hasAnyChannel) {
+            val registry = PairedHostRegistry(hosts = listOf(legacyHost), activeHostId = legacyHost.id)
+            savePairedHostRegistry(registry)
+            return@withContext registry
+        }
+        PairedHostRegistry()
+    }
+
+    suspend fun savePairedHostRegistry(registry: PairedHostRegistry) {
+        val validHosts = registry.hosts.filter { it.hasAnyChannel }
+        val activeId = registry.activeHostId?.takeIf { id -> validHosts.any { it.id == id } }
+        val normalized = PairedHostRegistry(hosts = validHosts, activeHostId = activeId)
+        val encoded = lenientJson.encodeToString(PairedHostRegistry.serializer(), normalized)
+        val encryptedRegistry = tokenCipher.encrypt(encoded)
+        val activeHost = normalized.activeHost
+        editPrefs { prefs ->
+            prefs[KEY_PAIRED_HOSTS_ENC] = encryptedRegistry
+            if (activeHost != null) {
+                val singleEncoded = lenientJson.encodeToString(PairedHost.serializer(), activeHost)
+                prefs[KEY_PAIRED_HOST_ENC] = tokenCipher.encrypt(singleEncoded)
+                val lan = activeHost.lan
+                if (lan != null) {
+                    prefs[KEY_WS] = lan.ws
+                    prefs[KEY_ENCRYPTED_TOKEN] = tokenCipher.encrypt(lan.token)
+                    prefs[KEY_ALLOW_REMOTE] = lan.allowRemote
+                } else {
+                    prefs.remove(KEY_WS)
+                    prefs.remove(KEY_ENCRYPTED_TOKEN)
+                    prefs.remove(KEY_ALLOW_REMOTE)
+                }
+            } else {
+                prefs.remove(KEY_PAIRED_HOST_ENC)
+                prefs.remove(KEY_WS)
+                prefs.remove(KEY_ENCRYPTED_TOKEN)
+                prefs.remove(KEY_ALLOW_REMOTE)
+            }
+            prefs.remove(KEY_LEGACY_TOKEN)
+        }
+    }
+
+    /**
      * Reads the persisted PairedHost (migrating any legacy LAN-only connection record
      * into encrypted PairedHost storage if needed).
      */
     suspend fun readPairedHostAndMigrateLegacy(): PairedHost? = withContext(Dispatchers.IO) {
         val prefs = context.dataStore.data.handleIOException().first()
+        if (!prefs[KEY_PAIRED_HOSTS_ENC].isNullOrEmpty()) {
+            return@withContext decodePairedHostRegistry(prefs).activeHost
+        }
         if (!prefs[KEY_PAIRED_HOST_ENC].isNullOrEmpty()) {
             return@withContext decodePairedHost(prefs)
         }
@@ -178,22 +256,7 @@ class StorageManager(
     }
 
     suspend fun savePairedHost(host: PairedHost) {
-        val encoded = lenientJson.encodeToString(PairedHost.serializer(), host)
-        val encryptedHost = tokenCipher.encrypt(encoded)
-        editPrefs { prefs ->
-            prefs[KEY_PAIRED_HOST_ENC] = encryptedHost
-            val lan = host.lan
-            if (lan != null) {
-                prefs[KEY_WS] = lan.ws
-                prefs[KEY_ENCRYPTED_TOKEN] = tokenCipher.encrypt(lan.token)
-                prefs[KEY_ALLOW_REMOTE] = lan.allowRemote
-            } else {
-                prefs.remove(KEY_WS)
-                prefs.remove(KEY_ENCRYPTED_TOKEN)
-                prefs.remove(KEY_ALLOW_REMOTE)
-            }
-            prefs.remove(KEY_LEGACY_TOKEN)
-        }
+        savePairedHostRegistry(PairedHostRegistry(hosts = listOf(host), activeHostId = host.id))
     }
 
     suspend fun saveConnection(wsUrl: String, token: String, allowRemote: Boolean = false) {
@@ -205,6 +268,7 @@ class StorageManager(
 
     suspend fun clearConnection() {
         editPrefs { prefs ->
+            prefs.remove(KEY_PAIRED_HOSTS_ENC)
             prefs.remove(KEY_PAIRED_HOST_ENC)
             prefs.remove(KEY_WS)
             prefs.remove(KEY_ENCRYPTED_TOKEN)

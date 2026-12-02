@@ -234,7 +234,7 @@ func runLANServer(opts serveOptions) int {
 	})
 	srv.SetToken(token)
 
-	if _, err := pairing.PrintPairingWithToken(port, token, "", productVersion()); err != nil {
+	if _, err := pairing.PrintPairingWithIdentity(port, token, s.HostID, hostname, "", productVersion()); err != nil {
 		fmt.Fprintf(os.Stderr, "Error creating pairing session: %v\n", err)
 		return 1
 	}
@@ -254,7 +254,7 @@ func runLANServer(opts serveOptions) int {
 		srv.SetToken(newToken)
 		srv.DisconnectClients()
 		fmt.Fprintf(os.Stderr, "  [airvoice] pairing token refreshed\n")
-		if _, err := pairing.PrintPairingWithToken(port, newToken, "", productVersion()); err != nil {
+		if _, err := pairing.PrintPairingWithIdentity(port, newToken, s.HostID, hostname, "", productVersion()); err != nil {
 			fmt.Fprintf(os.Stderr, "Error reprinting pairing: %v\n", err)
 		}
 	})
@@ -353,7 +353,7 @@ func runRelayServer(opts serveOptions) int {
 		return 1
 	}
 
-	if _, err := pairing.PrintDualPairing(relayURL, s.RelayKey, authKey, lanWS, s.Token, "", productVersion()); err != nil {
+	if _, err := pairing.PrintDualPairingWithIdentity(relayURL, s.RelayKey, authKey, lanWS, s.Token, s.HostID, hostname, "", productVersion()); err != nil {
 		if ln != nil {
 			_ = ln.Close()
 		}
@@ -412,7 +412,7 @@ func runRelayServer(opts serveOptions) int {
 			currentKey = newKey
 		}
 		fmt.Fprintf(os.Stderr, "  [airvoice] pairing credentials refreshed\n")
-		if _, err := pairing.PrintDualPairing(relayURL, currentKey, authKey, lanWS, currentToken, "", productVersion()); err != nil {
+		if _, err := pairing.PrintDualPairingWithIdentity(relayURL, currentKey, authKey, lanWS, currentToken, s.HostID, hostname, "", productVersion()); err != nil {
 			fmt.Fprintf(os.Stderr, "Error reprinting relay pairing: %v\n", err)
 		}
 	})

@@ -8,6 +8,7 @@ import cc.yuler.airvoice.AirvoiceApplication
 import cc.yuler.airvoice.models.AppLanguage
 import cc.yuler.airvoice.models.AppSettings
 import cc.yuler.airvoice.models.PairedHost
+import cc.yuler.airvoice.models.PairedHostRegistry
 import cc.yuler.airvoice.models.PairingPayload
 import cc.yuler.airvoice.models.PairingValidationResult
 import cc.yuler.airvoice.models.PairingValidator
@@ -74,6 +75,14 @@ class AirvoiceViewModel internal constructor(
     private val _settings = MutableStateFlow(AppSettings())
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
 
+    private val _hostRegistry = MutableStateFlow(PairedHostRegistry())
+
+    private val _pairedHosts = MutableStateFlow<List<PairedHost>>(emptyList())
+    val pairedHosts: StateFlow<List<PairedHost>> = _pairedHosts.asStateFlow()
+
+    private val _activeHostId = MutableStateFlow<String?>(null)
+    val activeHostId: StateFlow<String?> = _activeHostId.asStateFlow()
+
     private val _pairedHost = MutableStateFlow<PairedHost?>(null)
     val pairedHost: StateFlow<PairedHost?> = _pairedHost.asStateFlow()
 
@@ -124,11 +133,29 @@ class AirvoiceViewModel internal constructor(
                 _settings.value = loadedSettings
             }
 
-            val host = storage.readPairedHostAndMigrateLegacy()
-            if (!pairingTouched.get() && host != null && host.hasAnyChannel) {
-                _pairedHost.value = host
-                _pairedWsUrl.value = host.primaryDisplayUrl
-                connectionManager.connect(host)
+            val registry = storage.readPairedHostRegistryAndMigrateLegacy()
+            if (!pairingTouched.get() && registry.hosts.isNotEmpty()) {
+                applyRegistry(registry)
+                val active = registry.activeHost
+                if (active != null && active.hasAnyChannel) {
+                    connectionManager.connect(active)
+                }
+            }
+        }
+
+        viewModelScope.launch {
+            connectionManager.status.collect { status ->
+                if (status is ConnectionStatus.Connected) {
+                    val discoveredName = status.host?.trim().orEmpty()
+                    val activeId = _hostRegistry.value.activeHostId
+                    if (discoveredName.isNotEmpty() && activeId != null) {
+                        val updated = _hostRegistry.value.fillNameIfMissing(activeId, discoveredName)
+                        if (updated != _hostRegistry.value) {
+                            applyRegistry(updated)
+                            persistenceQueue.trySend { storage.savePairedHostRegistry(updated) }
+                        }
+                    }
+                }
             }
         }
 
@@ -136,9 +163,14 @@ class AirvoiceViewModel internal constructor(
             connectionManager.authExpiredEvents.collect {
                 cancelPendingRetry()
                 pairingTouched.set(true)
-                _pairedHost.value = null
-                _pairedWsUrl.value = null
-                persistenceQueue.trySend { storage.clearConnection() }
+                val activeId = _hostRegistry.value.activeHostId
+                val updated = if (activeId != null) {
+                    _hostRegistry.value.remove(activeId)
+                } else {
+                    PairedHostRegistry()
+                }
+                applyRegistry(updated)
+                persistenceQueue.trySend { storage.savePairedHostRegistry(updated) }
                 showToast(currentStrings().toastAuthExpired, isError = true)
             }
         }
@@ -464,24 +496,82 @@ class AirvoiceViewModel internal constructor(
         connectValidated(valid, confirmed = allowRemote)
     }
 
+    private fun applyRegistry(registry: PairedHostRegistry) {
+        _hostRegistry.value = registry
+        _pairedHosts.value = registry.hosts
+        _activeHostId.value = registry.activeHostId
+        val active = registry.activeHost
+        _pairedHost.value = active
+        _pairedWsUrl.value = active?.primaryDisplayUrl
+    }
+
     private fun connectValidated(valid: PairingValidationResult.Valid, confirmed: Boolean) {
-        val host = valid.pairedHost.copy(
+        val incoming = valid.pairedHost.copy(
             lan = valid.pairedHost.lan?.copy(allowRemote = confirmed || !valid.requiresConfirmation),
             relay = valid.pairedHost.relay?.copy(allowCustomHost = confirmed || valid.isOfficialRelay)
         )
         pairingTouched.set(true)
-        _pairedHost.value = host
-        _pairedWsUrl.value = host.primaryDisplayUrl
+        val updated = _hostRegistry.value.upsert(incoming, hasExplicitId = valid.hasExplicitHostId)
+        applyRegistry(updated)
+        val active = updated.activeHost ?: return
         cancelPendingRetry()
         autoSendController.resetLastAcked()
-        persistenceQueue.trySend { storage.savePairedHost(host) }
-        connectionManager.connect(host)
+        persistenceQueue.trySend { storage.savePairedHostRegistry(updated) }
+        connectionManager.connect(active)
+    }
+
+    fun switchHost(hostId: String) {
+        if (hostId == _hostRegistry.value.activeHostId &&
+            connectionManager.status.value !is ConnectionStatus.Disconnected
+        ) {
+            return
+        }
+        val updated = _hostRegistry.value.select(hostId)
+        val target = updated.activeHost ?: return
+        pairingTouched.set(true)
+        applyRegistry(updated)
+        _sendTimedOut.value = false
+        cancelPendingRetry()
+        autoSendController.cancelCountdown()
+        autoSendController.clearInFlight()
+        autoSendController.resetLastAcked()
+        persistenceQueue.trySend { storage.savePairedHostRegistry(updated) }
+        connectionManager.connect(target)
+    }
+
+    fun renameHost(hostId: String, newName: String, showToast: Boolean = false) {
+        val updated = _hostRegistry.value.rename(hostId, newName)
+        if (updated == _hostRegistry.value) return
+        pairingTouched.set(true)
+        applyRegistry(updated)
+        persistenceQueue.trySend { storage.savePairedHostRegistry(updated) }
+        if (showToast) {
+            showToast(currentStrings().toastDeviceRenamed, isError = false)
+        }
+    }
+
+    fun removeHost(hostId: String, showToast: Boolean = true) {
+        val wasActive = _hostRegistry.value.activeHostId == hostId
+        val updated = _hostRegistry.value.remove(hostId)
+        if (updated == _hostRegistry.value) return
+        pairingTouched.set(true)
+        applyRegistry(updated)
+        if (wasActive) {
+            _sendTimedOut.value = false
+            cancelPendingRetry()
+            autoSendController.cancelCountdown()
+            autoSendController.clearInFlight()
+            connectionManager.disconnect()
+        }
+        persistenceQueue.trySend { storage.savePairedHostRegistry(updated) }
+        if (showToast) {
+            showToast(currentStrings().toastDeviceRemoved, isError = false)
+        }
     }
 
     fun disconnectAndClear(showToast: Boolean = true) {
         pairingTouched.set(true)
-        _pairedHost.value = null
-        _pairedWsUrl.value = null
+        applyRegistry(PairedHostRegistry())
         _pendingPairingConfirmation.value = null
         _inputText.value = ""
         _sendTimedOut.value = false
