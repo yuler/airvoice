@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   testflight:
-    runs-on: ${{ vars.CI_USE_SELF_HOSTED_MAC == 'true' && fromJSON('["self-hosted","macOS","ARM64","airvoice"]') || 'macos-latest' }}
+    runs-on: ${{ vars.CI_USE_SELF_HOSTED_MAC == 'true' && fromJSON('["self-hosted","macOS","ARM64","airvoice"]') || 'xcode-27' }}
     steps:
       - uses: actions/checkout@v5
         with:
