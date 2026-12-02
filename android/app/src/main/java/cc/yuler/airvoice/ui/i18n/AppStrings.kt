@@ -134,6 +134,20 @@ data class AppStrings(
     val appVersionLabel: String,
     val systemVersionLabel: String,
     val tapToCopyHint: String,
+    val checkForUpdatesLabel: String,
+    val updateCheckingLabel: String,
+    val updateUpToDateToast: String,
+    val updateAvailableTitle: String,
+    val updateAvailableBodyTemplate: String,
+    val updateDownloadAction: String,
+    val updateDownloadingLabel: String,
+    val updateInstallPermissionTitle: String,
+    val updateInstallPermissionBody: String,
+    val updateOpenSettingsAction: String,
+    val updateFailedTitle: String,
+    val updateFailedBody: String,
+    val updateOpenBrowserAction: String,
+    val updateRetryAction: String,
     // Multi-host switcher & management
     val savedDevicesLabel: String,
     val scanNewDevice: String,
@@ -162,6 +176,11 @@ data class AppStrings(
 
     fun deleteDeviceConfirmBody(name: String): String =
         deleteDeviceConfirmBodyTemplate.replace("%NAME%", name)
+
+    fun updateAvailableBody(current: String, latest: String): String =
+        updateAvailableBodyTemplate
+            .replace("%CURRENT%", current)
+            .replace("%LATEST%", latest)
 
     fun capabilityLabel(hasLan: Boolean, hasRelay: Boolean): String = when {
         hasLan && hasRelay -> capabilityLanRelay
@@ -315,6 +334,20 @@ val ZhStrings = AppStrings(
     appVersionLabel = "应用版本",
     systemVersionLabel = "系统版本",
     tapToCopyHint = "点击复制版本信息",
+    checkForUpdatesLabel = "检查更新",
+    updateCheckingLabel = "正在检查更新…",
+    updateUpToDateToast = "已是最新版本",
+    updateAvailableTitle = "发现新版本",
+    updateAvailableBodyTemplate = "当前 v%CURRENT%，最新 v%LATEST%。下载并安装？",
+    updateDownloadAction = "下载并安装",
+    updateDownloadingLabel = "正在下载更新…",
+    updateInstallPermissionTitle = "需要安装权限",
+    updateInstallPermissionBody = "请允许 Airvoice 安装未知应用，返回后将继续安装。",
+    updateOpenSettingsAction = "打开设置",
+    updateFailedTitle = "检查更新失败",
+    updateFailedBody = "无法从 GitHub 获取或下载更新。可稍后重试，或在浏览器打开下载页。",
+    updateOpenBrowserAction = "打开下载页",
+    updateRetryAction = "重试",
     savedDevicesLabel = "已保存设备",
     scanNewDevice = "扫码添加新设备",
     switchDeviceHint = "切换设备",
@@ -453,6 +486,20 @@ val EnStrings = AppStrings(
     appVersionLabel = "App version",
     systemVersionLabel = "System version",
     tapToCopyHint = "Tap to copy version info",
+    checkForUpdatesLabel = "Check for updates",
+    updateCheckingLabel = "Checking for updates…",
+    updateUpToDateToast = "You're up to date",
+    updateAvailableTitle = "Update available",
+    updateAvailableBodyTemplate = "Current v%CURRENT%, latest v%LATEST%. Download and install?",
+    updateDownloadAction = "Download & install",
+    updateDownloadingLabel = "Downloading update…",
+    updateInstallPermissionTitle = "Install permission needed",
+    updateInstallPermissionBody = "Allow Airvoice to install unknown apps, then return to continue.",
+    updateOpenSettingsAction = "Open settings",
+    updateFailedTitle = "Update check failed",
+    updateFailedBody = "Couldn't fetch or download the update from GitHub. Retry later, or open the download page in a browser.",
+    updateOpenBrowserAction = "Open download page",
+    updateRetryAction = "Retry",
     savedDevicesLabel = "Saved devices",
     scanNewDevice = "Scan new device",
     switchDeviceHint = "Switch device",
