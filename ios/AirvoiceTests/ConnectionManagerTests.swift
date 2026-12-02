@@ -577,6 +577,15 @@ final class ConnectionManagerTests: XCTestCase {
         XCTAssertEqual(sentMessages.count, 1)
         XCTAssertTrue(autoSend.inFlight)
         viewModel.sendTimedOut = true
+
+        // No-op tap while still in-flight must not clear send state.
+        viewModel.switchToHost("pc-2", connection: manager, autoSend: autoSend)
+        XCTAssertEqual(manager.activeHostId, "pc-2")
+        XCTAssertEqual(manager.state, .connected)
+        XCTAssertEqual(manager.hostName, "Home PC")
+        XCTAssertTrue(autoSend.inFlight)
+        XCTAssertTrue(viewModel.sendTimedOut)
+
         autoSend.markAcked("already-sent")
         autoSend.textDidChange("hello")
         XCTAssertTrue(autoSend.countdownActive)
@@ -585,15 +594,15 @@ final class ConnectionManagerTests: XCTestCase {
         let pendingKeyId = sentKeys[0].0
         viewModel.toastMessage = nil
 
+        // No-op tap after ack must also leave send state unchanged.
         viewModel.switchToHost("pc-2", connection: manager, autoSend: autoSend)
 
         XCTAssertEqual(manager.activeHostId, "pc-2")
         XCTAssertEqual(manager.state, .connected)
         XCTAssertEqual(manager.hostName, "Home PC")
-        XCTAssertTrue(autoSend.inFlight)
+        XCTAssertFalse(autoSend.inFlight)
         XCTAssertTrue(autoSend.countdownActive)
         XCTAssertTrue(viewModel.sendTimedOut)
-        autoSend.clearInFlight()
         // lastAcked must stay so the same text is not re-sent.
         XCTAssertFalse(autoSend.attemptSend("already-sent"))
         XCTAssertEqual(sentMessages.count, 1)
