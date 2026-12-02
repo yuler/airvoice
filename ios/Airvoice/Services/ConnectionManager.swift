@@ -87,8 +87,6 @@ class ConnectionManager: ObservableObject {
         self.maxBackoffNanoseconds = maxBackoffNanoseconds
         self.lanFallbackTimeoutNanoseconds = lanFallbackTimeoutNanoseconds
         self.backoffNanoseconds = initialBackoffNanoseconds
-        let loadedRegistry = PairingStore.loadRegistryAndMigrate(from: userDefaults, tokenStore: tokenStore)
-        self.applyRegistry(loadedRegistry)
 
         if startWiFiMonitor {
             let monitor = WiFiPathMonitor()
@@ -100,6 +98,9 @@ class ConnectionManager: ObservableObject {
         } else {
             self.wifiMonitor = nil
         }
+
+        let loadedRegistry = PairingStore.loadRegistryAndMigrate(from: userDefaults, tokenStore: tokenStore)
+        self.applyRegistry(loadedRegistry)
     }
 
     func resetHostInfo() {
