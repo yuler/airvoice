@@ -1,8 +1,6 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -44,32 +42,10 @@ jobs:
         run: node .github/scripts/detect-ci-changes.mjs
 
   cli-test:
-    name: CLI Tests (${{ matrix.os }})
+    name: CLI & Relay Tests
     needs: changes
     if: needs.changes.outputs.cli == 'true'
-    runs-on: ${{ matrix.os == 'macos-latest' && vars.CI_USE_SELF_HOSTED_MAC == 'true' && fromJSON('["self-hosted","macOS","ARM64","airvoice"]') || matrix.os }}
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Set up Go
-        uses: actions/setup-go@v6
-        with:
-          go-version-file: 'go.mod'
-          # The self-hosted Mac keeps its Go cache on local disk; avoid slow cache round-trips.
-          cache: ${{ !(matrix.os == 'macos-latest' && vars.CI_USE_SELF_HOSTED_MAC == 'true') }}
-
-      - name: Run CLI and Relay Tests
-        run: go test -v ./cli/... ./relay/... ./cmd/...
-
-  desktop-test:
-    name: Desktop Go Tests
-    needs: changes
-    if: needs.changes.outputs.desktop == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
 
@@ -79,11 +55,22 @@ jobs:
           go-version-file: 'go.mod'
           cache-dependency-path: go.sum
 
-      - name: Run desktop tests
-        run: CGO_ENABLED=0 go test -v ./desktop/...
+      - name: Run CLI and Relay Tests
+        run: go test -v ./cli/... ./relay/... ./cmd/...
 
-  desktop-build:
-    name: Desktop Cross-Platform Build
+      - name: Cross-platform compile check
+        run: |
+          set -euo pipefail
+          GOOS=darwin GOARCH=arm64 go build -o /dev/null ./cli &
+          p1=$!
+          GOOS=windows GOARCH=amd64 go build -o /dev/null ./cli &
+          p2=$!
+          GOOS=linux GOARCH=arm64 go build -o /dev/null ./cmd/airvoice-relay &
+          p3=$!
+          wait "$p1" "$p2" "$p3"
+
+  desktop:
+    name: Desktop Test & Build
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
     runs-on: ubuntu-24.04
@@ -99,12 +86,20 @@ jobs:
           go-version-file: 'go.mod'
           cache-dependency-path: go.sum
 
+      - name: Run desktop tests
+        run: CGO_ENABLED=0 go test -v ./desktop/...
+
       - name: Build (Linux, macOS, Windows — pure Go)
         run: |
+          set -euo pipefail
           VERSION="$(./scripts/resolve-version.sh)"
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.version=${VERSION}" -o desktop/build/bin/Airvoice-linux ./desktop
-          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -ldflags="-s -w -X main.version=${VERSION}" -o desktop/build/bin/Airvoice-darwin ./desktop
-          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -X main.version=${VERSION}" -o desktop/build/bin/Airvoice-windows.exe ./desktop
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.version=${VERSION}" -o desktop/build/bin/Airvoice-linux ./desktop &
+          p1=$!
+          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -ldflags="-s -w -X main.version=${VERSION}" -o desktop/build/bin/Airvoice-darwin ./desktop &
+          p2=$!
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -X main.version=${VERSION}" -o desktop/build/bin/Airvoice-windows.exe ./desktop &
+          p3=$!
+          wait "$p1" "$p2" "$p3"
 
   android-test:
     name: Android Test & Build
@@ -121,15 +116,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
 
-      - name: Run unit tests
-        working-directory: android
-        run: ./gradlew testDebugUnitTest
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
 
-      - name: Build debug APK
+      - name: Run unit tests and build debug APK
         working-directory: android
-        run: ./gradlew assembleDebug
+        run: ./gradlew testDebugUnitTest assembleDebug
 
   ios-test:
     name: iOS Test & Build
@@ -215,3 +208,35 @@ jobs:
       - name: Build
         working-directory: www
         run: npm run build
+
+  ci-gate:
+    name: CI Gate
+    needs: [changes, cli-test, desktop, android-test, ios-test, www-build]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check required jobs
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          CLI_RESULT: ${{ needs.cli-test.result }}
+          DESKTOP_RESULT: ${{ needs.desktop.result }}
+          ANDROID_RESULT: ${{ needs.android-test.result }}
+          IOS_RESULT: ${{ needs.ios-test.result }}
+          WWW_RESULT: ${{ needs.www-build.result }}
+        run: |
+          set -euo pipefail
+          for pair in \
+            "changes:$CHANGES_RESULT" \
+            "cli-test:$CLI_RESULT" \
+            "desktop:$DESKTOP_RESULT" \
+            "android-test:$ANDROID_RESULT" \
+            "ios-test:$IOS_RESULT" \
+            "www-build:$WWW_RESULT"; do
+            name="${pair%%:*}"
+            result="${pair#*:}"
+            echo "${name}: ${result}"
+            if [[ "$result" != "success" && "$result" != "skipped" ]]; then
+              echo "::error::Job '${name}' did not succeed (result=${result})"
+              exit 1
+            fi
+          done

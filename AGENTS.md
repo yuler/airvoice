@@ -17,7 +17,7 @@ Guidelines for coding agents working in this repository.
 - **Single source of truth (Git tags)**: `vX.Y.Z` Git tags are the sole version source — do not keep a static `VERSION` file or duplicate versions in `package.json`, `Info.plist`, or source constants. At build time, all platforms resolve the version via `AIRVOICE_VERSION` env override → highest `vX.Y.Z` Git tag → `0.0.0` fallback (`scripts/resolve-version.sh`, `scripts/lib.sh`, Android Gradle, Go CLI/Desktop `-ldflags`, www Vite define in `www/astro.config.mjs`).
 - **Mobile build numbers**: iOS `CFBundleVersion` and Android `versionCode` are `major * 1000000 + minor * 1000 + patch` (minimum `1`).
 - **XcodeGen**: Never run `xcodegen` directly — `ios/project.yml` requires `APP_VERSION` / `APP_BUILD` from `load_app_version`. Always use `./scripts/ios-xcodegen.sh` (or `mise setup` / `mise ios:dev`).
-- **Automated trunk release**: Merging to `main` triggers `.github/workflows/release.yml` after `CI` succeeds to compute the next semver, tag `vX.Y.Z`, build/publish artifacts, and open the GitHub Release:
+- **Automated trunk release**: Merging to `main` triggers `.github/workflows/release.yml` directly on `push` to `main` (PRs are gated by `CI` / `CI Gate` before merge) to compute the next semver, tag `vX.Y.Z`, build/publish artifacts, and open the GitHub Release:
   - Default bump is `patch`. Include `[minor]` or `[major]` in a commit message or PR title to bump minor/major, or `[skip release]` in the `HEAD` commit subject to skip.
   - Manual releases can be triggered via `workflow_dispatch` on `Release` (`bump` / explicit `version` / `ios` mode), or locally with `mise bump` (`patch` | `minor` | `major` | `X.Y.Z`) to create and push a `vX.Y.Z` tag.
 

@@ -48,7 +48,12 @@ test("auto release bumps patch on app change and skips iOS when ios/ untouched",
     repo.run("tag", "v0.4.5");
     repo.commitFile("cli/main.go", "package main // fix\n", "🐛 [cli]: Fix bug");
 
-    const plan = resolveReleasePlan({ cwd: repo.dir, eventName: "workflow_run" });
+    const plan = resolveReleasePlan({
+      cwd: repo.dir,
+      eventName: "push",
+      refType: "branch",
+      refName: "main",
+    });
     assert.equal(plan.skip, false);
     assert.equal(plan.version, "0.4.6");
     assert.equal(plan.tag, "v0.4.6");
@@ -67,7 +72,12 @@ test("auto release sets iosChanged=true when ios/ changes", () => {
     repo.run("tag", "v0.4.5");
     repo.commitFile("ios/App.swift", "// v2\n", "✨ [ios]: Improve mic button");
 
-    const plan = resolveReleasePlan({ cwd: repo.dir, eventName: "workflow_run" });
+    const plan = resolveReleasePlan({
+      cwd: repo.dir,
+      eventName: "push",
+      refType: "branch",
+      refName: "main",
+    });
     assert.equal(plan.skip, false);
     assert.equal(plan.version, "0.4.6");
     assert.equal(plan.iosChanged, true);
@@ -85,7 +95,12 @@ test("auto release skips docs and www-only commits", () => {
     repo.commitFile("www/src/index.astro", "<div/>\n", "🎨 Update www");
     repo.commitFile("docs/notes.md", "# notes\n", "📝 Add docs note");
 
-    const plan = resolveReleasePlan({ cwd: repo.dir, eventName: "workflow_run" });
+    const plan = resolveReleasePlan({
+      cwd: repo.dir,
+      eventName: "push",
+      refType: "branch",
+      refName: "main",
+    });
     assert.equal(plan.skip, true);
   } finally {
     repo.cleanup();
@@ -101,14 +116,24 @@ test("auto release honors [major] > [minor] > patch across range and ignores [sk
     repo.commitFile("desktop/app.go", "v2\n", "💥 [desktop]: Breaking change [major]");
     repo.commitFile("README.md", "docs\n", "📝 Update docs");
 
-    const plan = resolveReleasePlan({ cwd: repo.dir, eventName: "workflow_run" });
+    const plan = resolveReleasePlan({
+      cwd: repo.dir,
+      eventName: "push",
+      refType: "branch",
+      refName: "main",
+    });
     assert.equal(plan.skip, false);
     assert.equal(plan.version, "1.0.0");
     assert.equal(plan.bump, "major");
 
     // HEAD with [skip release] skips even when unreleased code exists
     repo.commitFile("cli/main.go", "v3\n", "🔧 Chore [skip release]");
-    const skipped = resolveReleasePlan({ cwd: repo.dir, eventName: "workflow_run" });
+    const skipped = resolveReleasePlan({
+      cwd: repo.dir,
+      eventName: "push",
+      refType: "branch",
+      refName: "main",
+    });
     assert.equal(skipped.skip, true);
   } finally {
     repo.cleanup();
@@ -126,7 +151,9 @@ test("auto release skips stale commit that is an ancestor of highest tag", () =>
 
     const plan = resolveReleasePlan({
       cwd: repo.dir,
-      eventName: "workflow_run",
+      eventName: "push",
+      refType: "branch",
+      refName: "main",
       targetSha: c1,
     });
     assert.equal(plan.skip, true);
@@ -175,6 +202,7 @@ test("manual tag push reuses existing tag without re-creating it", () => {
     const plan = resolveReleasePlan({
       cwd: repo.dir,
       eventName: "push",
+      refType: "tag",
       refName: "v0.5.0",
     });
     assert.equal(plan.skip, false);

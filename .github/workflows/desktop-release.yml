@@ -31,9 +31,12 @@ jobs:
           - name: macos
             runner: macos-latest
             platforms: darwin/universal
-          - name: linux-windows
+          - name: windows
             runner: ubuntu-24.04
-            platforms: windows/amd64,linux/amd64,linux/arm64
+            platforms: windows/amd64
+          - name: linux
+            runner: ubuntu-24.04
+            platforms: linux/amd64,linux/arm64
 
     runs-on: ${{ matrix.name == 'macos' && vars.CI_USE_SELF_HOSTED_MAC == 'true' && fromJSON('["self-hosted","macOS","ARM64","airvoice"]') || matrix.runner }}
     timeout-minutes: 20
@@ -52,7 +55,7 @@ jobs:
           cache-dependency-path: go.sum
 
       - name: Install NSIS (for Windows installer)
-        if: matrix.name == 'linux-windows'
+        if: matrix.name == 'windows'
         run: |
           sudo apt-get update -o Acquire::Retries=3 -o Acquire::http::Timeout=10 -o Acquire::https::Timeout=10
           sudo apt-get install -y nsis

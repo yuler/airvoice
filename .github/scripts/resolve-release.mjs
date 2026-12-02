@@ -175,7 +175,9 @@ export function collectUnreleasedChanges(cwd, baseTag, targetSha) {
 
 export function resolveReleasePlan({
   cwd = process.cwd(),
-  eventName = process.env.GITHUB_EVENT_NAME || "workflow_run",
+  eventName = process.env.GITHUB_EVENT_NAME || "push",
+  refType = process.env.GITHUB_REF_TYPE || "",
+  ref = process.env.GITHUB_REF || "",
   refName = process.env.GITHUB_REF_NAME || "",
   targetSha = process.env.TARGET_SHA || "",
   inputBump = process.env.INPUT_BUMP || "patch",
@@ -189,7 +191,12 @@ export function resolveReleasePlan({
   const baseTag = mergedTags[0] || null;
 
   // 1. Manual git push of a v* tag
-  if (eventName === "push") {
+  const isTagPush =
+    eventName === "push" &&
+    (refType === "tag" ||
+      ref.startsWith("refs/tags/") ||
+      (!refType && !ref && refName.startsWith("v")));
+  if (isTagPush) {
     const cleaned = normalizeVersion(refName);
     if (!isValidVersion(cleaned)) {
       throw new Error(`Invalid release tag: ${refName} (expected vX.Y.Z)`);
@@ -248,7 +255,7 @@ export function resolveReleasePlan({
     };
   }
 
-  // 3. Automatic release after CI succeeds on push to main (workflow_run)
+  // 3. Automatic release on push to main
   const headSubject = git(["log", "-1", "--format=%s", sha], cwd);
   if (hasSkipRelease(headSubject)) {
     return {
