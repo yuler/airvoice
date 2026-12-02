@@ -13,11 +13,15 @@ const (
 	dockInset       = 0.82
 
 	// Tray icon is rendered at 72x72 (4x of macOS 18pt menu bar height) using
-	// anti-aliased capsule geometry so the 5 waveform bars stay bold and crisp.
+	// anti-aliased capsule geometry so the 5 waveform bars and top-right logo
+	// dot stay bold and crisp as a monochrome macOS template image.
 	trayCanvasSize = 72
 	trayBarWidth   = 8.8
 	trayBarGap     = 6.0
 	trayMaxHeight  = 0.80
+	trayDotCenterX = 64.0
+	trayDotCenterY = 10.5
+	trayDotRadius  = 5.5
 )
 
 // Relative bar heights matching the Airvoice waveform logo proportions.
@@ -66,9 +70,9 @@ func isInk(c color.NRGBA) bool {
 	return int(c.R)+int(c.G)+int(c.B) > 180
 }
 
-// trayFrame draws the 5 waveform bars as anti-aliased rounded capsules filling
-// the menu bar canvas (no dot, no dark plate padding), scaled vertically by
-// barScale for the incoming-message pulse animation.
+// trayFrame draws the 5 waveform bars and the stationary top-right logo dot as
+// anti-aliased monochrome shapes filling the menu bar canvas, with bars scaled
+// vertically by barScale for the incoming-message pulse animation.
 func trayFrame(barScale float64) []byte {
 	if barScale <= 0 {
 		barScale = 1
@@ -87,7 +91,7 @@ func trayFrame(barScale float64) []byte {
 		py := float64(y) + 0.5
 		for x := 0; x < size; x++ {
 			px := float64(x) + 0.5
-			var cov float64
+			cov := capsuleCoverage(px, py, trayDotCenterX, trayDotCenterY, trayDotCenterY, trayDotRadius)
 			for i, ratio := range trayBarRatios {
 				cx := startX + float64(i)*(trayBarWidth+trayBarGap)
 				barH := float64(size) * trayMaxHeight * ratio * barScale

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"image"
 	"image/png"
+	"math"
 	"testing"
 	"time"
 )
@@ -77,9 +78,16 @@ func TestDockIconRounded(t *testing.T) {
 	if float64(maxX-minX+1)/float64(tb.Dx()) < 0.75 || float64(maxY-minY+1)/float64(tb.Dy()) < 0.75 {
 		t.Fatalf("tray waveform bbox (%d..%d, %d..%d) is too small for %v", minX, maxX, minY, maxY, tb)
 	}
-	// Top-right corner should stay clear (no status dot in tray icon).
-	if _, _, _, a := tray.At(tb.Max.X-tb.Dx()/5, tb.Min.Y+tb.Dy()/5).RGBA(); a != 0 {
-		t.Fatal("tray top-right corner should be transparent (no dot)")
+	// Top-right corner should include the monochrome logo dot.
+	if _, _, _, a := tray.At(int(math.Floor(trayDotCenterX)), int(math.Floor(trayDotCenterY))).RGBA(); a == 0 {
+		t.Fatal("tray top-right logo dot should be opaque")
+	}
+	if attentionPulseCycles != 3 {
+		t.Fatalf("attentionPulseCycles = %d, want 3", attentionPulseCycles)
+	}
+	totalDuration := time.Duration(attentionPulseCycles*len(trayFrames)-1) * attentionFrameDelay
+	if totalDuration < 2*time.Second || totalDuration > 3*time.Second {
+		t.Fatalf("attention duration = %v, want between 2s and 3s", totalDuration)
 	}
 }
 
