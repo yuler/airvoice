@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
@@ -82,6 +83,15 @@ fun HomeScreen(
     val imeInsets = WindowInsets.ime
     val currentIsSettingsOpen by rememberUpdatedState(isSettingsOpen)
     var suppressNextImeSend by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val appVersion = remember(context) {
+        try {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.0.0"
+        } catch (_: Exception) {
+            "0.0.0"
+        }
+    }
 
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(350)
@@ -152,17 +162,21 @@ fun HomeScreen(
                 val isRelayTransport = activeTransport is ActiveTransport.Relay
                 val activeCustomName = activeHost?.name?.trim()?.takeIf { it.isNotEmpty() }
                 val label = when (status) {
-                    is ConnectionStatus.Connected -> strings.statusConnected(
-                        activeCustomName ?: (status as ConnectionStatus.Connected).host,
-                        isRelay = isRelayTransport
-                    )
+                    is ConnectionStatus.Connected -> {
+                        activeCustomName
+                            ?: (status as ConnectionStatus.Connected).host?.takeIf { it.isNotBlank() }
+                            ?: strings.defaultHostName
+                    }
                     is ConnectionStatus.Connecting -> strings.statusConnecting
                     is ConnectionStatus.WaitingForHost -> strings.statusWaitingForHost
                     is ConnectionStatus.Error -> strings.statusError
                     ConnectionStatus.Disconnected -> strings.statusDisconnected
                 }
 
-                val transportBadgeText = when (activeTransport) {
+                // Connected header shows device name only — hide LAN/Relay badge.
+                val transportBadgeText = if (status is ConnectionStatus.Connected) {
+                    null
+                } else when (activeTransport) {
                     is ActiveTransport.Lan -> strings.badgeLan
                     is ActiveTransport.Relay -> strings.badgeRelayE2E
                     ActiveTransport.None -> null
@@ -189,38 +203,42 @@ fun HomeScreen(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // QR scanner button
-                    IconButton(
-                        onClick = onScanQr,
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // QR scanner button — 34dp to match shortcut key height
+                    Box(
                         modifier = Modifier
-                            .size(28.dp)
-                            .background(chipBackgroundColor(), CircleShape)
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(chipBackgroundColor())
+                            .clickable(onClick = onScanQr),
+                        contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.PhotoCamera,
                             contentDescription = strings.cdScanQr,
                             tint = textColor,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
 
                     // Settings button
-                    IconButton(
-                        onClick = {
-                            suppressNextImeSend = true
-                            keyboardController?.hide()
-                            onOpenSettings()
-                        },
+                    Box(
                         modifier = Modifier
-                            .size(28.dp)
-                            .background(chipBackgroundColor(), CircleShape)
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(chipBackgroundColor())
+                            .clickable {
+                                suppressNextImeSend = true
+                                keyboardController?.hide()
+                                onOpenSettings()
+                            },
+                        contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Settings,
                             contentDescription = strings.cdSettings,
                             tint = textColor,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -371,6 +389,13 @@ fun HomeScreen(
                     if (settings.showInputTips) {
                         InputMethodTipsView()
                     }
+
+                    Text(
+                        text = "v$appVersion",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = subTextColor.copy(alpha = 0.7f)
+                    )
                 }
             }
         }

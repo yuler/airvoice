@@ -200,6 +200,10 @@ struct HomeView: View {
         }
     }
 
+    private var appVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
+    }
+
     // MARK: - Status Bar
 
     private var statusBar: some View {
@@ -211,10 +215,18 @@ struct HomeView: View {
                     Button {
                         switchToHost(host.id)
                     } label: {
-                        if isSelected {
-                            Label("\(host.displayName) · \(capability)", systemImage: "checkmark")
-                        } else {
-                            Text("\(host.displayName) · \(capability)")
+                        HStack(spacing: 8) {
+                            if isSelected {
+                                Image(systemName: "checkmark")
+                            }
+                            Text(host.displayName)
+                                .lineLimit(1)
+                            Spacer(minLength: 8)
+                            Text(capability)
+                                .font(.system(size: 11, weight: .medium, design: .rounded))
+                                .foregroundColor(theme.secondaryText)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
                     }
                 }
@@ -230,6 +242,10 @@ struct HomeView: View {
                 }
             } label: {
                 HStack(spacing: 6) {
+                    Image(systemName: "arrow.left.arrow.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(theme.secondaryText)
+
                     statusIndicator
 
                     Text(statusText)
@@ -246,10 +262,6 @@ struct HomeView: View {
                             .background(theme.chipBackground)
                             .clipShape(RoundedRectangle(cornerRadius: 6))
                     }
-
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(theme.secondaryText)
                 }
                 .padding(.vertical, 4)
                 .contentShape(Rectangle())
@@ -263,9 +275,9 @@ struct HomeView: View {
                     showScanner = true
                 } label: {
                     Image(systemName: "qrcode.viewfinder")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.system(size: 15, weight: .bold))
                         .foregroundColor(theme.primaryText)
-                        .frame(width: 28, height: 28)
+                        .frame(width: 34, height: 34)
                         .background(theme.chipBackground)
                         .clipShape(Circle())
                 }
@@ -274,9 +286,9 @@ struct HomeView: View {
                     showSettings = true
                 } label: {
                     Image(systemName: "gearshape.fill")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.system(size: 15, weight: .bold))
                         .foregroundColor(theme.primaryText)
-                        .frame(width: 28, height: 28)
+                        .frame(width: 34, height: 34)
                         .background(theme.chipBackground)
                         .clipShape(Circle())
                 }
@@ -328,6 +340,10 @@ struct HomeView: View {
     }
 
     private var transportBadgeText: String? {
+        // Connected header shows device name only — hide LAN/Relay badge.
+        if connection.state == .connected {
+            return nil
+        }
         switch connection.activeTransport {
         case .none:
             return nil
@@ -366,8 +382,12 @@ struct HomeView: View {
         case .waitingForHost: return strings.statusWaitingForHost
         case .connected:
             let customName = connection.pairedHost?.name?.trimmingCharacters(in: .whitespacesAndNewlines)
-            let resolved = (customName?.isEmpty == false) ? customName : connection.hostName
-            return strings.statusConnected(resolved, isRelay: isRelayTransport)
+            if let customName, !customName.isEmpty { return customName }
+            if let hostName = connection.hostName?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !hostName.isEmpty {
+                return hostName
+            }
+            return strings.defaultHostName
         case .error: return strings.statusError
         }
     }
@@ -466,6 +486,11 @@ struct HomeView: View {
             if settings.showInputTips {
                 InputMethodTipsView(theme: theme, strings: strings)
             }
+
+            Text("v\(appVersion)")
+                .font(.system(size: 11, weight: .medium, design: .rounded))
+                .foregroundColor(theme.secondaryText.opacity(0.7))
+                .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 20)
