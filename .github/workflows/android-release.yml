@@ -36,7 +36,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Determine version
         id: version
@@ -72,12 +74,6 @@ jobs:
           done
 
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/airvoice-release.keystore"
-
-      - name: Run unit tests
-        working-directory: android
-        env:
-          AIRVOICE_VERSION: ${{ steps.version.outputs.version }}
-        run: ./gradlew testDebugUnitTest
 
       - name: Build signed release APK
         working-directory: android

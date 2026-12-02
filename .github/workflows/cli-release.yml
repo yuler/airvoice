@@ -61,22 +61,34 @@ jobs:
         env:
           APP_VERSION: ${{ steps.version.outputs.app_version }}
         run: |
+          set -euo pipefail
           mkdir -p dist
 
           # macOS ARM64 (Apple Silicon)
-          GOOS=darwin GOARCH=arm64 go build -ldflags "-s -w -X main.version=${APP_VERSION}" -o dist/airvoice-cli-darwin-arm64 ./cli
+          GOOS=darwin GOARCH=arm64 go build -ldflags "-s -w -X main.version=${APP_VERSION}" -o dist/airvoice-cli-darwin-arm64 ./cli &
+          p1=$!
 
           # macOS AMD64 (Intel)
-          GOOS=darwin GOARCH=amd64 go build -ldflags "-s -w -X main.version=${APP_VERSION}" -o dist/airvoice-cli-darwin-amd64 ./cli
+          GOOS=darwin GOARCH=amd64 go build -ldflags "-s -w -X main.version=${APP_VERSION}" -o dist/airvoice-cli-darwin-amd64 ./cli &
+          p2=$!
 
           # Linux ARM64
-          GOOS=linux GOARCH=arm64 go build -ldflags "-s -w -X main.version=${APP_VERSION}" -o dist/airvoice-cli-linux-arm64 ./cli
+          GOOS=linux GOARCH=arm64 go build -ldflags "-s -w -X main.version=${APP_VERSION}" -o dist/airvoice-cli-linux-arm64 ./cli &
+          p3=$!
 
           # Linux AMD64
-          GOOS=linux GOARCH=amd64 go build -ldflags "-s -w -X main.version=${APP_VERSION}" -o dist/airvoice-cli-linux-amd64 ./cli
+          GOOS=linux GOARCH=amd64 go build -ldflags "-s -w -X main.version=${APP_VERSION}" -o dist/airvoice-cli-linux-amd64 ./cli &
+          p4=$!
 
           # Windows AMD64
-          GOOS=windows GOARCH=amd64 go build -ldflags "-s -w -X main.version=${APP_VERSION}" -o dist/airvoice-cli-windows-amd64.exe ./cli
+          GOOS=windows GOARCH=amd64 go build -ldflags "-s -w -X main.version=${APP_VERSION}" -o dist/airvoice-cli-windows-amd64.exe ./cli &
+          p5=$!
+
+          wait "$p1"
+          wait "$p2"
+          wait "$p3"
+          wait "$p4"
+          wait "$p5"
 
       - name: Generate checksums
         run: |
