@@ -44,6 +44,10 @@ type Settings struct {
 	// so toggling Relay back on restores the user's previous choice.
 	// It is not a knownSettingKey: saves that omit it keep the value on disk.
 	LastRelayMode string `json:"lastRelayMode,omitempty"`
+	// OmarchyTrayHintDismissed remembers that the user closed the one-time
+	// Omarchy tray-pin hint. It is not a knownSettingKey: saves that omit it
+	// keep the value on disk.
+	OmarchyTrayHintDismissed bool `json:"omarchyTrayHintDismissed,omitempty"`
 }
 
 var knownSettingKeys = []string{
