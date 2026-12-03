@@ -80,8 +80,9 @@ type App struct {
 	relayDevice    string
 	relayHost      string
 	relayError     string
-	firewallHint   FirewallHint
-	firewallGen    int
+	firewallHint             FirewallHint
+	firewallGen              int
+	omarchyTrayHintDismissed bool
 	tray           *TrayManager
 	onUIInvalidate   func()
 	onLog            func(msg string)
@@ -445,6 +446,7 @@ func (a *App) loadSettings() error {
 		Theme:          config.NormalizeTheme(s.Theme),
 		LastRelayMode:  lastRelayMode,
 	}
+	a.omarchyTrayHintDismissed = s.OmarchyTrayHintDismissed
 	a.hostID = s.HostID
 	a.token = s.Token
 	a.relayKey = s.RelayKey

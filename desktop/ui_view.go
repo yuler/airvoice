@@ -291,6 +291,7 @@ func (v *DesktopView) Render(c *ui.Context) {
 		v.renderHeader(c, pal, showSettings)
 		v.renderStatusStrip(c, pal, str, status, settings, relayEnabled, hostIP)
 		v.renderFirewallBanner(c, pal, str, hint, false)
+		v.renderOmarchyTrayHint(c, pal, str)
 		if showAccessBanner {
 			v.renderAccessibilityBanner(c, pal, str)
 		}
