@@ -462,25 +462,21 @@ struct HomeView: View {
                     .foregroundColor(theme.secondaryText)
             }
 
-            Button(action: {
-                viewModel.manualSend(connection: connection, autoSend: autoSend)
-            }) {
-                HStack(spacing: 8) {
-                    Image(systemName: "paperplane.fill")
-                    Text(strings.sendToPc)
+            // Send action bar (Auto-send toggle + Send button) lives in SendActionBarView.swift.
+            SendActionBarView(
+                autoSendEnabled: settings.autoSendEnabled,
+                isConnected: connection.state == .connected,
+                inFlight: autoSend.inFlight,
+                hapticEnabled: settings.hapticFeedbackEnabled,
+                theme: theme,
+                strings: strings,
+                onToggleAutoSend: {
+                    settings.autoSendEnabled.toggle()
+                },
+                onManualSend: {
+                    viewModel.manualSend(connection: connection, autoSend: autoSend)
                 }
-                .font(.subheadline.weight(.semibold))
-                .foregroundColor(theme.primaryText)
-                .frame(maxWidth: .infinity)
-                .frame(height: 44)
-                .background(
-                    theme.sendButtonBackground.opacity(
-                        connection.state == .connected ? 1 : 0.5
-                    )
-                )
-                .cornerRadius(22)
-            }
-            .disabled(connection.state != .connected || autoSend.inFlight)
+            )
 
             if settings.showInputTips {
                 InputMethodTipsView(theme: theme, strings: strings)

@@ -271,6 +271,14 @@ class AirvoiceViewModel internal constructor(
         }
     }
 
+    fun toggleAutoSend() {
+        val next = !_settings.value.autoSendEnabled
+        setAutoSendEnabled(next)
+        if (_settings.value.hapticFeedbackEnabled) {
+            vibratorHelper.triggerHapticClick()
+        }
+    }
+
     fun setAutoSendDelayMs(delayMs: Long) {
         val sanitized = AppSettings.sanitizeDelayMs(delayMs)
         updateSettings { it.copy(autoSendDelayMs = sanitized) }
