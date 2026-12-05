@@ -49,6 +49,7 @@ struct AppStrings: Equatable {
     let promptWaitingForHost: String
     let promptScanQr: String
     let sendToPc: String
+    let autoSendShort: String
     let scannerTitle: String
     let invalidQrCode: String
     let cameraErrorPrefix: String

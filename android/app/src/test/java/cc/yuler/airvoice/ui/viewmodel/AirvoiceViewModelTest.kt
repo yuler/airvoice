@@ -202,4 +202,26 @@ class AirvoiceViewModelTest {
         assertNull(viewModel.pendingPairingConfirmation.value)
         assertEquals("wss://relay-airvoice.yuler.cc/ws", viewModel.pairedHost.value?.relay?.ws)
     }
+
+    @Test
+    fun testToggleAutoSendCancelsCountdownAndDoesNotAutoTriggerOnReEnable() = runBlocking {
+        assertTrue(viewModel.settings.value.autoSendEnabled)
+
+        viewModel.updateInputText("draft text")
+        assertTrue(viewModel.autoSendController.countdownActive.value)
+
+        // Turning off cancels active countdown and persists
+        viewModel.toggleAutoSend()
+        assertFalse(viewModel.settings.value.autoSendEnabled)
+        assertFalse(viewModel.autoSendController.countdownActive.value)
+        viewModel.awaitPendingPersistence()
+        assertFalse(storageManager.settingsFlow.first().autoSendEnabled)
+
+        // Turning back on does not immediately start countdown for existing draft
+        viewModel.toggleAutoSend()
+        assertTrue(viewModel.settings.value.autoSendEnabled)
+        assertFalse(viewModel.autoSendController.countdownActive.value)
+        viewModel.awaitPendingPersistence()
+        assertTrue(storageManager.settingsFlow.first().autoSendEnabled)
+    }
 }

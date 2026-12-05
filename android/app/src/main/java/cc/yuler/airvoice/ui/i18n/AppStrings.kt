@@ -22,6 +22,7 @@ data class AppStrings(
     val promptScanQr: String,
     val waitingForHostHint: String,
     val sendToPc: String,
+    val autoSendShort: String,
     val cdSettings: String,
     val cdScanQr: String,
     // Input method tips
@@ -229,6 +230,7 @@ val ZhStrings = AppStrings(
     promptScanQr = "请先扫码连接电脑",
     waitingForHostHint = "电脑未上线，上线后将自动恢复",
     sendToPc = "发送到电脑",
+    autoSendShort = "自动",
     cdSettings = "设置",
     cdScanQr = "扫描二维码",
     tipsTitle = "语音输入需要第三方输入法",
@@ -381,6 +383,7 @@ val EnStrings = AppStrings(
     promptScanQr = "Scan QR code to connect",
     waitingForHostHint = "Waiting for PC to come online",
     sendToPc = "Send to PC",
+    autoSendShort = "Auto",
     cdSettings = "Settings",
     cdScanQr = "Scan QR",
     tipsTitle = "Voice Input Tip",

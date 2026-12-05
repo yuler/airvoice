@@ -142,4 +142,24 @@ final class AutoSendControllerTests: XCTestCase {
         XCTAssertTrue(controller.sendNow("manual only", force: true))
         XCTAssertEqual(sentTexts.count, 1)
     }
+
+    func testDisableAutoSendCancelsActiveCountdownAndReEnableWaitsForNextEdit() async {
+        controller.autoSendDelay = 0.2
+
+        controller.textDidChange("draft")
+        XCTAssertTrue(controller.countdownActive)
+
+        controller.setAutoSendEnabled(false)
+        XCTAssertFalse(controller.countdownActive)
+
+        await sleep(1.5)
+        XCTAssertTrue(sentTexts.isEmpty)
+
+        // Re-enabling does not automatically start countdown for existing draft.
+        controller.setAutoSendEnabled(true)
+        XCTAssertFalse(controller.countdownActive)
+
+        await sleep(1.5)
+        XCTAssertTrue(sentTexts.isEmpty)
+    }
 }

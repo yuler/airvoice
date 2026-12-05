@@ -2,6 +2,7 @@ package cc.yuler.airvoice.ui.screens
 
 // Top-left status bar host switcher dropdown lives in HostSwitcherMenu.kt.
 // InputMethodTipsView lives in ui/components/InputMethodTipsView.kt.
+// SendActionBar (Auto-send toggle + Send button) lives in ui/components/SendActionBar.kt.
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
@@ -39,6 +39,7 @@ import cc.yuler.airvoice.models.ShortcutPresets
 import cc.yuler.airvoice.services.ActiveTransport
 import cc.yuler.airvoice.services.ConnectionStatus
 import cc.yuler.airvoice.ui.components.InputMethodTipsView
+import cc.yuler.airvoice.ui.components.SendActionBar
 import cc.yuler.airvoice.ui.components.ShortcutBar
 import cc.yuler.airvoice.ui.i18n.LocalAppStrings
 import cc.yuler.airvoice.ui.theme.*
@@ -77,7 +78,6 @@ fun HomeScreen(
     val editorBg = secondaryBackgroundColor()
     val borderClr = borderColor()
     val placeholderClr = placeholderTextColor()
-    val sendBtnBg = sendButtonBackgroundColor()
 
     val density = LocalDensity.current
     val imeInsets = WindowInsets.ime
@@ -352,36 +352,13 @@ fun HomeScreen(
                         )
                     }
 
-                    val btnEnabled = isConnected && !inFlight
-                    val contentColor = if (btnEnabled) primaryTextColor() else secondaryTextColor().copy(alpha = 0.4f)
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(if (btnEnabled) sendBtnBg else sendBtnBg.copy(alpha = 0.5f))
-                            .clickable(enabled = btnEnabled) { viewModel.manualSend() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Send,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = contentColor
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                strings.sendToPc,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = contentColor
-                            )
-                        }
-                    }
+                    SendActionBar(
+                        autoSendEnabled = settings.autoSendEnabled,
+                        isConnected = isConnected,
+                        inFlight = inFlight,
+                        onToggleAutoSend = { viewModel.toggleAutoSend() },
+                        onManualSend = { viewModel.manualSend() }
+                    )
 
                     if (settings.showInputTips) {
                         InputMethodTipsView()
