@@ -1,6 +1,7 @@
 package main
 
 import (
+	"runtime"
 	"strconv"
 	"strings"
 
@@ -59,6 +60,7 @@ func (v *DesktopView) openSettings() {
 		v.portFocused = false
 		v.relayFocused = false
 		v.authFocused = false
+		v.voiceHotkeyFocused = false
 		v.syncFormFromSettings(v.app.GetSettings())
 	}
 	v.mu.Unlock()
@@ -74,6 +76,7 @@ func (v *DesktopView) toggleSettings() {
 		v.portFocused = false
 		v.relayFocused = false
 		v.authFocused = false
+		v.voiceHotkeyFocused = false
 		v.syncFormFromSettings(v.app.GetSettings())
 		v.mu.Unlock()
 	}
@@ -149,6 +152,15 @@ func (v *DesktopView) persistForm() {
 	relayMode := relayModeFromIndex(v.formModeIdx)
 	relayURL := strings.TrimSpace(v.formRelayURL)
 	relayAuth := strings.TrimSpace(v.formRelayAuth)
+	voiceHotkey := cur.VoiceHotkey
+	if voiceHotkeySupported() {
+		normHotkey, hkErr := NormalizeVoiceHotkey(v.formVoiceHotkey)
+		if hkErr != nil {
+			v.formErr = hkErr.Error()
+			return
+		}
+		voiceHotkey = normHotkey
+	}
 
 	// Allow user to switch to "Custom" and type a URL before validating/saving.
 	if relayMode == config.RelayModeCustom && relayURL == "" {
@@ -173,17 +185,22 @@ func (v *DesktopView) persistForm() {
 		RelayURL:       relayURL,
 		RelayAuthKey:   relayAuth,
 		Theme:          theme,
+		VoiceHotkey:    voiceHotkey,
 	}
 	curRelayMode := resolveDesktopRelayMode(cur)
 	if cur.Port == next.Port && cur.AutoStart == next.AutoStart && cur.Language == next.Language &&
 		curRelayMode == next.RelayMode && cur.RelayURL == next.RelayURL &&
-		cur.RelayAuthKey == next.RelayAuthKey && cur.Theme == next.Theme {
+		cur.RelayAuthKey == next.RelayAuthKey && cur.Theme == next.Theme &&
+		cur.VoiceHotkey == next.VoiceHotkey {
 		v.formErr = portErr
 		return
 	}
 	if err := v.app.SaveSettings(next); err != nil {
 		v.formErr = err.Error()
 		return
+	}
+	if voiceHotkeySupported() {
+		v.formVoiceHotkey = FormatVoiceHotkeyDisplay(voiceHotkey, runtime.GOOS)
 	}
 	v.formErr = portErr
 	autoStart := next.AutoStart
@@ -262,6 +279,8 @@ func (v *DesktopView) renderSettings(c *ui.Context, pal palette, str uiStrings) 
 				}
 			})
 
+			v.renderVoiceHotkeySection(c, pal, str)
+
 			ui.Row(c).FillWidth().Padding(10, 12).Radius(12).
 				Background(pal.BgSecondary).Border(1, pal.Border).
 				AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
@@ -275,5 +294,35 @@ func (v *DesktopView) renderSettings(c *ui.Context, pal palette, str uiStrings) 
 				ui.Text(c, v.formErr).FontSize(11).TextColor(pal.Error).Wrap()
 			}
 		})
+	})
+}
+
+func (v *DesktopView) renderVoiceHotkeySection(c *ui.Context, pal palette, str uiStrings) {
+	ui.Column(c).FillWidth().Gap(6).Children(func() {
+		ui.Text(c, str.VoiceHotkeySection).FontSize(12).TextColor(pal.SecondaryText)
+		if !voiceHotkeySupported() {
+			ui.Column(c).FillWidth().Padding(8, 10).Radius(10).Gap(8).
+				Background(pal.BgSecondary).Border(1, pal.Border).Children(func() {
+				ui.Text(c, str.VoiceHotkeyLinuxHint).FontSize(11).TextColor(pal.SecondaryText).Wrap()
+				ui.Row(c).FillWidth().Children(func() {
+					if v.button(c, pal, str.VoiceHotkeyCopyCmd, "normal") {
+						mygo.Clipboard.WriteText("airvoice trigger")
+						v.ShowToast(str.VoiceHotkeyCmdCopied, "success")
+					}
+				})
+			})
+			return
+		}
+		ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
+			hkIn := ui.TextInput(c, &v.formVoiceHotkey).Grow(1).Placeholder(str.VoiceHotkeyPlaceholder)
+			v.commitText(hkIn, &v.voiceHotkeyFocused)
+			if strings.TrimSpace(v.formVoiceHotkey) != "" {
+				if v.button(c, pal, str.VoiceHotkeyClear, "normal") {
+					v.formVoiceHotkey = ""
+					v.persistForm()
+				}
+			}
+		})
+		ui.Text(c, str.VoiceHotkeyHint).FontSize(11).TextColor(pal.MutedText).Wrap()
 	})
 }

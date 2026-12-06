@@ -100,3 +100,66 @@ func (t *TrayManager) pulseLive(gen int) bool {
 	defer t.mu.Unlock()
 	return t.pulseGen == gen
 }
+
+func (t *TrayManager) isVoiceListening() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.voiceListening
+}
+
+// SetVoiceListening switches the tray and dock icons into or out of the active
+// remote voice listening state without stealing focus.
+func (t *TrayManager) SetVoiceListening(listening bool) {
+	t.mu.Lock()
+	changed := t.voiceListening != listening
+	t.voiceListening = listening
+	t.pulseGen++
+	gen := t.pulseGen
+	t.pulsing = listening
+	tr := t.tray
+	item := t.statusItem
+	t.mu.Unlock()
+
+	if !changed && !listening {
+		return
+	}
+	if item != nil {
+		item.SetLabel(t.statusLabel())
+	}
+	if listening {
+		if t.app != nil {
+			installDockIcons(dockListeningNRGBA(t.appearanceDark()))
+		}
+		go t.playListeningPulse(gen)
+		return
+	}
+	if tr != nil && len(trayIcon) > 0 {
+		_ = tr.SetIcon(trayIcon, true)
+	}
+	t.pushDockIcon()
+}
+
+func (t *TrayManager) playListeningPulse(gen int) {
+	n := len(trayFrames)
+	if n == 0 {
+		return
+	}
+	for {
+		for i := 0; i < n; i++ {
+			if !t.pulseLive(gen) || !t.isVoiceListening() {
+				return
+			}
+			frames, _ := currentDockIcons()
+			if i < len(frames) {
+				_ = mygo.App.Dock.SetIcon(frames[i])
+			}
+			t.mu.Lock()
+			tr := t.tray
+			t.mu.Unlock()
+			if tr != nil {
+				_ = tr.SetIcon(trayFrames[i], true)
+			}
+			time.Sleep(attentionFrameDelay)
+		}
+	}
+}

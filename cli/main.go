@@ -30,6 +30,7 @@ var version = "dev"
 var (
 	serveFn   = runServer
 	upgradeFn = runUpgrade
+	triggerFn = runTrigger
 )
 
 type serveOptions struct {
@@ -82,6 +83,8 @@ func run(args []string) int {
 	switch args[0] {
 	case "upgrade":
 		return upgradeFn(args[1:])
+	case "trigger":
+		return triggerFn(args[1:])
 	case "version":
 		fmt.Println("airvoice " + productVersion())
 		return 0
@@ -180,9 +183,9 @@ func runServer(args []string) int {
 	defer lock.Release()
 
 	if opts.useRelay() {
-		return runRelayServer(opts)
+		return runRelayServer(opts, lock)
 	}
-	return runLANServer(opts)
+	return runLANServer(opts, lock)
 }
 
 func resolveLANPort(opts serveOptions, savedPort int) (preferred int, allowFallback bool) {
@@ -192,7 +195,7 @@ func resolveLANPort(opts serveOptions, savedPort int) (preferred int, allowFallb
 	return config.ResolvePort(savedPort), true
 }
 
-func runLANServer(opts serveOptions) int {
+func runLANServer(opts serveOptions, lock *instance.Lock) int {
 	s, err := config.EnsureToken(config.Path())
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error loading settings: %v\n", err)
@@ -206,6 +209,7 @@ func runLANServer(opts serveOptions) int {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		return 1
 	}
+	_ = lock.SetPort(port)
 	listenerClosed := false
 	defer func() {
 		if !listenerClosed {
@@ -272,7 +276,7 @@ func runLANServer(opts serveOptions) int {
 	return 0
 }
 
-func runRelayServer(opts serveOptions) int {
+func runRelayServer(opts serveOptions, lock *instance.Lock) int {
 	settingsPath := config.Path()
 	s, err := config.EnsureToken(settingsPath)
 	if err != nil {
@@ -322,6 +326,7 @@ func runRelayServer(opts serveOptions) int {
 		fmt.Fprintf(os.Stderr, "  [airvoice] LAN unavailable (%v); continuing in relay-only mode\n", listenErr)
 	} else {
 		lanPort = port
+		_ = lock.SetPort(port)
 		lanSrv = server.New(server.Config{
 			Addr:     fmt.Sprintf("0.0.0.0:%d", port),
 			Port:     port,
@@ -351,6 +356,12 @@ func runRelayServer(opts serveOptions) int {
 		}
 		fmt.Fprintf(os.Stderr, "Error initializing relay client: %v\n", err)
 		return 1
+	}
+
+	if lanSrv != nil {
+		lanSrv.SetVoiceTriggerHandler(func(ctx context.Context, req server.VoiceTriggerRequest) server.VoiceTriggerResult {
+			return relayclient.RouteVoiceTrigger(ctx, lanSrv, client, req.Action, req.Device)
+		})
 	}
 
 	if _, err := pairing.PrintDualPairingWithIdentity(relayURL, s.RelayKey, authKey, lanWS, s.Token, s.HostID, hostname, "", productVersion()); err != nil {
@@ -453,6 +464,7 @@ func writeUsage(w io.Writer) {
 	fmt.Fprintf(w, "  airvoice [--port 7654]\n")
 	fmt.Fprintf(w, "  airvoice --relay [--relay-url wss://...] [--relay-auth-key <key>]\n")
 	fmt.Fprintf(w, "  airvoice --relay-url wss://... [--relay-auth-key <key>]\n")
+	fmt.Fprintf(w, "  airvoice trigger [--action toggle|start|stop] [--device <name>] [--port <port>]\n")
 	fmt.Fprintf(w, "  airvoice upgrade [--check] [--version X.Y.Z]\n")
 	fmt.Fprintf(w, "  airvoice settings\n")
 	fmt.Fprintf(w, "  airvoice token refresh\n")

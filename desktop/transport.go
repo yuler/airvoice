@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"net/http"
@@ -302,6 +303,7 @@ func (a *App) startServer(preferredPort int, allowFallback bool) error {
 		return fmt.Errorf("server already running")
 	}
 	a.port = port
+	lock := a.instanceLock
 	a.lanRunning = true
 	a.lanConnected = false
 	a.lanClients = nil
@@ -309,6 +311,9 @@ func (a *App) startServer(preferredPort int, allowFallback bool) error {
 	a.lanHost = ""
 	a.recomputeStatusLocked()
 	a.mu.Unlock()
+	if lock != nil {
+		_ = lock.SetPort(port)
+	}
 	if port != preferredPort {
 		a.emitLog(fmt.Sprintf("[airvoice] port %d is in use, listening on %d instead", preferredPort, port))
 		a.emitPairingChanged()
@@ -348,6 +353,7 @@ func (a *App) startServer(preferredPort int, allowFallback bool) error {
 				a.notifyStatusChange()
 			}
 			a.emitLog(content)
+			a.setVoiceListening(false)
 			a.noteIncoming()
 		},
 		OnConnect: func(string) {
@@ -391,7 +397,11 @@ func (a *App) startServer(preferredPort int, allowFallback bool) error {
 			a.lanHost = ""
 			a.recomputeStatusLocked()
 			a.mu.Unlock()
+			a.setVoiceListening(false)
 			a.notifyStatusChange()
+		},
+		OnVoiceTrigger: func(ctx context.Context, req server.VoiceTriggerRequest) server.VoiceTriggerResult {
+			return a.TriggerVoice(ctx, req.Action, req.Device)
 		},
 		OnClientsChange: func(clients []server.ClientInfo) {
 			a.mu.Lock()
@@ -502,6 +512,7 @@ func (a *App) startRelay() error {
 				a.notifyStatusChange()
 			}
 			a.emitLog(content)
+			a.setVoiceListening(false)
 			a.noteIncoming()
 		},
 		OnStateChange: func(state relayclient.RelayState, detail string) {
@@ -620,6 +631,7 @@ func (a *App) StopServer() error {
 	a.mu.Lock()
 	srv := a.server
 	rc := a.relayClient
+	hotkeyMgr := a.voiceHotkey
 	a.server = nil
 	a.relayClient = nil
 	a.lanRunning = false
@@ -635,6 +647,10 @@ func (a *App) StopServer() error {
 	a.recomputeStatusLocked()
 	a.mu.Unlock()
 
+	if hotkeyMgr != nil {
+		hotkeyMgr.Clear()
+	}
+	a.setVoiceListening(false)
 	a.notifyStatusChange()
 
 	var firstErr error

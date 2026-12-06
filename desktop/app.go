@@ -14,8 +14,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/yuler/airvoice/cli/config"
+	"github.com/yuler/airvoice/cli/instance"
 	"github.com/yuler/airvoice/cli/pairing"
 	"github.com/yuler/airvoice/cli/paste"
+	"github.com/yuler/airvoice/cli/protocol"
 	"github.com/yuler/airvoice/cli/relayclient"
 	"github.com/yuler/airvoice/cli/server"
 	qr "rsc.io/qr"
@@ -54,6 +56,7 @@ type Settings struct {
 	RelayAuthKey   string `json:"relayAuthKey"`
 	Theme          string `json:"theme,omitempty"`
 	LastRelayMode  string `json:"lastRelayMode,omitempty"`
+	VoiceHotkey    string `json:"voiceHotkey,omitempty"`
 }
 
 type App struct {
@@ -83,6 +86,10 @@ type App struct {
 	firewallHint             FirewallHint
 	firewallGen              int
 	omarchyTrayHintDismissed bool
+	instanceLock             *instance.Lock
+	voiceFeedback            voiceFeedbackSink
+	voiceListening           bool
+	voiceHotkey              *VoiceHotkeyManager
 	tray           *TrayManager
 	onUIInvalidate   func()
 	onLog            func(msg string)
@@ -153,6 +160,42 @@ func (a *App) SetOnPastePermissionError(fn func()) {
 	a.mu.Lock()
 	a.onPastePermError = fn
 	a.mu.Unlock()
+}
+
+// SetInstanceLock attaches the process lock so startServer can persist the
+// active LAN port for local IPC commands like `airvoice trigger`.
+func (a *App) SetInstanceLock(lock *instance.Lock) {
+	a.mu.Lock()
+	a.instanceLock = lock
+	a.mu.Unlock()
+}
+
+// EnableDesktopVoiceHotkey initializes native global hotkey registration and
+// applies any persisted VoiceHotkey setting.
+func (a *App) EnableDesktopVoiceHotkey() {
+	if !voiceHotkeySupported() {
+		return
+	}
+	a.mu.Lock()
+	if a.voiceHotkey == nil {
+		a.voiceHotkey = newVoiceHotkeyManager(nil)
+	}
+	mgr := a.voiceHotkey
+	hotkey := a.settings.VoiceHotkey
+	a.mu.Unlock()
+	if hotkey != "" {
+		if err := mgr.Apply(hotkey, a.onVoiceHotkeyPressed); err != nil {
+			a.emitLog(fmt.Sprintf("[airvoice] global hotkey error: %v", err))
+		}
+	}
+}
+
+func (a *App) onVoiceHotkeyPressed() {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		a.TriggerVoice(ctx, protocol.VoiceActionToggle, "")
+	}()
 }
 
 func (a *App) emitPastePermissionError() {
@@ -445,6 +488,7 @@ func (a *App) loadSettings() error {
 		RelayAuthKey:   strings.TrimSpace(s.RelayAuthKey),
 		Theme:          config.NormalizeTheme(s.Theme),
 		LastRelayMode:  lastRelayMode,
+		VoiceHotkey:    strings.TrimSpace(s.VoiceHotkey),
 	}
 	a.omarchyTrayHintDismissed = s.OmarchyTrayHintDismissed
 	a.hostID = s.HostID
@@ -492,6 +536,10 @@ func (a *App) SaveSettings(s Settings) error {
 
 	relayURL := strings.TrimSpace(s.RelayURL)
 	relayAuthKey := strings.TrimSpace(s.RelayAuthKey)
+	voiceHotkey, err := NormalizeVoiceHotkey(s.VoiceHotkey)
+	if err != nil {
+		return err
+	}
 	if relayMode == config.RelayModeCustom {
 		if relayURL == "" {
 			return fmt.Errorf("custom relay URL is required")
@@ -524,6 +572,15 @@ func (a *App) SaveSettings(s Settings) error {
 		}
 	}
 
+	a.mu.RLock()
+	hotkeyMgr := a.voiceHotkey
+	a.mu.RUnlock()
+	if hotkeyMgr != nil {
+		if err := hotkeyMgr.Apply(voiceHotkey, a.onVoiceHotkeyPressed); err != nil {
+			return err
+		}
+	}
+
 	if err := config.Save(a.settingsPath, config.Settings{
 		Port:           s.Port,
 		AutoStart:      s.AutoStart,
@@ -534,6 +591,7 @@ func (a *App) SaveSettings(s Settings) error {
 		RelayAuthKey:   relayAuthKey,
 		Theme:          theme,
 		LastRelayMode:  s.LastRelayMode,
+		VoiceHotkey:    voiceHotkey,
 	}); err != nil {
 		return err
 	}
@@ -569,6 +627,7 @@ func (a *App) SaveSettings(s Settings) error {
 		RelayAuthKey:   relayAuthKey,
 		Theme:          theme,
 		LastRelayMode:  disk.LastRelayMode,
+		VoiceHotkey:    voiceHotkey,
 	}
 	if portChanged {
 		a.port = s.Port

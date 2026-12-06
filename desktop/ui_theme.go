@@ -122,8 +122,15 @@ type uiStrings struct {
 	AccessOpenSettings   string
 	AccessLater          string
 	AccessGrantedToast   string
-	TrayPinHint          string
-	TrayPinDismiss       string
+	TrayPinHint            string
+	TrayPinDismiss         string
+	VoiceHotkeySection     string
+	VoiceHotkeyPlaceholder string
+	VoiceHotkeyHint        string
+	VoiceHotkeyClear       string
+	VoiceHotkeyLinuxHint   string
+	VoiceHotkeyCopyCmd     string
+	VoiceHotkeyCmdCopied   string
 }
 
 var stringsZH = uiStrings{
@@ -196,8 +203,15 @@ var stringsZH = uiStrings{
 	AccessOpenSettings:   "打开系统设置",
 	AccessLater:          "稍后再说",
 	AccessGrantedToast:   "辅助功能权限已开启",
-	TrayPinHint:          "Omarchy 会把没钉住的托盘图标收进箭头里。右键那个箭头，选择 Pin，Airvoice 会一直留在栏上，来消息时的图标变化也才看得见。",
-	TrayPinDismiss:       "知道了",
+	TrayPinHint:            "Omarchy 会把没钉住的托盘图标收进箭头里。右键那个箭头，选择 Pin，Airvoice 会一直留在栏上，来消息时的图标变化也才看得见。",
+	TrayPinDismiss:         "知道了",
+	VoiceHotkeySection:     "远程语音快捷键",
+	VoiceHotkeyPlaceholder: "未开启（如 Option+Space）",
+	VoiceHotkeyHint:        "按快捷键触发手机语音输入，留空即关闭（例如 Alt+Space、Cmd+Shift+V）",
+	VoiceHotkeyClear:       "清除",
+	VoiceHotkeyLinuxHint:   "Linux 下请在桌面环境/窗口管理器中将快捷键绑定到 `airvoice trigger`",
+	VoiceHotkeyCopyCmd:     "复制命令",
+	VoiceHotkeyCmdCopied:   "命令已复制",
 }
 
 var stringsEN = uiStrings{
@@ -270,8 +284,15 @@ var stringsEN = uiStrings{
 	AccessOpenSettings:   "Open System Settings",
 	AccessLater:          "Later",
 	AccessGrantedToast:   "Accessibility enabled",
-	TrayPinHint:          "Omarchy tucks unpinned tray icons behind the arrow. Right-click that arrow and choose Pin so Airvoice stays on the bar. Its icon change on a new message shows only then.",
-	TrayPinDismiss:       "Got it",
+	TrayPinHint:            "Omarchy tucks unpinned tray icons behind the arrow. Right-click that arrow and choose Pin so Airvoice stays on the bar. Its icon change on a new message shows only then.",
+	TrayPinDismiss:         "Got it",
+	VoiceHotkeySection:     "Remote Voice Hotkey",
+	VoiceHotkeyPlaceholder: "Off (e.g. Alt+Space)",
+	VoiceHotkeyHint:        "Global shortcut to toggle mobile voice input. Leave empty to disable.",
+	VoiceHotkeyClear:       "Clear",
+	VoiceHotkeyLinuxHint:   "On Linux, bind `airvoice trigger` in your WM/DE shortcut settings.",
+	VoiceHotkeyCopyCmd:     "Copy command",
+	VoiceHotkeyCmdCopied:   "Command copied",
 }
 
 func mygoTheme(dark bool) *ui.Theme {

@@ -96,6 +96,16 @@ func dockDotNRGBA(status ConnectionStatus, settingsMode string, dark bool) color
 	return color.NRGBA{R: c.R, G: c.G, B: c.B, A: 255}
 }
 
+// dockListeningNRGBA returns the accent color used while remote voice input is active.
+func dockListeningNRGBA(dark bool) color.NRGBA {
+	pal := lightPalette
+	if dark {
+		pal = darkPalette
+	}
+	c := pal.AccentBlue
+	return color.NRGBA{R: c.R, G: c.G, B: c.B, A: 255}
+}
+
 func installDockIcons(dot color.NRGBA) (frames [][]byte, idle []byte) {
 	dockMu.Lock()
 	defer dockMu.Unlock()
