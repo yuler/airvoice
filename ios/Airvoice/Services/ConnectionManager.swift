@@ -36,6 +36,7 @@ class ConnectionManager: ObservableObject {
     var lastPayload: PairingPayload? { pairedHost?.pairingPayload }
 
     var onAck: ((String, Bool, String?, String?) -> Void)?
+    var onVoiceCommand: ((VoiceCommand) -> Void)?
     var onTransportError: ((String) -> Void)?
     var onRelayError: ((String, String?) -> Void)?
     var onAuthExpired: (() -> Void)?
@@ -71,6 +72,7 @@ class ConnectionManager: ObservableObject {
     var connectHandlerForTesting: ((PairingPayload) -> Void)?
     var sendTextHandlerForTesting: ((String, String) -> Bool)?
     var sendKeyHandlerForTesting: ((String, String, [String]) -> Bool)?
+    var sendVoiceAckHandlerForTesting: ((OutboundVoiceAck) -> Bool)?
     var lanProbeHandlerForTesting: ((URL, String) async -> Bool)?
 
     init(
@@ -293,7 +295,7 @@ class ConnectionManager: ObservableObject {
         return sendEncryptedOrPlaintext(outbound)
     }
 
-    private func sendEncryptedOrPlaintext<T: Encodable>(_ outbound: T) -> Bool {
+    func sendEncryptedOrPlaintext<T: Encodable>(_ outbound: T) -> Bool {
         guard state == .connected, let task = webSocketTask else {
             return false
         }

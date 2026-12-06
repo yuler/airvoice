@@ -90,6 +90,7 @@ struct HomeView: View {
                 settings: settings,
                 connection: connection,
                 shortcutStore: shortcutStore,
+                speech: viewModel.speech,
                 theme: theme,
                 onSwitchHost: { hostId in
                     switchToHost(hostId)
@@ -134,6 +135,7 @@ struct HomeView: View {
             }
         }
         .onAppear {
+            viewModel.handleScenePhaseChange(isActive: scenePhase == .active)
             viewModel.wire(connection: connection, autoSend: autoSend)
             syncSettingsToControllers()
             if let url = incomingURL {
@@ -186,6 +188,7 @@ struct HomeView: View {
             }
         }
         .onChange(of: scenePhase) { _, newPhase in
+            viewModel.handleScenePhaseChange(isActive: newPhase == .active)
             switch newPhase {
             case .active:
                 if !hasActiveSheet {
@@ -421,7 +424,10 @@ struct HomeView: View {
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .overlay(
             RoundedRectangle(cornerRadius: 16)
-                .stroke(theme.border, lineWidth: 1)
+                .stroke(
+                    viewModel.isVoiceListening ? theme.accent : theme.border,
+                    lineWidth: viewModel.isVoiceListening ? 2 : 1
+                )
         )
         .padding(.horizontal, 20)
     }
@@ -430,7 +436,27 @@ struct HomeView: View {
 
     private var bottomControls: some View {
         VStack(spacing: 12) {
-            if autoSend.inFlight {
+            if viewModel.isVoiceListening {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(theme.accent)
+                        .frame(width: 7, height: 7)
+                    Text(strings.voiceListening)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(theme.primaryText)
+                    Button {
+                        viewModel.stopVoiceDictationLocally(autoSend: autoSend)
+                    } label: {
+                        Text(strings.voiceStop)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(theme.accent)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(theme.chipBackground)
+                .clipShape(Capsule())
+            } else if autoSend.inFlight {
                 HStack(spacing: 6) {
                     ProgressView()
                         .controlSize(.small)

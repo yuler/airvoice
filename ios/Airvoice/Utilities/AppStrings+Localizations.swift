@@ -144,7 +144,24 @@ extension AppStrings {
         toastDeviceRenamed: "已重命名设备",
         capabilityLAN: "LAN",
         capabilityRelay: "Relay",
-        capabilityLANRelay: "LAN · Relay"
+        capabilityLANRelay: "LAN · Relay",
+        sectionRemoteVoice: "电脑触发语音输入",
+        remoteVoiceEnabledLabel: "原生语音听写",
+        remoteVoicePermissionLabel: "麦克风与语音识别",
+        remoteVoicePermissionReady: "已授权",
+        remoteVoicePermissionGrant: "授予权限",
+        remoteVoicePermissionDenied: "未授权",
+        remoteVoiceOpenSettings: "前往设置",
+        remoteVoiceLocaleLabel: "识别语言",
+        remoteVoiceLocaleSystem: "跟随系统",
+        remoteVoiceFootnote: "iOS 限制应用触发第三方输入法，开启后由系统原生语音识别直接听写并发送；需保持 Airvoice 在前台。",
+        voiceListening: "正在聆听...",
+        voiceStop: "停止",
+        voiceErrDisabled: "请在 iOS 设置中开启「原生语音听写」",
+        voiceErrNotInForeground: "请在手机上打开 Airvoice",
+        voiceErrPermissionDenied: "请在 iOS 设置中授予麦克风与语音识别权限",
+        voiceErrSpeechUnavailable: "当前语言的 Apple 语音识别暂不可用",
+        voiceErrUnsupportedAction: "不支持的语音指令"
     )
 
     static let en = AppStrings(
@@ -289,6 +306,23 @@ extension AppStrings {
         toastDeviceRenamed: "Device renamed",
         capabilityLAN: "LAN",
         capabilityRelay: "Relay",
-        capabilityLANRelay: "LAN · Relay"
+        capabilityLANRelay: "LAN · Relay",
+        sectionRemoteVoice: "Remote Voice Trigger",
+        remoteVoiceEnabledLabel: "Native dictation",
+        remoteVoicePermissionLabel: "Mic & speech access",
+        remoteVoicePermissionReady: "Ready",
+        remoteVoicePermissionGrant: "Grant Access",
+        remoteVoicePermissionDenied: "Denied",
+        remoteVoiceOpenSettings: "Open Settings",
+        remoteVoiceLocaleLabel: "Recognition language",
+        remoteVoiceLocaleSystem: "System Default",
+        remoteVoiceFootnote: "iOS restricts triggering third-party keyboards. Uses Apple Speech Recognition directly while Airvoice stays in the foreground.",
+        voiceListening: "Listening...",
+        voiceStop: "Stop",
+        voiceErrDisabled: "Enable Remote Voice Trigger in Airvoice iOS Settings",
+        voiceErrNotInForeground: "Open Airvoice on your phone first",
+        voiceErrPermissionDenied: "Grant Microphone and Speech Recognition access in iOS Settings",
+        voiceErrSpeechUnavailable: "Apple Speech Recognition is unavailable for the selected locale",
+        voiceErrUnsupportedAction: "Unsupported voice action"
     )
 }

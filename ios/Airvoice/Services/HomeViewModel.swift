@@ -7,8 +7,12 @@ final class HomeViewModel: ObservableObject {
     @Published var toastMessage: String?
     @Published var isToastError = false
     @Published var sendTimedOut = false
+    @Published var isVoiceListening = false
 
-    private let settings: AppSettings
+    let settings: AppSettings
+    let speech: SpeechRecognizing
+    var isSceneActive = true
+    var dictationBaseText = ""
     private var sendTimeoutTask: Task<Void, Never>?
     private var retryTask: Task<Void, Never>?
     /// Maps in-flight message IDs to the content actually sent (for dedup after ack).
@@ -25,8 +29,9 @@ final class HomeViewModel: ObservableObject {
     private var inFlightTrigger: SendTrigger = .manual
     private var inFlightIsRetry = false
 
-    init(settings: AppSettings? = nil) {
+    init(settings: AppSettings? = nil, speech: SpeechRecognizing? = nil) {
         self.settings = settings ?? AppSettings.shared
+        self.speech = speech ?? NativeSpeechController()
     }
 
     func wire(connection: ConnectionManager, autoSend: AutoSendController) {
@@ -48,6 +53,13 @@ final class HomeViewModel: ObservableObject {
             Task { @MainActor in
                 guard let self, let connection, let autoSend else { return }
                 self.handleAck(id: id, ok: ok, code: code, errMsg: errMsg, connection: connection, autoSend: autoSend)
+            }
+        }
+
+        connection.onVoiceCommand = { [weak self, weak connection, weak autoSend] command in
+            Task { @MainActor in
+                guard let self, let connection, let autoSend else { return }
+                self.handleVoiceCommand(command, connection: connection, autoSend: autoSend)
             }
         }
 
@@ -74,7 +86,7 @@ final class HomeViewModel: ObservableObject {
 
         connection.isIdleForSwitchBack = { [weak self, weak autoSend] in
             guard let self, let autoSend else { return true }
-            return !autoSend.inFlight && self.retryTask == nil
+            return !autoSend.inFlight && self.retryTask == nil && !self.isVoiceListening
         }
     }
 
@@ -159,6 +171,7 @@ final class HomeViewModel: ObservableObject {
     /// against the next connection. `cancelActiveSocket` nils the socket first,
     /// so this cannot rely on `onTransportError`.
     func clearSendStateOnHostChange(autoSend: AutoSendController, resetLastAcked: Bool) {
+        cancelVoiceDictation()
         retryTask?.cancel()
         retryTask = nil
         sendTimeoutTask?.cancel()
@@ -194,6 +207,7 @@ final class HomeViewModel: ObservableObject {
         autoSend: AutoSendController,
         showToast: Bool = true
     ) {
+        cancelVoiceDictation()
         retryTask?.cancel()
         retryTask = nil
         sendTimeoutTask?.cancel()
@@ -227,6 +241,10 @@ final class HomeViewModel: ObservableObject {
         let strings = settings.strings
         let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return false }
+
+        if isVoiceListening {
+            cancelVoiceDictation()
+        }
 
         if connection.state != .connected {
             if trigger == .auto {
@@ -292,6 +310,7 @@ final class HomeViewModel: ObservableObject {
     }
 
     private func handleTransportError(_ message: String, autoSend: AutoSendController) {
+        cancelVoiceDictation()
         let wasInFlight = autoSend.inFlight
         retryTask?.cancel()
         retryTask = nil
@@ -313,6 +332,7 @@ final class HomeViewModel: ObservableObject {
     }
 
     private func handleAuthExpired(autoSend: AutoSendController) {
+        cancelVoiceDictation()
         retryTask?.cancel()
         retryTask = nil
         sendTimeoutTask?.cancel()

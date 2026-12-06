@@ -189,6 +189,25 @@ struct AppStrings: Equatable {
     let capabilityRelay: String
     let capabilityLANRelay: String
 
+    // Remote voice trigger (native dictation)
+    let sectionRemoteVoice: String
+    let remoteVoiceEnabledLabel: String
+    let remoteVoicePermissionLabel: String
+    let remoteVoicePermissionReady: String
+    let remoteVoicePermissionGrant: String
+    let remoteVoicePermissionDenied: String
+    let remoteVoiceOpenSettings: String
+    let remoteVoiceLocaleLabel: String
+    let remoteVoiceLocaleSystem: String
+    let remoteVoiceFootnote: String
+    let voiceListening: String
+    let voiceStop: String
+    let voiceErrDisabled: String
+    let voiceErrNotInForeground: String
+    let voiceErrPermissionDenied: String
+    let voiceErrSpeechUnavailable: String
+    let voiceErrUnsupportedAction: String
+
     func statusConnected(_ host: String?, isRelay: Bool = false) -> String {
         let trimmed = host?.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedHost = (trimmed?.isEmpty == false) ? trimmed! : defaultHostName

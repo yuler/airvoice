@@ -31,6 +31,8 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertTrue(fresh.keepScreenAwake)
         XCTAssertTrue(fresh.showInputTips)
         XCTAssertEqual(fresh.sendTimeoutMs, 5000.0)
+        XCTAssertFalse(fresh.remoteVoiceTriggerEnabled)
+        XCTAssertEqual(fresh.speechLocaleIdentifier, "")
 
         // Legacy light/dark values remain preserved.
         defaults.set("dark", forKey: AppSettings.themeModeKey)
@@ -53,6 +55,8 @@ final class AppSettingsTests: XCTestCase {
         settings.keepScreenAwake = false
         settings.showInputTips = false
         settings.sendTimeoutMs = 10000
+        settings.remoteVoiceTriggerEnabled = true
+        settings.speechLocaleIdentifier = "zh-CN"
 
         let reloaded = AppSettings(userDefaults: defaults)
         XCTAssertEqual(reloaded.themeMode, .dark)
@@ -63,6 +67,8 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertFalse(reloaded.keepScreenAwake)
         XCTAssertFalse(reloaded.showInputTips)
         XCTAssertEqual(reloaded.sendTimeoutMs, 10000)
+        XCTAssertTrue(reloaded.remoteVoiceTriggerEnabled)
+        XCTAssertEqual(reloaded.speechLocaleIdentifier, "zh-CN")
 
         reloaded.resetToDefaults()
         XCTAssertEqual(reloaded.themeMode, .system)
@@ -73,6 +79,8 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertTrue(reloaded.keepScreenAwake)
         XCTAssertTrue(reloaded.showInputTips)
         XCTAssertEqual(reloaded.sendTimeoutMs, 5000)
+        XCTAssertFalse(reloaded.remoteVoiceTriggerEnabled)
+        XCTAssertEqual(reloaded.speechLocaleIdentifier, "")
 
         // Saved pairing metadata must not be cleared on settings reset.
         XCTAssertEqual(defaults.data(forKey: ConnectionManager.savedMetadataKey), Data("keep".utf8))

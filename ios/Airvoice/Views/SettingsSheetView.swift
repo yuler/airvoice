@@ -5,6 +5,7 @@ struct SettingsSheetView: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var connection: ConnectionManager
     @ObservedObject var shortcutStore: ShortcutStore = .shared
+    let speech: SpeechRecognizing
     let theme: AppTheme
     let onSwitchHost: (String) -> Void
     let onRemoveHost: (String) -> Void
@@ -39,6 +40,7 @@ struct SettingsSheetView: View {
                     VStack(spacing: 20) {
                         appearanceSection
                         generalSection
+                        RemoteVoiceSettingsSection(settings: settings, speech: speech, theme: theme)
                         shortcutBarSection
                         connectionSection
                         aboutSection

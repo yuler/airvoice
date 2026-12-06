@@ -43,6 +43,10 @@
     <string>Scan the QR code on your computer to pair with Airvoice.</string>
     <key>NSLocalNetworkUsageDescription</key>
     <string>Connect to Airvoice on your computer over the local network to send text.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Use the microphone for native dictation when triggered from your computer.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Convert speech to text using Apple Speech Recognition when triggered from your computer.</string>
     <key>NSAppTransportSecurity</key>
     <dict>
         <key>NSAllowsLocalNetworking</key>
