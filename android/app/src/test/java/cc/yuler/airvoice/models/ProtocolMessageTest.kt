@@ -30,4 +30,56 @@ class ProtocolMessageTest {
         assertEquals("msg-1", msg.id)
         assertEquals(true, msg.ok)
     }
+
+    @Test
+    fun testClientHelloAdvertisesVoiceTriggerCapability() {
+        val json = Json { ignoreUnknownKeys = true }
+        val hello = ProtocolMessage.clientHello(ts = 1733060000L)
+        val encoded = json.encodeToString(ProtocolMessage.serializer(), hello)
+        val decoded = json.decodeFromString<ProtocolMessage>(encoded)
+        assertEquals("hello", decoded.type)
+        assertEquals(listOf("voice_trigger"), decoded.capabilities)
+        assertEquals(1733060000L, decoded.ts)
+    }
+
+    @Test
+    fun testVoiceCommandDecoding() {
+        val json = Json { ignoreUnknownKeys = true }
+        val raw = """{"type":"voice","id":"550e8400-e29b-41d4-a716-446655440000","action":"toggle","ts":1733060000}"""
+        val msg = json.decodeFromString<ProtocolMessage>(raw)
+        assertEquals("voice", msg.type)
+        assertEquals("550e8400-e29b-41d4-a716-446655440000", msg.id)
+        assertEquals("toggle", msg.action)
+        assertEquals(1733060000L, msg.ts)
+    }
+
+    @Test
+    fun testVoiceAckOkAndErrorSerialization() {
+        val json = Json { ignoreUnknownKeys = true }
+        val okMsg = ProtocolMessage.voiceAckOk(id = "cmd-1", state = "listening", ts = 1733060000L)
+        val okDecoded = json.decodeFromString<ProtocolMessage>(
+            json.encodeToString(ProtocolMessage.serializer(), okMsg)
+        )
+        assertEquals("voice_ack", okDecoded.type)
+        assertEquals("cmd-1", okDecoded.id)
+        assertEquals(true, okDecoded.ok)
+        assertEquals("listening", okDecoded.state)
+        assertEquals(1733060000L, okDecoded.ts)
+
+        val errMsg = ProtocolMessage.voiceAckError(
+            id = "cmd-2",
+            code = "not_calibrated",
+            message = "Calibrate first",
+            ts = 1733060001L
+        )
+        val errDecoded = json.decodeFromString<ProtocolMessage>(
+            json.encodeToString(ProtocolMessage.serializer(), errMsg)
+        )
+        assertEquals("voice_ack", errDecoded.type)
+        assertEquals("cmd-2", errDecoded.id)
+        assertEquals(false, errDecoded.ok)
+        assertEquals("not_calibrated", errDecoded.code)
+        assertEquals("Calibrate first", errDecoded.message)
+        assertEquals(1733060001L, errDecoded.ts)
+    }
 }

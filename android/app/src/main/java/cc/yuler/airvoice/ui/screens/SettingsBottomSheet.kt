@@ -32,6 +32,7 @@ import cc.yuler.airvoice.models.AppSettings
 import cc.yuler.airvoice.models.PairedHost
 import cc.yuler.airvoice.models.ShortcutOS
 import cc.yuler.airvoice.models.ThemeMode
+import cc.yuler.airvoice.models.VoiceCalibrationTarget
 import cc.yuler.airvoice.services.ActiveTransport
 import cc.yuler.airvoice.services.ConnectionStatus
 import cc.yuler.airvoice.ui.i18n.LocalAppStrings
@@ -45,7 +46,8 @@ import kotlinx.coroutines.delay
 fun SettingsBottomSheet(
     viewModel: AirvoiceViewModel,
     onDismiss: () -> Unit,
-    onOpenShortcutEditor: () -> Unit = {}
+    onOpenShortcutEditor: () -> Unit = {},
+    onStartVoiceCalibration: (VoiceCalibrationTarget) -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
     val settings by viewModel.settings.collectAsState()
@@ -235,7 +237,14 @@ fun SettingsBottomSheet(
                     }
                 }
 
-                // 3. Connection & Data
+                // 3. Remote Voice Trigger
+                RemoteVoiceSettingsSection(
+                    viewModel = viewModel,
+                    onStartCalibration = onStartVoiceCalibration,
+                    onToast = ::showLocalToast
+                )
+
+                // 4. Connection & Data
                 SettingsSection(title = strings.sectionConnection) {
                     val transportLabel = when (val transport = activeTransport) {
                         is ActiveTransport.Lan -> strings.badgeLan

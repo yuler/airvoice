@@ -38,10 +38,12 @@ import androidx.compose.ui.unit.sp
 import cc.yuler.airvoice.models.ShortcutPresets
 import cc.yuler.airvoice.services.ActiveTransport
 import cc.yuler.airvoice.services.ConnectionStatus
+import cc.yuler.airvoice.services.RemoteVoiceState
 import cc.yuler.airvoice.ui.components.InputMethodTipsView
 import cc.yuler.airvoice.ui.components.SendActionBar
 import cc.yuler.airvoice.ui.components.ShortcutBar
 import cc.yuler.airvoice.ui.i18n.LocalAppStrings
+import cc.yuler.airvoice.ui.i18n.remoteVoice
 import cc.yuler.airvoice.ui.theme.*
 import cc.yuler.airvoice.ui.viewmodel.AirvoiceViewModel
 
@@ -66,6 +68,7 @@ fun HomeScreen(
     val activeHostId by viewModel.activeHostId.collectAsState()
     val activeHost by viewModel.pairedHost.collectAsState()
     val activeShortcutOS by viewModel.activeShortcutOS.collectAsState()
+    val remoteVoiceState by viewModel.remoteVoiceController.state.collectAsState()
     val allShortcuts by viewModel.shortcutStore.shortcuts.collectAsState()
     val shortcutKeys = allShortcuts[activeShortcutOS] ?: ShortcutPresets.defaultsFor(activeShortcutOS)
 
@@ -98,10 +101,17 @@ fun HomeScreen(
         focusRequester.requestFocus()
         keyboardController?.show()
     }
+    LaunchedEffect(viewModel) {
+        viewModel.editorFocusRequests.collect {
+            focusRequester.requestFocus()
+            keyboardController?.show()
+        }
+    }
     LaunchedEffect(density, imeInsets) {
         var prevImeVisible = false
         snapshotFlow { imeInsets.getBottom(density) > 0 }
             .collect { isImeVisible ->
+                viewModel.setImeVisible(isImeVisible)
                 if (prevImeVisible && !isImeVisible) {
                     if (suppressNextImeSend || currentIsSettingsOpen) {
                         suppressNextImeSend = false
@@ -311,6 +321,32 @@ fun HomeScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    if (remoteVoiceState == RemoteVoiceState.LISTENING) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(AppColors.accent.copy(alpha = 0.14f))
+                                .border(1.dp, AppColors.accent.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .scale(breathScale)
+                                    .clip(CircleShape)
+                                    .background(AppColors.accent.copy(alpha = breathAlpha))
+                            )
+                            Text(
+                                text = strings.remoteVoice.listeningBadge,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = AppColors.accent
+                            )
+                        }
+                    }
+
                     if (inFlight) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
