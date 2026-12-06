@@ -1,0 +1,274 @@
+package cc.yuler.airvoice.services
+
+import cc.yuler.airvoice.models.ProtocolMessage
+import cc.yuler.airvoice.ui.i18n.AppStrings
+import cc.yuler.airvoice.ui.i18n.remoteVoice
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+enum class RemoteVoiceState {
+    IDLE,
+    LISTENING
+}
+
+object RemoteVoiceError {
+    const val APP_NOT_IN_FOREGROUND = "app_not_in_foreground"
+    const val ACCESSIBILITY_DISABLED = "accessibility_disabled"
+    const val NOT_CALIBRATED = "not_calibrated"
+    const val UNSUPPORTED = "unsupported"
+}
+
+class RemoteVoiceController(
+    private val scope: CoroutineScope,
+    private val calibrationStore: VoiceCalibrationStore,
+    private val imeInfoProvider: ImeInfoProvider,
+    private val tapDispatcher: TapDispatcher,
+    private val sendAck: (ProtocolMessage) -> Boolean,
+    private val isAppInForeground: () -> Boolean,
+    private val isImeVisible: () -> Boolean,
+    private val requestEditorFocusAndKeyboard: () -> Unit,
+    private val getEditorText: () -> String,
+    private val sendEditorTextImmediately: (String) -> Unit,
+    private val onHapticFeedback: () -> Unit,
+    private val stringsProvider: () -> AppStrings,
+    private val nowEpochSeconds: () -> Long = { System.currentTimeMillis() / 1000L },
+    private val keyboardWaitTimeoutMs: Long = DEFAULT_KEYBOARD_WAIT_TIMEOUT_MS,
+    private val stopFlushDelayMs: Long = DEFAULT_STOP_FLUSH_DELAY_MS
+) {
+    private val mutex = Mutex()
+    private val _state = MutableStateFlow(RemoteVoiceState.IDLE)
+    val state: StateFlow<RemoteVoiceState> = _state.asStateFlow()
+
+    fun handleVoiceCommand(message: ProtocolMessage) {
+        if (message.type != "voice") return
+        val id = message.id?.takeIf { it.isNotBlank() } ?: return
+        scope.launch {
+            processVoiceCommand(id, message.action)
+        }
+    }
+
+    internal suspend fun processVoiceCommand(id: String, action: String?) {
+        mutex.withLock {
+            val voiceStrings = stringsProvider().remoteVoice
+            val effectiveAction = when (action) {
+                ACTION_TOGGLE -> if (_state.value == RemoteVoiceState.LISTENING) ACTION_STOP else ACTION_START
+                ACTION_START -> ACTION_START
+                ACTION_STOP -> ACTION_STOP
+                else -> {
+                    sendAck(
+                        ProtocolMessage.voiceAckError(
+                            id = id,
+                            code = RemoteVoiceError.UNSUPPORTED,
+                            message = voiceStrings.errUnsupported,
+                            ts = nowEpochSeconds()
+                        )
+                    )
+                    return
+                }
+            }
+
+            when (effectiveAction) {
+                ACTION_START -> handleStartLocked(id)
+                ACTION_STOP -> handleStopLocked(id)
+            }
+        }
+    }
+
+    private suspend fun handleStartLocked(id: String) {
+        val voiceStrings = stringsProvider().remoteVoice
+        if (!isAppInForeground()) {
+            sendAck(
+                ProtocolMessage.voiceAckError(
+                    id = id,
+                    code = RemoteVoiceError.APP_NOT_IN_FOREGROUND,
+                    message = voiceStrings.errNotInForeground,
+                    ts = nowEpochSeconds()
+                )
+            )
+            return
+        }
+        if (!tapDispatcher.isAvailable) {
+            sendAck(
+                ProtocolMessage.voiceAckError(
+                    id = id,
+                    code = RemoteVoiceError.ACCESSIBILITY_DISABLED,
+                    message = voiceStrings.errAccessibilityDisabled,
+                    ts = nowEpochSeconds()
+                )
+            )
+            return
+        }
+        val entry = calibrationStore.get(imeInfoProvider.currentKey())
+        if (entry == null) {
+            sendAck(
+                ProtocolMessage.voiceAckError(
+                    id = id,
+                    code = RemoteVoiceError.NOT_CALIBRATED,
+                    message = voiceStrings.errNotCalibrated,
+                    ts = nowEpochSeconds()
+                )
+            )
+            return
+        }
+
+        if (_state.value == RemoteVoiceState.LISTENING) {
+            sendAck(
+                ProtocolMessage.voiceAckOk(
+                    id = id,
+                    state = STATE_LISTENING,
+                    ts = nowEpochSeconds()
+                )
+            )
+            return
+        }
+
+        requestEditorFocusAndKeyboard()
+        waitForKeyboardIfNeeded()
+
+        val tapped = tapDispatcher.tap(entry.start.xRatio, entry.start.yRatio)
+        if (!tapped) {
+            sendAck(
+                ProtocolMessage.voiceAckError(
+                    id = id,
+                    code = RemoteVoiceError.ACCESSIBILITY_DISABLED,
+                    message = voiceStrings.errAccessibilityDisabled,
+                    ts = nowEpochSeconds()
+                )
+            )
+            return
+        }
+
+        onHapticFeedback()
+        _state.value = RemoteVoiceState.LISTENING
+        sendAck(
+            ProtocolMessage.voiceAckOk(
+                id = id,
+                state = STATE_LISTENING,
+                ts = nowEpochSeconds()
+            )
+        )
+    }
+
+    private suspend fun handleStopLocked(id: String) {
+        val voiceStrings = stringsProvider().remoteVoice
+        if (_state.value == RemoteVoiceState.IDLE) {
+            sendAck(
+                ProtocolMessage.voiceAckOk(
+                    id = id,
+                    state = STATE_STOPPED,
+                    ts = nowEpochSeconds()
+                )
+            )
+            return
+        }
+
+        if (!isAppInForeground()) {
+            _state.value = RemoteVoiceState.IDLE
+            sendAck(
+                ProtocolMessage.voiceAckError(
+                    id = id,
+                    code = RemoteVoiceError.APP_NOT_IN_FOREGROUND,
+                    message = voiceStrings.errNotInForeground,
+                    ts = nowEpochSeconds()
+                )
+            )
+            return
+        }
+        if (!tapDispatcher.isAvailable) {
+            _state.value = RemoteVoiceState.IDLE
+            sendAck(
+                ProtocolMessage.voiceAckError(
+                    id = id,
+                    code = RemoteVoiceError.ACCESSIBILITY_DISABLED,
+                    message = voiceStrings.errAccessibilityDisabled,
+                    ts = nowEpochSeconds()
+                )
+            )
+            return
+        }
+        val entry = calibrationStore.get(imeInfoProvider.currentKey())
+        if (entry == null) {
+            _state.value = RemoteVoiceState.IDLE
+            sendAck(
+                ProtocolMessage.voiceAckError(
+                    id = id,
+                    code = RemoteVoiceError.NOT_CALIBRATED,
+                    message = voiceStrings.errNotCalibrated,
+                    ts = nowEpochSeconds()
+                )
+            )
+            return
+        }
+
+        val stopPoint = entry.effectiveStop
+        val tapped = tapDispatcher.tap(stopPoint.xRatio, stopPoint.yRatio)
+        if (!tapped) {
+            _state.value = RemoteVoiceState.IDLE
+            sendAck(
+                ProtocolMessage.voiceAckError(
+                    id = id,
+                    code = RemoteVoiceError.ACCESSIBILITY_DISABLED,
+                    message = voiceStrings.errAccessibilityDisabled,
+                    ts = nowEpochSeconds()
+                )
+            )
+            return
+        }
+
+        onHapticFeedback()
+        if (stopFlushDelayMs > 0L) {
+            delay(stopFlushDelayMs)
+        }
+
+        val text = getEditorText()
+        if (text.trim().isNotEmpty()) {
+            sendEditorTextImmediately(text)
+        }
+
+        _state.value = RemoteVoiceState.IDLE
+        sendAck(
+            ProtocolMessage.voiceAckOk(
+                id = id,
+                state = STATE_STOPPED,
+                ts = nowEpochSeconds()
+            )
+        )
+    }
+
+    private suspend fun waitForKeyboardIfNeeded() {
+        if (isImeVisible() || keyboardWaitTimeoutMs <= 0L) return
+        var elapsed = 0L
+        while (!isImeVisible() && elapsed < keyboardWaitTimeoutMs) {
+            val step = minOf(KEYBOARD_POLL_INTERVAL_MS, keyboardWaitTimeoutMs - elapsed)
+            delay(step)
+            elapsed += step
+        }
+    }
+
+    fun onTextSent() {
+        if (_state.value == RemoteVoiceState.LISTENING) {
+            _state.value = RemoteVoiceState.IDLE
+        }
+    }
+
+    fun resetToIdle() {
+        _state.value = RemoteVoiceState.IDLE
+    }
+
+    companion object {
+        const val ACTION_TOGGLE = "toggle"
+        const val ACTION_START = "start"
+        const val ACTION_STOP = "stop"
+        const val STATE_LISTENING = "listening"
+        const val STATE_STOPPED = "stopped"
+        const val DEFAULT_KEYBOARD_WAIT_TIMEOUT_MS = 250L
+        const val DEFAULT_STOP_FLUSH_DELAY_MS = 300L
+        private const val KEYBOARD_POLL_INTERVAL_MS = 25L
+    }
+}

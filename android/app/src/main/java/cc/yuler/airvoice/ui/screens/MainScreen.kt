@@ -118,6 +118,10 @@ fun MainScreen(viewModel: AirvoiceViewModel) {
                     onOpenShortcutEditor = {
                         showSettings = false
                         showShortcutEditor = true
+                    },
+                    onStartVoiceCalibration = { target ->
+                        showSettings = false
+                        viewModel.startVoiceCalibration(target)
                     }
                 )
             }

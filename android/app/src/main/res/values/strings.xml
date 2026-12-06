@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_service_label">Airvoice Remote Voice</string>
+    <string name="accessibility_service_description">Allows Airvoice to tap your keyboard\'s voice input button when triggered from your paired computer.</string>
+</resources>

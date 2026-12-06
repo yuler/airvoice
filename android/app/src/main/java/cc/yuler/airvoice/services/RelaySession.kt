@@ -53,7 +53,7 @@ internal fun buildLanWebSocketRequest(lan: LanChannel): Request? = try {
 internal fun encodeLanHello(json: Json): String =
     json.encodeToString(
         ProtocolMessage.serializer(),
-        ProtocolMessage(type = "hello", device = "Android Phone", app = "airvoice-android")
+        ProtocolMessage.clientHello()
     )
 
 internal inline fun logSafe(block: () -> Unit) {
@@ -143,12 +143,7 @@ internal class RelaySession(
                 guard.retireCurrent()
                 sender.reset()
                 if (header.online) {
-                    val hello = ProtocolMessage(
-                        type = "hello",
-                        device = "Android Phone",
-                        app = "airvoice-android",
-                        ts = nowEpochSeconds()
-                    )
+                    val hello = ProtocolMessage.clientHello(ts = nowEpochSeconds())
                     val wire = sealMessage(hello)
                         ?: return RelayIncomingAction.ProtocolViolation("Failed to seal hello")
                     RelayIncomingAction.SendEncrypted(wire)

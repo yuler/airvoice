@@ -16,16 +16,26 @@ import cc.yuler.airvoice.models.ProtocolMessage
 import cc.yuler.airvoice.models.ShortcutKey
 import cc.yuler.airvoice.models.ShortcutOS
 import cc.yuler.airvoice.models.ThemeMode
+import cc.yuler.airvoice.models.VoiceCalibrationKey
+import cc.yuler.airvoice.models.VoiceCalibrationTarget
+import cc.yuler.airvoice.services.AccessibilityTapDispatcher
 import cc.yuler.airvoice.services.ActiveTransport
+import cc.yuler.airvoice.services.AirvoiceAccessibilityService
+import cc.yuler.airvoice.services.AndroidImeInfoProvider
 import cc.yuler.airvoice.services.AutoSendController
 import cc.yuler.airvoice.services.ConnectionManager
 import cc.yuler.airvoice.services.ConnectionStatus
+import cc.yuler.airvoice.services.ImeInfoProvider
+import cc.yuler.airvoice.services.RemoteVoiceController
 import cc.yuler.airvoice.services.SendResult
 import cc.yuler.airvoice.services.SendTrigger
 import cc.yuler.airvoice.services.ShortcutStore
 import cc.yuler.airvoice.services.StorageManager
+import cc.yuler.airvoice.services.TapDispatcher
+import cc.yuler.airvoice.services.VoiceCalibrationStore
 import cc.yuler.airvoice.services.WifiNetworkMonitor
 import cc.yuler.airvoice.ui.i18n.AppStrings
+import cc.yuler.airvoice.ui.i18n.remoteVoice
 import cc.yuler.airvoice.ui.i18n.stringsFor
 import cc.yuler.airvoice.utils.VibratorHelper
 import java.util.UUID
@@ -34,11 +44,15 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -57,14 +71,20 @@ class AirvoiceViewModel internal constructor(
     private val storage: StorageManager,
     val connectionManager: ConnectionManager,
     enableWifiMonitor: Boolean = false,
-    val shortcutStore: ShortcutStore = ShortcutStore(application)
+    val shortcutStore: ShortcutStore = ShortcutStore(application),
+    val voiceCalibrationStore: VoiceCalibrationStore = VoiceCalibrationStore(application),
+    private val imeInfoProvider: ImeInfoProvider = AndroidImeInfoProvider(application),
+    tapDispatcher: TapDispatcher = AccessibilityTapDispatcher
 ) : AndroidViewModel(application) {
     constructor(application: Application) : this(
         application = application,
         storage = StorageManager(application),
         connectionManager = ConnectionManager((application as AirvoiceApplication).okHttpClient),
         enableWifiMonitor = true,
-        shortcutStore = ShortcutStore(application)
+        shortcutStore = ShortcutStore(application),
+        voiceCalibrationStore = VoiceCalibrationStore(application),
+        imeInfoProvider = AndroidImeInfoProvider(application),
+        tapDispatcher = AccessibilityTapDispatcher
     )
 
     private val vibratorHelper = VibratorHelper(application)
@@ -113,12 +133,22 @@ class AirvoiceViewModel internal constructor(
     }.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, ShortcutOS.MACOS)
 
     val autoSendController: AutoSendController
+    val remoteVoiceController: RemoteVoiceController
     private val pendingKeyIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private var wifiMonitor: WifiNetworkMonitor? = null
+
+    @Volatile private var isAppInForeground = false
+    @Volatile private var isImeVisible = false
+    private val _editorFocusRequests = MutableSharedFlow<Unit>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+    val editorFocusRequests: SharedFlow<Unit> = _editorFocusRequests.asSharedFlow()
 
     private var isRetry = false
     private var retryJob: Job? = null
     private var toastJob: Job? = null
+    private var calibrationJob: Job? = null
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
@@ -183,28 +213,6 @@ class AirvoiceViewModel internal constructor(
             }
         }
 
-        viewModelScope.launch(Dispatchers.Default) {
-            connectionManager.incomingMessages.collect { msg ->
-                if (msg.type == "ack") {
-                    val msgId = msg.id ?: return@collect
-                    if (pendingKeyIds.remove(msgId) && msg.ok == false) {
-                        showToast(
-                            currentStrings().keyAckErrorToast(msg.code, msg.message),
-                            isError = true
-                        )
-                    }
-                }
-            }
-        }
-
-        viewModelScope.launch(Dispatchers.Default) {
-            connectionManager.status.collect { status ->
-                if (status !is ConnectionStatus.Connected) {
-                    pendingKeyIds.clear()
-                }
-            }
-        }
-
         autoSendController = AutoSendController(
             textFlow = _inputText,
             connectionManager = connectionManager,
@@ -213,6 +221,51 @@ class AirvoiceViewModel internal constructor(
                 handleSentAck(result, sentText, trigger)
             }
         )
+
+        remoteVoiceController = RemoteVoiceController(
+            scope = viewModelScope,
+            calibrationStore = voiceCalibrationStore,
+            imeInfoProvider = imeInfoProvider,
+            tapDispatcher = tapDispatcher,
+            sendAck = { connectionManager.send(it) },
+            isAppInForeground = { isAppInForeground },
+            isImeVisible = { isImeVisible },
+            requestEditorFocusAndKeyboard = { _editorFocusRequests.tryEmit(Unit) },
+            getEditorText = { _inputText.value },
+            sendEditorTextImmediately = { text -> sendRemoteVoiceText(text) },
+            onHapticFeedback = {
+                if (_settings.value.hapticFeedbackEnabled) {
+                    vibratorHelper.triggerHapticClick()
+                }
+            },
+            stringsProvider = { currentStrings() }
+        )
+
+        viewModelScope.launch(Dispatchers.Default) {
+            connectionManager.incomingMessages.collect { msg ->
+                when (msg.type) {
+                    "ack" -> {
+                        val msgId = msg.id ?: return@collect
+                        if (pendingKeyIds.remove(msgId) && msg.ok == false) {
+                            showToast(
+                                currentStrings().keyAckErrorToast(msg.code, msg.message),
+                                isError = true
+                            )
+                        }
+                    }
+                    "voice" -> remoteVoiceController.handleVoiceCommand(msg)
+                }
+            }
+        }
+
+        viewModelScope.launch(Dispatchers.Default) {
+            connectionManager.status.collect { status ->
+                if (status !is ConnectionStatus.Connected) {
+                    pendingKeyIds.clear()
+                    remoteVoiceController.resetToIdle()
+                }
+            }
+        }
 
         if (enableWifiMonitor) {
             val monitor = WifiNetworkMonitor(application) {
@@ -247,6 +300,77 @@ class AirvoiceViewModel internal constructor(
 
     fun triggerImmediateSend() {
         autoSendController.triggerImmediateSend()
+    }
+
+    fun setAppInForeground(foreground: Boolean) {
+        isAppInForeground = foreground
+        if (!foreground) {
+            remoteVoiceController.resetToIdle()
+            AirvoiceAccessibilityService.dismissCalibrationOverlay()
+        }
+    }
+
+    fun setImeVisible(visible: Boolean) {
+        isImeVisible = visible
+    }
+
+    fun currentCalibrationKey(): VoiceCalibrationKey = imeInfoProvider.currentKey()
+
+    fun clearCurrentVoiceCalibration() {
+        voiceCalibrationStore.clear(imeInfoProvider.currentKey())
+    }
+
+    fun startVoiceCalibration(target: VoiceCalibrationTarget) {
+        val voiceStrings = currentStrings().remoteVoice
+        if (!AirvoiceAccessibilityService.isServiceEnabled()) {
+            showToast(voiceStrings.toastEnableAccessibilityFirst, isError = true)
+            return
+        }
+        _editorFocusRequests.tryEmit(Unit)
+        calibrationJob?.cancel()
+        calibrationJob = viewModelScope.launch {
+            delay(350L)
+            val prompt = when (target) {
+                VoiceCalibrationTarget.START -> voiceStrings.overlayPromptStart
+                VoiceCalibrationTarget.STOP -> voiceStrings.overlayPromptStop
+            }
+            val shown = AirvoiceAccessibilityService.showCalibrationOverlay(
+                prompt = prompt,
+                cancelLabel = voiceStrings.overlayCancel,
+                onCaptured = { point ->
+                    val key = imeInfoProvider.currentKey()
+                    when (target) {
+                        VoiceCalibrationTarget.START -> {
+                            voiceCalibrationStore.saveStart(key, point)
+                            showToast(currentStrings().remoteVoice.toastCalibratedStart, isError = false)
+                        }
+                        VoiceCalibrationTarget.STOP -> {
+                            voiceCalibrationStore.saveStop(key, point)
+                            showToast(currentStrings().remoteVoice.toastCalibratedStop, isError = false)
+                        }
+                    }
+                    if (_settings.value.hapticFeedbackEnabled) {
+                        vibratorHelper.triggerHapticClick()
+                    }
+                },
+                onCancelled = {}
+            )
+            if (!shown) {
+                showToast(currentStrings().remoteVoice.toastEnableAccessibilityFirst, isError = true)
+            }
+        }
+    }
+
+    private fun sendRemoteVoiceText(text: String) {
+        if (text.trim().isEmpty()) return
+        if (connectionManager.status.value !is ConnectionStatus.Connected) return
+        if (autoSendController.inFlight.value) return
+        autoSendController.cancelCountdown()
+        cancelPendingRetry()
+        _sendTimedOut.value = false
+        viewModelScope.launch {
+            autoSendController.attemptSend(text, SendTrigger.MANUAL)
+        }
     }
 
     private fun updateSettings(transform: (AppSettings) -> AppSettings) {
@@ -421,6 +545,7 @@ class AirvoiceViewModel internal constructor(
                 autoSendController.textDidChange(remaining)
                 _sendTimedOut.value = false
                 cancelPendingRetry()
+                remoteVoiceController.onTextSent()
                 if (_settings.value.hapticFeedbackEnabled) {
                     vibratorHelper.triggerHapticClick()
                 }
@@ -597,6 +722,8 @@ class AirvoiceViewModel internal constructor(
         super.onCleared()
         wifiMonitor?.stop()
         wifiMonitor = null
+        calibrationJob?.cancel()
+        AirvoiceAccessibilityService.dismissCalibrationOverlay()
         cancelPendingRetry()
         pendingKeyIds.clear()
         persistenceQueue.close()
