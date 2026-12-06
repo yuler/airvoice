@@ -68,9 +68,10 @@ type Config struct {
 	Dialer         *websocket.Dialer
 	InitialBackoff time.Duration
 	MaxBackoff     time.Duration
-	WriteTimeout   time.Duration
-	ReadTimeout    time.Duration
-	Now            func() time.Time
+	WriteTimeout        time.Duration
+	ReadTimeout         time.Duration
+	VoiceTriggerTimeout time.Duration
+	Now                 func() time.Time
 
 	OnStateChange  func(state RelayState, detail string)
 	OnPeerStatus   func(online bool, device string)
@@ -85,12 +86,19 @@ type Client struct {
 	cfg     Config
 	pasteMu sync.Mutex
 
-	mu           sync.Mutex
-	relayKey     string
-	keys         e2e.DerivedKeys
-	activeConn   *websocket.Conn
-	reconnectNow bool
-	closed       bool
+	mu                sync.Mutex
+	relayKey          string
+	keys              e2e.DerivedKeys
+	activeConn        *websocket.Conn
+	reconnectNow      bool
+	closed            bool
+	voiceTracker      *server.VoiceAckTracker
+	peerOnline        bool
+	peerDevice        string
+	peerApp           string
+	peerCapabilities  []string
+	peerLastActive    time.Time
+	peerWriteOutbound func(protocol.Outbound) error
 
 	ctx       context.Context
 	cancel    context.CancelFunc
@@ -135,13 +143,14 @@ func New(cfg Config) (*Client, error) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Client{
-		cfg:      cfg,
-		relayKey: cfg.RelayKey,
-		keys:     keys,
-		ctx:      ctx,
-		cancel:   cancel,
-		wakeupCh: make(chan struct{}, 1),
-		done:     make(chan struct{}),
+		cfg:          cfg,
+		relayKey:     cfg.RelayKey,
+		keys:         keys,
+		voiceTracker: server.NewVoiceAckTracker(),
+		ctx:          ctx,
+		cancel:       cancel,
+		wakeupCh:     make(chan struct{}, 1),
+		done:         make(chan struct{}),
 	}, nil
 }
 
@@ -452,6 +461,7 @@ func (c *Client) serveConn(ctx context.Context, conn *websocket.Conn, keys e2e.D
 		if resetErr != nil {
 			server.LogStatus("relay e2e sender reset failed: %v", resetErr)
 		}
+		c.clearPeerVoiceState()
 		if peerConnected {
 			peerConnected = false
 			if c.cfg.OnPeerStatus != nil {
@@ -467,6 +477,8 @@ func (c *Client) serveConn(ctx context.Context, conn *websocket.Conn, keys e2e.D
 		writeMu.Lock()
 		gen := sessionGen
 		writeMu.Unlock()
+		writeFn := writeEncryptedFor(gen)
+		c.setPeerWriteOutbound(writeFn)
 		return server.NewMessageProcessor(server.ProcessorConfig{
 			Hostname:         c.cfg.Hostname,
 			Version:          c.cfg.Version,
@@ -474,6 +486,9 @@ func (c *Client) serveConn(ctx context.Context, conn *websocket.Conn, keys e2e.D
 			PasteMu:          &c.pasteMu,
 			MaxPendingPastes: c.cfg.MaxPendingPastes,
 			Now:              c.cfg.Now,
+			OnCapabilities: func(device, app string, capabilities []string) {
+				c.setPeerHello(device, app, capabilities)
+			},
 			OnHello: func(device, _ string) {
 				peerConnected = true
 				if c.cfg.OnPeerStatus != nil {
@@ -481,8 +496,14 @@ func (c *Client) serveConn(ctx context.Context, conn *websocket.Conn, keys e2e.D
 				}
 				c.emitState(StateConnected, device)
 			},
+			OnActivity: func() {
+				c.touchPeerActivity()
+			},
+			OnVoiceAck: func(ack protocol.Inbound) {
+				c.voiceTracker.Resolve(ack)
+			},
 			OnTextReceived: c.cfg.OnTextReceived,
-			WriteOutbound:  writeEncryptedFor(gen),
+			WriteOutbound:  writeFn,
 		})
 	}
 

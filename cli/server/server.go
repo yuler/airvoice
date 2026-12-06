@@ -34,36 +34,43 @@ type Config struct {
 	OnHello                 func(device, app string)
 	OnDisconnect            func()
 	OnClientsChange         func(clients []ClientInfo)
+	OnVoiceTrigger          VoiceTriggerHandler
 
-	MaxConnections   int
-	MaxMessageBytes  int64
-	WriteTimeout     time.Duration
-	PingInterval     time.Duration
-	PongWait         time.Duration
-	MaxPendingPastes int
-	AuthFailLimit    int
-	AuthFailWindow   time.Duration
+	MaxConnections      int
+	MaxMessageBytes     int64
+	WriteTimeout        time.Duration
+	PingInterval        time.Duration
+	PongWait            time.Duration
+	MaxPendingPastes    int
+	AuthFailLimit       int
+	AuthFailWindow      time.Duration
+	VoiceTriggerTimeout time.Duration
 }
 
 // Server handles health checks and upgrades/coordinates websocket connections.
 type Server struct {
-	cfg         Config
-	hub         *Hub
-	upgrader    websocket.Upgrader
-	authLimiter *authRateLimiter
-	tokenMu     sync.RWMutex
-	token       string
-	pasteMu     sync.Mutex
-	httpServer  *http.Server
-	mu          sync.Mutex
+	cfg            Config
+	hub            *Hub
+	upgrader       websocket.Upgrader
+	authLimiter    *authRateLimiter
+	tokenMu        sync.RWMutex
+	token          string
+	pasteMu        sync.Mutex
+	voiceTracker   *VoiceAckTracker
+	voiceHandlerMu sync.RWMutex
+	voiceHandler   VoiceTriggerHandler
+	httpServer     *http.Server
+	mu             sync.Mutex
 }
 
 // New returns a newly configured Server instance.
 func New(cfg Config) *Server {
 	return &Server{
-		cfg:         cfg,
-		hub:         NewHub(),
-		authLimiter: newAuthRateLimiter(cfg.AuthFailLimit, cfg.AuthFailWindow),
+		cfg:          cfg,
+		hub:          NewHub(),
+		authLimiter:  newAuthRateLimiter(cfg.AuthFailLimit, cfg.AuthFailWindow),
+		voiceTracker: NewVoiceAckTracker(),
+		voiceHandler: cfg.OnVoiceTrigger,
 		upgrader: websocket.Upgrader{
 			CheckOrigin: checkOrigin,
 		},
@@ -158,6 +165,7 @@ func (s *Server) Serve(ln net.Listener) error {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", s.handleHealth)
 	mux.HandleFunc("/ws", s.handleWS)
+	mux.HandleFunc("/api/trigger", s.handleTrigger)
 	srv := &http.Server{
 		Addr:         s.cfg.Addr,
 		Handler:      mux,
@@ -179,6 +187,7 @@ func (s *Server) notifyClientsChange() {
 
 // DisconnectClients closes active WebSocket connections without stopping the server.
 func (s *Server) DisconnectClients() {
+	s.voiceTracker.CloseAll()
 	if s.hub.CloseAll() > 0 {
 		logStatus("all clients disconnected — waiting for reconnection...")
 		s.notifyClientsChange()
@@ -190,6 +199,7 @@ func (s *Server) DisconnectClients() {
 
 // Close gracefully shuts down the server and closes all connections.
 func (s *Server) Close() error {
+	s.voiceTracker.CloseAll()
 	s.hub.CloseAll()
 
 	s.mu.Lock()

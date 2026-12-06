@@ -17,9 +17,10 @@ type TrayManager struct {
 	mu         sync.Mutex
 	tray       *mygo.Tray
 	statusItem *mygo.MenuItem
-	pulseGen   int
-	pulsing    bool
-	dark       func() bool
+	pulseGen       int
+	pulsing        bool
+	voiceListening bool
+	dark           func() bool
 }
 
 func NewTrayManager(app *App) *TrayManager {
@@ -140,10 +141,15 @@ func (t *TrayManager) pushDockIcon() {
 	if t.app == nil {
 		return
 	}
-	_, idle := installDockIcons(dockDotNRGBA(t.app.GetConnectionStatus(), t.app.GetSettings().ConnectionMode, t.appearanceDark()))
 	t.mu.Lock()
+	listening := t.voiceListening
 	pulsing := t.pulsing
 	t.mu.Unlock()
+	dot := dockDotNRGBA(t.app.GetConnectionStatus(), t.app.GetSettings().ConnectionMode, t.appearanceDark())
+	if listening {
+		dot = dockListeningNRGBA(t.appearanceDark())
+	}
+	_, idle := installDockIcons(dot)
 	if pulsing || len(idle) == 0 {
 		return
 	}
@@ -162,6 +168,12 @@ func (t *TrayManager) Destroy() {
 
 func (t *TrayManager) statusLabel() string {
 	status := t.app.GetConnectionStatus()
+	if t.isVoiceListening() {
+		if status.DeviceName != "" {
+			return fmt.Sprintf("Listening: %s", status.DeviceName)
+		}
+		return "Listening..."
+	}
 	switch status.State {
 	case "connected":
 		if status.Mode == config.ModeRelay {

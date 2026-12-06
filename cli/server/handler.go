@@ -48,6 +48,7 @@ func (s *Server) handleConnection(conn *websocket.Conn) {
 		_ = conn.SetWriteDeadline(time.Now().Add(writeTimeout))
 		return conn.WriteMessage(websocket.TextMessage, data)
 	}
+	s.hub.SetWriteFunc(conn, writeOutbound)
 
 	if pingInterval > 0 {
 		go func() {
@@ -77,6 +78,11 @@ func (s *Server) handleConnection(conn *websocket.Conn) {
 		PasteMu:          &s.pasteMu,
 		MaxPendingPastes: s.maxPendingPastes(),
 		OnTextReceived:   s.cfg.OnTextReceived,
+		OnCapabilities: func(device, app string, capabilities []string) {
+			if s.hub.SetHello(conn, device, app, capabilities, time.Now()) {
+				s.notifyClientsChange()
+			}
+		},
 		OnHello: func(device, app string) {
 			if s.hub.SetDevice(conn, device) {
 				s.notifyClientsChange()
@@ -84,6 +90,12 @@ func (s *Server) handleConnection(conn *websocket.Conn) {
 			if s.cfg.OnHello != nil {
 				s.cfg.OnHello(device, app)
 			}
+		},
+		OnActivity: func() {
+			s.hub.Touch(conn, time.Now())
+		},
+		OnVoiceAck: func(ack protocol.Inbound) {
+			s.voiceTracker.Resolve(ack)
 		},
 		WriteOutbound: writeOutbound,
 	})

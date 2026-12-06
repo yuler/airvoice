@@ -59,6 +59,7 @@ func main() {
 	if err != nil {
 		log.Fatal("Failed to initialize app: ", err)
 	}
+	app.SetInstanceLock(lock)
 	defer app.history.Close()
 
 	mygo.Use(updater.Plugin)
@@ -167,6 +168,8 @@ func main() {
 		})
 
 		tray.Start()
+		app.EnableDesktopVoiceFeedback(tray)
+		app.EnableDesktopVoiceHotkey()
 		view.StartAccessibilityCheck()
 
 		go func() {

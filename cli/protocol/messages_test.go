@@ -107,3 +107,91 @@ func TestParseInbound_UnknownFields(t *testing.T) {
 		t.Errorf("unexpected result: %+v", msg)
 	}
 }
+
+func TestParseInbound_HelloCapabilities(t *testing.T) {
+	raw := []byte(`{"type":"hello","device":"Pixel 9","app":"android","capabilities":["voice_trigger"],"ts":1733060000}`)
+	msg, err := ParseInbound(raw)
+	if err != nil {
+		t.Fatalf("ParseInbound error: %v", err)
+	}
+	if msg.Type != "hello" || msg.Device != "Pixel 9" || msg.App != "android" || msg.TS != 1733060000 {
+		t.Fatalf("unexpected hello message: %+v", msg)
+	}
+	wantCaps := []string{CapabilityVoiceTrigger}
+	if !reflect.DeepEqual(msg.Capabilities, wantCaps) {
+		t.Errorf("Capabilities: got %v, want %v", msg.Capabilities, wantCaps)
+	}
+}
+
+func TestParseInbound_VoiceAck(t *testing.T) {
+	t.Run("ok", func(t *testing.T) {
+		raw := []byte(`{"type":"voice_ack","id":"v-1","ok":true,"state":"listening","ts":1733060000}`)
+		msg, err := ParseInbound(raw)
+		if err != nil {
+			t.Fatalf("ParseInbound error: %v", err)
+		}
+		if msg.Type != "voice_ack" || msg.ID != "v-1" || !msg.OK || msg.State != VoiceStateListening || msg.TS != 1733060000 {
+			t.Fatalf("unexpected voice_ack: %+v", msg)
+		}
+	})
+
+	t.Run("error", func(t *testing.T) {
+		raw := []byte(`{"type":"voice_ack","id":"v-2","ok":false,"code":"app_not_in_foreground","message":"Open Airvoice on your phone first","ts":1733060001}`)
+		msg, err := ParseInbound(raw)
+		if err != nil {
+			t.Fatalf("ParseInbound error: %v", err)
+		}
+		if msg.Type != "voice_ack" || msg.ID != "v-2" || msg.OK || msg.Code != ErrCodeAppNotInForeground || msg.Message != "Open Airvoice on your phone first" {
+			t.Fatalf("unexpected error voice_ack: %+v", msg)
+		}
+	})
+}
+
+func TestOutbound_VoiceCommand(t *testing.T) {
+	out := Outbound{
+		Type:   "voice",
+		ID:     "550e8400-e29b-41d4-a716-446655440000",
+		Action: VoiceActionToggle,
+		TS:     1733060000,
+	}
+	data, err := out.Bytes()
+	if err != nil {
+		t.Fatalf("Bytes() error: %v", err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatalf("unmarshal error: %v", err)
+	}
+	if m["type"] != "voice" || m["id"] != out.ID || m["action"] != "toggle" {
+		t.Fatalf("unexpected voice JSON: %s", string(data))
+	}
+	for _, omitted := range []string{"host", "ok", "code", "message", "capabilities"} {
+		if _, exists := m[omitted]; exists {
+			t.Errorf("expected %q to be omitted in voice frame", omitted)
+		}
+	}
+}
+
+func TestNormalizeVoiceAction(t *testing.T) {
+	cases := []struct {
+		in      string
+		want    string
+		wantErr bool
+	}{
+		{"", VoiceActionToggle, false},
+		{"toggle", VoiceActionToggle, false},
+		{" START ", VoiceActionStart, false},
+		{"Stop", VoiceActionStop, false},
+		{"hold", "", true},
+	}
+	for _, tc := range cases {
+		got, err := NormalizeVoiceAction(tc.in)
+		if (err != nil) != tc.wantErr {
+			t.Errorf("NormalizeVoiceAction(%q) err=%v, wantErr=%v", tc.in, err, tc.wantErr)
+			continue
+		}
+		if got != tc.want {
+			t.Errorf("NormalizeVoiceAction(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}

@@ -21,6 +21,9 @@ type ProcessorConfig struct {
 	PasteMu          *sync.Mutex
 	MaxPendingPastes int
 	OnHello          func(device, app string)
+	OnCapabilities   func(device, app string, capabilities []string)
+	OnActivity       func()
+	OnVoiceAck       func(ack protocol.Inbound)
 	OnTextReceived   func(content, device string)
 	WriteOutbound    func(protocol.Outbound) error
 	Now              func() time.Time
@@ -116,8 +119,14 @@ func (p *MessageProcessor) HandleInbound(inbound protocol.Inbound) error {
 	switch inbound.Type {
 	case "hello":
 		logStatus("hello from device=%q app=%q", inbound.Device, inbound.App)
+		if p.cfg.OnCapabilities != nil {
+			p.cfg.OnCapabilities(inbound.Device, inbound.App, inbound.Capabilities)
+		}
 		if p.cfg.OnHello != nil {
 			p.cfg.OnHello(inbound.Device, inbound.App)
+		}
+		if p.cfg.OnActivity != nil {
+			p.cfg.OnActivity()
 		}
 		outbound := protocol.Outbound{
 			Type:         "hello",
@@ -136,6 +145,9 @@ func (p *MessageProcessor) HandleInbound(inbound protocol.Inbound) error {
 
 	case "text":
 		logStatus("text id=%s len=%d preview=%q", inbound.ID, len(inbound.Content), previewText(inbound.Content, 40))
+		if p.cfg.OnActivity != nil {
+			p.cfg.OnActivity()
+		}
 		enqueued, closed := p.enqueueText(inbound)
 		if closed {
 			return nil
@@ -158,6 +170,9 @@ func (p *MessageProcessor) HandleInbound(inbound protocol.Inbound) error {
 
 	case "key":
 		logStatus("key id=%s key=%q mods=%s", inbound.ID, inbound.Key, strings.Join(inbound.Modifiers, "+"))
+		if p.cfg.OnActivity != nil {
+			p.cfg.OnActivity()
+		}
 		enqueued, closed := p.enqueueText(inbound)
 		if closed {
 			return nil
@@ -175,6 +190,16 @@ func (p *MessageProcessor) HandleInbound(inbound protocol.Inbound) error {
 				return err
 			}
 			logStatus("ack fail id=%s message=%s", outbound.ID, outbound.Message)
+		}
+		return nil
+
+	case "voice_ack":
+		logStatus("voice_ack id=%s ok=%v state=%q code=%q", inbound.ID, inbound.OK, inbound.State, inbound.Code)
+		if p.cfg.OnActivity != nil {
+			p.cfg.OnActivity()
+		}
+		if p.cfg.OnVoiceAck != nil {
+			p.cfg.OnVoiceAck(inbound)
 		}
 		return nil
 

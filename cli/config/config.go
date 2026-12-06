@@ -48,6 +48,9 @@ type Settings struct {
 	// Omarchy tray-pin hint. It is not a knownSettingKey: saves that omit it
 	// keep the value on disk.
 	OmarchyTrayHintDismissed bool `json:"omarchyTrayHintDismissed,omitempty"`
+	// VoiceHotkey is an optional global shortcut string (e.g. "Alt+Space") for
+	// triggering mobile voice input from the desktop app. Empty means disabled.
+	VoiceHotkey string `json:"voiceHotkey,omitempty"`
 }
 
 var knownSettingKeys = []string{
@@ -60,6 +63,7 @@ var knownSettingKeys = []string{
 	"relayMode",
 	"relayUrl",
 	"relayAuthKey",
+	"voiceHotkey",
 }
 
 // NormalizeTheme returns "light", "dark", or "system". Anything else is system.

@@ -22,6 +22,7 @@ var errLocked = errors.New("lock held by another process")
 type Info struct {
 	Kind      string `json:"kind"`
 	PID       int    `json:"pid"`
+	Port      int    `json:"port,omitempty"`
 	StartedAt string `json:"startedAt,omitempty"`
 }
 
@@ -100,7 +101,37 @@ func (l *Lock) Info() Info {
 	if l == nil {
 		return Info{}
 	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	return l.info
+}
+
+// SetPort updates the active HTTP port stored in the lock file so local IPC
+// commands (such as `airvoice trigger`) can discover fallback or custom ports.
+func (l *Lock) SetPort(port int) error {
+	if l == nil {
+		return nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.file == nil {
+		return nil
+	}
+	l.info.Port = port
+	return writeLockInfo(l.file, l.info)
+}
+
+// ReadInfo reads the instance metadata stored at path without acquiring the lock.
+func ReadInfo(path string) Info {
+	data, err := os.ReadFile(path)
+	if err != nil || len(data) == 0 {
+		return Info{}
+	}
+	var info Info
+	if err := json.Unmarshal(data, &info); err != nil {
+		return Info{}
+	}
+	return info
 }
 
 // Release unlocks and closes the underlying lock file. Safe to call multiple times.
