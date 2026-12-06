@@ -1,2 +1,4 @@
 "NSCameraUsageDescription" = "Scan the QR code on your computer to pair with Airvoice.";
 "NSLocalNetworkUsageDescription" = "Connect to Airvoice on your computer over the local network to send text.";
+"NSMicrophoneUsageDescription" = "Use the microphone for native dictation when triggered from your computer.";
+"NSSpeechRecognitionUsageDescription" = "Convert speech to text using Apple Speech Recognition when triggered from your computer.";

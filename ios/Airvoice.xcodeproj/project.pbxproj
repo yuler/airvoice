@@ -25,10 +25,12 @@
 		53CC0567AADDEC2E46870184 /* AppStrings+Localizations.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF73C3351D51CD3944D89621 /* AppStrings+Localizations.swift */; };
 		5A92E466C095F7B5CFACB0F0 /* AutoSendControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B53681D4DAB6E5CCD7A16F3C /* AutoSendControllerTests.swift */; };
 		60DE3E5BACB0B39340A43D69 /* CustomShortcutSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02886042DE1144A292FFA33 /* CustomShortcutSheetView.swift */; };
+		6381388BDFF26099FDD28296 /* HomeViewModel+RemoteVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8273987C616FFD951728AC3D /* HomeViewModel+RemoteVoice.swift */; };
 		64A6475FEAD3ECA04C02F43F /* ConnectionManager+Transport.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7942BC3852BF3BECBF877F /* ConnectionManager+Transport.swift */; };
 		747FC4806D7D0033E92DBD95 /* RelayConnectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E691DBE59FBE4600AAE52CDD /* RelayConnectionTests.swift */; };
 		765A1E3A3433F8204B3A5AF6 /* ConnectionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B13F4D18F23A1D46E83C066 /* ConnectionManager.swift */; };
 		8DCA813CAC193A8348BEF4A0 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 668B6023156A450CBA8B8CCD /* AppSettings.swift */; };
+		8FC087D6D5C660DA65F9E431 /* RemoteVoiceTriggerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B95D523967A5B40A92817BBB /* RemoteVoiceTriggerTests.swift */; };
 		90E2D6410B57143A810A4795 /* ProtocolMessageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 158A2C02AF8F8C9857E49BF1 /* ProtocolMessageTests.swift */; };
 		94C019DDD752E4A996B637D6 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E343930354171783B6F3B910 /* ContentView.swift */; };
 		9531D0866EB99D244B59A4F8 /* ProtocolMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA75A67ED0F3AAB6BEEF9BE9 /* ProtocolMessage.swift */; };
@@ -40,6 +42,8 @@
 		B5E98AF338AFEC3632C6F1FD /* SendActionBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45A1372289A0CBDBEFEFA56D /* SendActionBarView.swift */; };
 		C395381087F160D849B7B4C2 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 64AE25E6AF48E444C056753A /* Assets.xcassets */; };
 		CFC652A6A3A8564DBB2ED5F5 /* PairedHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B716EA62597689463AEA9A2 /* PairedHost.swift */; };
+		D252FA00FEF9993A63E90779 /* RemoteVoiceSettingsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CCB2AAFE2AFDEE7E9777DC1 /* RemoteVoiceSettingsSection.swift */; };
+		D6E114C23CF92C14E17B20ED /* NativeSpeechController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B58EDF004A1D79BE189BF201 /* NativeSpeechController.swift */; };
 		DEB95230AFDB1B44D40BA6CF /* RelayCryptoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 604F28E299AC324191CD345F /* RelayCryptoTests.swift */; };
 		E055D164A6F955084B8F9494 /* InputMethodTipsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D14894FD9051DCD12BEC498E /* InputMethodTipsView.swift */; };
 		E653AE9C5AE1659AB97B0687 /* ShortcutStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34F5BBC270F127ECD3B6668F /* ShortcutStoreTests.swift */; };
@@ -75,8 +79,10 @@
 		7649F827032973AB603A7477 /* RelayCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelayCrypto.swift; sourceTree = "<group>"; };
 		7B1269C9C141659D0AB341DB /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		7C2B4AB46F1137417A4F0A0B /* ShortcutKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutKey.swift; sourceTree = "<group>"; };
+		8273987C616FFD951728AC3D /* HomeViewModel+RemoteVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HomeViewModel+RemoteVoice.swift"; sourceTree = "<group>"; };
 		8518AF0C275D27B35C5FE1A8 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		8925B067B467783539CEB0AF /* AutoSendController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoSendController.swift; sourceTree = "<group>"; };
+		8CCB2AAFE2AFDEE7E9777DC1 /* RemoteVoiceSettingsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteVoiceSettingsSection.swift; sourceTree = "<group>"; };
 		9AD89AC3F8FD910DD0E66AA7 /* AppTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTheme.swift; sourceTree = "<group>"; };
 		9D1FB5B90043B86517CBE438 /* AirvoiceTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AirvoiceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		9DAFDCBFA2414B50BE5CE99F /* QRScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRScannerView.swift; sourceTree = "<group>"; };
@@ -85,8 +91,10 @@
 		AE7942BC3852BF3BECBF877F /* ConnectionManager+Transport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ConnectionManager+Transport.swift"; sourceTree = "<group>"; };
 		B11F9042D5033A64EC2DB2B2 /* PairingStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingStore.swift; sourceTree = "<group>"; };
 		B53681D4DAB6E5CCD7A16F3C /* AutoSendControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoSendControllerTests.swift; sourceTree = "<group>"; };
+		B58EDF004A1D79BE189BF201 /* NativeSpeechController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeSpeechController.swift; sourceTree = "<group>"; };
 		B70CC35725B45E8C8D6D53DD /* AppSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettingsTests.swift; sourceTree = "<group>"; };
 		B84C3638CE9A14F117966011 /* AppStrings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStrings.swift; sourceTree = "<group>"; };
+		B95D523967A5B40A92817BBB /* RemoteVoiceTriggerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteVoiceTriggerTests.swift; sourceTree = "<group>"; };
 		C758BC5C984B27B97F3434D5 /* ShortcutEditorSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutEditorSheetView.swift; sourceTree = "<group>"; };
 		CA75A67ED0F3AAB6BEEF9BE9 /* ProtocolMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtocolMessage.swift; sourceTree = "<group>"; };
 		CF5DB52AA1E7C5C6642B5E10 /* ShortcutStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutStore.swift; sourceTree = "<group>"; };
@@ -100,7 +108,7 @@
 		EEB2C3ABFB2275E616CE1BF6 /* HomeViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeViewModel.swift; sourceTree = "<group>"; };
 		FC00C5EBB20C533AAEB997FC /* AirvoiceApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirvoiceApp.swift; sourceTree = "<group>"; };
 		FF0E616B4EC39333A167E446 /* ConnectionManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionManagerTests.swift; sourceTree = "<group>"; };
-		"TEMP_548FC5DB-76F9-4466-8785-66A84932A6B3" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		"TEMP_20893B1B-94BB-460B-865D-B653CA94158F" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -113,6 +121,7 @@
 				158A2C02AF8F8C9857E49BF1 /* ProtocolMessageTests.swift */,
 				E691DBE59FBE4600AAE52CDD /* RelayConnectionTests.swift */,
 				604F28E299AC324191CD345F /* RelayCryptoTests.swift */,
+				B95D523967A5B40A92817BBB /* RemoteVoiceTriggerTests.swift */,
 				34F5BBC270F127ECD3B6668F /* ShortcutStoreTests.swift */,
 			);
 			path = AirvoiceTests;
@@ -160,6 +169,7 @@
 				7B1269C9C141659D0AB341DB /* HomeView.swift */,
 				D14894FD9051DCD12BEC498E /* InputMethodTipsView.swift */,
 				9DAFDCBFA2414B50BE5CE99F /* QRScannerView.swift */,
+				8CCB2AAFE2AFDEE7E9777DC1 /* RemoteVoiceSettingsSection.swift */,
 				45A1372289A0CBDBEFEFA56D /* SendActionBarView.swift */,
 				7431551992E1BF64E449B661 /* SettingsSheetView.swift */,
 				738DC3C3862B56EDDB499BE7 /* ShortcutBarView.swift */,
@@ -198,8 +208,10 @@
 				6B13F4D18F23A1D46E83C066 /* ConnectionManager.swift */,
 				AE7942BC3852BF3BECBF877F /* ConnectionManager+Transport.swift */,
 				EEB2C3ABFB2275E616CE1BF6 /* HomeViewModel.swift */,
+				8273987C616FFD951728AC3D /* HomeViewModel+RemoteVoice.swift */,
 				6B1CF2754BB77051AF387D44 /* KeychainTokenStore.swift */,
 				DB21F6FBA61516BAE088F1C7 /* LANProbe.swift */,
+				B58EDF004A1D79BE189BF201 /* NativeSpeechController.swift */,
 				B11F9042D5033A64EC2DB2B2 /* PairingStore.swift */,
 				7649F827032973AB603A7477 /* RelayCrypto.swift */,
 				CF5DB52AA1E7C5C6642B5E10 /* ShortcutStore.swift */,
@@ -207,10 +219,10 @@
 			path = Services;
 			sourceTree = "<group>";
 		};
-		"TEMP_F8A8CD36-7502-4DD2-B916-B511F2CD598F" /* ios */ = {
+		"TEMP_8C780F17-4C32-47DF-81BE-E1D30CFCE535" /* ios */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_548FC5DB-76F9-4466-8785-66A84932A6B3" /* Signing.xcconfig */,
+				"TEMP_20893B1B-94BB-460B-865D-B653CA94158F" /* Signing.xcconfig */,
 			);
 			path = ios;
 			sourceTree = "<group>";
@@ -318,6 +330,7 @@
 				90E2D6410B57143A810A4795 /* ProtocolMessageTests.swift in Sources */,
 				747FC4806D7D0033E92DBD95 /* RelayConnectionTests.swift in Sources */,
 				DEB95230AFDB1B44D40BA6CF /* RelayCryptoTests.swift in Sources */,
+				8FC087D6D5C660DA65F9E431 /* RemoteVoiceTriggerTests.swift in Sources */,
 				E653AE9C5AE1659AB97B0687 /* ShortcutStoreTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -337,16 +350,19 @@
 				94C019DDD752E4A996B637D6 /* ContentView.swift in Sources */,
 				60DE3E5BACB0B39340A43D69 /* CustomShortcutSheetView.swift in Sources */,
 				4F22931C33FC4BCA7F44275F /* HomeView.swift in Sources */,
+				6381388BDFF26099FDD28296 /* HomeViewModel+RemoteVoice.swift in Sources */,
 				2B8245D83E1577AF85A97C20 /* HomeViewModel.swift in Sources */,
 				E055D164A6F955084B8F9494 /* InputMethodTipsView.swift in Sources */,
 				00D3DF8CECAB425609CF2F74 /* KeychainTokenStore.swift in Sources */,
 				0EB65C7DCE1534EE51740BCD /* LANProbe.swift in Sources */,
+				D6E114C23CF92C14E17B20ED /* NativeSpeechController.swift in Sources */,
 				CFC652A6A3A8564DBB2ED5F5 /* PairedHost.swift in Sources */,
 				05BBA615A645E734A9CD09DD /* PairingPayload.swift in Sources */,
 				26D3E7E72910C59544B1C3C4 /* PairingStore.swift in Sources */,
 				9531D0866EB99D244B59A4F8 /* ProtocolMessage.swift in Sources */,
 				AA549E67ABB54A47CA59AD11 /* QRScannerView.swift in Sources */,
 				0A574A035261AA3A277989D0 /* RelayCrypto.swift in Sources */,
+				D252FA00FEF9993A63E90779 /* RemoteVoiceSettingsSection.swift in Sources */,
 				B5E98AF338AFEC3632C6F1FD /* SendActionBarView.swift in Sources */,
 				2CF980A3740C7B5A431416A0 /* SettingsSheetView.swift in Sources */,
 				99A7102AE59C1BCC1248BF20 /* ShortcutBarView.swift in Sources */,
@@ -382,7 +398,7 @@
 /* Begin XCBuildConfiguration section */
 		14F2D5F38A53A84EBF29DA05 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_548FC5DB-76F9-4466-8785-66A84932A6B3" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_20893B1B-94BB-460B-865D-B653CA94158F" /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -523,7 +539,7 @@
 		};
 		EF238D827CFF3BD6BCB532DC /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_548FC5DB-76F9-4466-8785-66A84932A6B3" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_20893B1B-94BB-460B-865D-B653CA94158F" /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;

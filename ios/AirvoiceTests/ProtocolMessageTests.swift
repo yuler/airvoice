@@ -151,6 +151,38 @@ final class ProtocolMessageTests: XCTestCase {
         XCTAssertEqual(json["type"] as? String, "hello")
         XCTAssertEqual(json["device"] as? String, "iPhone")
         XCTAssertEqual(json["app"] as? String, "0.1.0")
+        XCTAssertEqual(json["capabilities"] as? [String], ["voice_trigger"])
+    }
+
+    func testOutboundVoiceAckEncoding() throws {
+        let okAck = OutboundVoiceAck.success(id: "cmd-1", state: .listening, ts: 1733060000)
+        let okData = try JSONEncoder().encode(okAck)
+        let okJSON = try XCTUnwrap(JSONSerialization.jsonObject(with: okData) as? [String: Any])
+
+        XCTAssertEqual(okJSON["type"] as? String, "voice_ack")
+        XCTAssertEqual(okJSON["id"] as? String, "cmd-1")
+        XCTAssertEqual(okJSON["ok"] as? Bool, true)
+        XCTAssertEqual(okJSON["state"] as? String, "listening")
+        XCTAssertEqual(okJSON["ts"] as? Int, 1733060000)
+        XCTAssertNil(okJSON["code"])
+        XCTAssertNil(okJSON["message"])
+
+        let errAck = OutboundVoiceAck.failure(
+            id: "cmd-2",
+            code: .appNotInForeground,
+            message: "Open Airvoice on your phone first",
+            ts: 1733060001
+        )
+        let errData = try JSONEncoder().encode(errAck)
+        let errJSON = try XCTUnwrap(JSONSerialization.jsonObject(with: errData) as? [String: Any])
+
+        XCTAssertEqual(errJSON["type"] as? String, "voice_ack")
+        XCTAssertEqual(errJSON["id"] as? String, "cmd-2")
+        XCTAssertEqual(errJSON["ok"] as? Bool, false)
+        XCTAssertEqual(errJSON["code"] as? String, "app_not_in_foreground")
+        XCTAssertEqual(errJSON["message"] as? String, "Open Airvoice on your phone first")
+        XCTAssertEqual(errJSON["ts"] as? Int, 1733060001)
+        XCTAssertNil(errJSON["state"])
     }
     
     func testOutboundTextEncoding() throws {
@@ -207,5 +239,20 @@ final class ProtocolMessageTests: XCTestCase {
         XCTAssertEqual(ackErr.ok, false)
         XCTAssertEqual(ackErr.code, "accessibility_permission")
         XCTAssertEqual(ackErr.message, "raw fallback")
+
+        let jsonVoice = """
+        {
+            "type": "voice",
+            "id": "550e8400-e29b-41d4-a716-446655440000",
+            "action": "toggle",
+            "ts": 1733060000
+        }
+        """.data(using: .utf8)!
+
+        let voiceMsg = try JSONDecoder().decode(InboundMessage.self, from: jsonVoice)
+        XCTAssertEqual(voiceMsg.type, "voice")
+        XCTAssertEqual(voiceMsg.id, "550e8400-e29b-41d4-a716-446655440000")
+        XCTAssertEqual(voiceMsg.action, "toggle")
+        XCTAssertEqual(voiceMsg.ts, 1733060000)
     }
 }

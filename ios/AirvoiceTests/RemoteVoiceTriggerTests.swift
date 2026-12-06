@@ -1,0 +1,381 @@
+import XCTest
+@testable import Airvoice
+
+@MainActor
+private final class MockSpeechRecognizer: SpeechRecognizing {
+    var isListening = false
+    var permissionStatus: SpeechPermissionStatus = .authorized
+    var recognizerAvailable = true
+    var startError: Error?
+    var finalTranscriptOnStop: String?
+
+    private(set) var startCallCount = 0
+    private(set) var lastLocaleIdentifier: String?
+    private(set) var stopCallCount = 0
+    private(set) var cancelCallCount = 0
+
+    private var onPartialResult: ((String) -> Void)?
+    private var onError: ((Error) -> Void)?
+
+    func isRecognizerAvailable(localeIdentifier: String?) -> Bool {
+        recognizerAvailable
+    }
+
+    func requestPermissions() async -> Bool {
+        permissionStatus == .authorized
+    }
+
+    func start(
+        localeIdentifier: String?,
+        onPartialResult: @escaping (String) -> Void,
+        onError: @escaping (Error) -> Void
+    ) throws {
+        startCallCount += 1
+        lastLocaleIdentifier = localeIdentifier
+        if let startError {
+            throw startError
+        }
+        self.onPartialResult = onPartialResult
+        self.onError = onError
+        isListening = true
+    }
+
+    func stop(completion: @escaping (String?) -> Void) {
+        stopCallCount += 1
+        isListening = false
+        onPartialResult = nil
+        onError = nil
+        completion(finalTranscriptOnStop)
+    }
+
+    func cancel() {
+        cancelCallCount += 1
+        isListening = false
+        onPartialResult = nil
+        onError = nil
+    }
+
+    func emitPartial(_ text: String) {
+        onPartialResult?(text)
+    }
+
+    func emitError(_ error: Error) {
+        isListening = false
+        onError?(error)
+    }
+}
+
+private final class InMemoryTokenStore: TokenStore {
+    private var storage: [String: String] = [:]
+
+    func loadToken() -> String? {
+        storage["pairingToken"]
+    }
+
+    @discardableResult
+    func saveToken(_ token: String) -> Bool {
+        storage["pairingToken"] = token
+        return true
+    }
+
+    func deleteToken() {
+        storage.removeValue(forKey: "pairingToken")
+    }
+
+    func loadSecret(account: String) -> String? {
+        storage[account]
+    }
+
+    @discardableResult
+    func saveSecret(_ value: String, account: String) -> Bool {
+        storage[account] = value
+        return true
+    }
+
+    func deleteSecret(account: String) {
+        storage.removeValue(forKey: account)
+    }
+}
+
+@MainActor
+final class RemoteVoiceTriggerTests: XCTestCase {
+    private var suiteName: String!
+    private var defaults: UserDefaults!
+    private var settings: AppSettings!
+    private var speech: MockSpeechRecognizer!
+    private var connection: ConnectionManager!
+    private var autoSend: AutoSendController!
+    private var viewModel: HomeViewModel!
+
+    private var sentTexts: [(id: String, content: String)] = []
+    private var sentVoiceAcks: [OutboundVoiceAck] = []
+
+    override func setUp() {
+        super.setUp()
+        suiteName = "cc.yuler.airvoice.voice.tests.\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+
+        settings = AppSettings(userDefaults: defaults)
+        settings.language = .en
+        settings.remoteVoiceTriggerEnabled = true
+        settings.hapticFeedbackEnabled = false
+
+        speech = MockSpeechRecognizer()
+        connection = ConnectionManager(
+            userDefaults: defaults,
+            tokenStore: InMemoryTokenStore(),
+            startWiFiMonitor: false
+        )
+        connection.state = .connected
+
+        sentTexts = []
+        sentVoiceAcks = []
+
+        connection.sendTextHandlerForTesting = { [weak self] id, content in
+            self?.sentTexts.append((id: id, content: content))
+            return true
+        }
+        connection.sendVoiceAckHandlerForTesting = { [weak self] ack in
+            self?.sentVoiceAcks.append(ack)
+            return true
+        }
+
+        autoSend = AutoSendController()
+        autoSend.autoSendDelay = 0.05
+        viewModel = HomeViewModel(settings: settings, speech: speech)
+        viewModel.wire(connection: connection, autoSend: autoSend)
+    }
+
+    override func tearDown() {
+        defaults.removePersistentDomain(forName: suiteName)
+        viewModel = nil
+        autoSend = nil
+        connection = nil
+        speech = nil
+        settings = nil
+        defaults = nil
+        suiteName = nil
+        super.tearDown()
+    }
+
+    func testDisabledSettingRepliesUnsupported() {
+        settings.remoteVoiceTriggerEnabled = false
+
+        viewModel.handleVoiceCommand(
+            VoiceCommand(id: "cmd-disabled", action: "toggle", ts: 1),
+            connection: connection,
+            autoSend: autoSend
+        )
+
+        XCTAssertFalse(viewModel.isVoiceListening)
+        XCTAssertEqual(speech.startCallCount, 0)
+        XCTAssertEqual(sentVoiceAcks.count, 1)
+        XCTAssertEqual(sentVoiceAcks.first?.id, "cmd-disabled")
+        XCTAssertEqual(sentVoiceAcks.first?.ok, false)
+        XCTAssertEqual(sentVoiceAcks.first?.code, VoiceAckErrorCode.unsupported.rawValue)
+    }
+
+    func testUnsupportedActionRepliesUnsupported() {
+        viewModel.handleVoiceCommand(
+            VoiceCommand(id: "cmd-bad-action", action: "hold", ts: 1),
+            connection: connection,
+            autoSend: autoSend
+        )
+
+        XCTAssertEqual(sentVoiceAcks.count, 1)
+        XCTAssertEqual(sentVoiceAcks.first?.ok, false)
+        XCTAssertEqual(sentVoiceAcks.first?.code, VoiceAckErrorCode.unsupported.rawValue)
+    }
+
+    func testBackgroundedAppRepliesAppNotInForeground() {
+        viewModel.handleScenePhaseChange(isActive: false)
+
+        viewModel.handleVoiceCommand(
+            VoiceCommand(id: "cmd-bg", action: "start", ts: 1),
+            connection: connection,
+            autoSend: autoSend
+        )
+
+        XCTAssertFalse(viewModel.isVoiceListening)
+        XCTAssertEqual(speech.startCallCount, 0)
+        XCTAssertEqual(sentVoiceAcks.count, 1)
+        XCTAssertEqual(sentVoiceAcks.first?.ok, false)
+        XCTAssertEqual(sentVoiceAcks.first?.code, VoiceAckErrorCode.appNotInForeground.rawValue)
+    }
+
+    func testPermissionDeniedRepliesPermissionDenied() {
+        speech.permissionStatus = .denied
+
+        viewModel.handleVoiceCommand(
+            VoiceCommand(id: "cmd-perm", action: "start", ts: 1),
+            connection: connection,
+            autoSend: autoSend
+        )
+
+        XCTAssertFalse(viewModel.isVoiceListening)
+        XCTAssertEqual(sentVoiceAcks.count, 1)
+        XCTAssertEqual(sentVoiceAcks.first?.ok, false)
+        XCTAssertEqual(sentVoiceAcks.first?.code, VoiceAckErrorCode.permissionDenied.rawValue)
+    }
+
+    func testSpeechUnavailableRepliesSpeechUnavailable() {
+        speech.recognizerAvailable = false
+
+        viewModel.handleVoiceCommand(
+            VoiceCommand(id: "cmd-unavail", action: "start", ts: 1),
+            connection: connection,
+            autoSend: autoSend
+        )
+
+        XCTAssertFalse(viewModel.isVoiceListening)
+        XCTAssertEqual(sentVoiceAcks.count, 1)
+        XCTAssertEqual(sentVoiceAcks.first?.ok, false)
+        XCTAssertEqual(sentVoiceAcks.first?.code, VoiceAckErrorCode.speechUnavailable.rawValue)
+    }
+
+    func testToggleStartStreamPartialsAndToggleStopSendsImmediately() {
+        settings.speechLocaleIdentifier = "zh-CN"
+
+        viewModel.handleVoiceCommand(
+            VoiceCommand(id: "cmd-1", action: "toggle", ts: 10),
+            connection: connection,
+            autoSend: autoSend
+        )
+
+        XCTAssertTrue(viewModel.isVoiceListening)
+        XCTAssertEqual(speech.startCallCount, 1)
+        XCTAssertEqual(speech.lastLocaleIdentifier, "zh-CN")
+        XCTAssertEqual(sentVoiceAcks.count, 1)
+        XCTAssertEqual(sentVoiceAcks[0].id, "cmd-1")
+        XCTAssertEqual(sentVoiceAcks[0].ok, true)
+        XCTAssertEqual(sentVoiceAcks[0].state, VoiceTriggerState.listening.rawValue)
+
+        speech.emitPartial("你好")
+        XCTAssertEqual(viewModel.text, "你好")
+        XCTAssertTrue(autoSend.countdownActive)
+
+        speech.finalTranscriptOnStop = "你好，世界。"
+        viewModel.handleVoiceCommand(
+            VoiceCommand(id: "cmd-2", action: "toggle", ts: 11),
+            connection: connection,
+            autoSend: autoSend
+        )
+
+        XCTAssertFalse(viewModel.isVoiceListening)
+        XCTAssertEqual(speech.stopCallCount, 1)
+        XCTAssertEqual(viewModel.text, "你好，世界。")
+        XCTAssertEqual(sentTexts.count, 1)
+        XCTAssertEqual(sentTexts[0].content, "你好，世界。")
+        XCTAssertEqual(sentVoiceAcks.count, 2)
+        XCTAssertEqual(sentVoiceAcks[1].id, "cmd-2")
+        XCTAssertEqual(sentVoiceAcks[1].ok, true)
+        XCTAssertEqual(sentVoiceAcks[1].state, VoiceTriggerState.stopped.rawValue)
+    }
+
+    func testStopWithEmptyTranscriptDoesNotSendText() {
+        viewModel.handleVoiceCommand(
+            VoiceCommand(id: "cmd-start", action: "start", ts: 1),
+            connection: connection,
+            autoSend: autoSend
+        )
+        XCTAssertTrue(viewModel.isVoiceListening)
+
+        speech.finalTranscriptOnStop = "   "
+        viewModel.handleVoiceCommand(
+            VoiceCommand(id: "cmd-stop", action: "stop", ts: 2),
+            connection: connection,
+            autoSend: autoSend
+        )
+
+        XCTAssertFalse(viewModel.isVoiceListening)
+        XCTAssertTrue(sentTexts.isEmpty)
+        XCTAssertEqual(sentVoiceAcks.last?.ok, true)
+        XCTAssertEqual(sentVoiceAcks.last?.state, VoiceTriggerState.stopped.rawValue)
+    }
+
+    func testAutoSendFiringWhileListeningStopsRecognitionAndResetsState() async throws {
+        autoSend.autoSendDelay = 0.05
+
+        viewModel.handleVoiceCommand(
+            VoiceCommand(id: "cmd-auto-1", action: "toggle", ts: 1),
+            connection: connection,
+            autoSend: autoSend
+        )
+        XCTAssertTrue(viewModel.isVoiceListening)
+
+        speech.emitPartial("hello from auto send")
+        XCTAssertEqual(viewModel.text, "hello from auto send")
+
+        try await Task.sleep(nanoseconds: 120_000_000)
+
+        XCTAssertEqual(sentTexts.count, 1)
+        XCTAssertEqual(sentTexts[0].content, "hello from auto send")
+        XCTAssertFalse(viewModel.isVoiceListening)
+        XCTAssertEqual(speech.cancelCallCount, 1)
+
+        // Next toggle starts fresh because state was reset to idle.
+        viewModel.handleVoiceCommand(
+            VoiceCommand(id: "cmd-auto-2", action: "toggle", ts: 2),
+            connection: connection,
+            autoSend: autoSend
+        )
+        XCTAssertTrue(viewModel.isVoiceListening)
+        XCTAssertEqual(speech.startCallCount, 2)
+        XCTAssertEqual(sentVoiceAcks.last?.state, VoiceTriggerState.listening.rawValue)
+    }
+
+    func testBackgroundingCancelsActiveDictation() {
+        viewModel.handleVoiceCommand(
+            VoiceCommand(id: "cmd-1", action: "start", ts: 1),
+            connection: connection,
+            autoSend: autoSend
+        )
+        XCTAssertTrue(viewModel.isVoiceListening)
+
+        viewModel.handleScenePhaseChange(isActive: false)
+        XCTAssertFalse(viewModel.isVoiceListening)
+        XCTAssertEqual(speech.cancelCallCount, 1)
+    }
+
+    func testInboundVoiceFrameDispatchesOverLANAndRelay() throws {
+        var received: [VoiceCommand] = []
+        connection.onVoiceCommand = { cmd in
+            received.append(cmd)
+        }
+
+        // LAN plaintext path
+        connection.activeTransport = .lan
+        connection.processIncomingText(#"{"type":"voice","id":"lan-1","action":"toggle","ts":1733060000}"#)
+        XCTAssertEqual(received.count, 1)
+        XCTAssertEqual(received[0], VoiceCommand(id: "lan-1", action: "toggle", ts: 1733060000))
+
+        // Relay E2E path (RelaySessionGuard requires a valid hello frame first)
+        let rawKey = Data((0..<32).map { UInt8($0) })
+        let base64Key = rawKey.base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        let keys = try RelayCrypto.deriveKeys(fromBase64: base64Key)
+        let hostSender = try RelaySender(key: keys.keyH2C, direction: .h2c, roomID: keys.roomID)
+        connection.relayGuard = try RelaySessionGuard(key: keys.keyH2C, direction: .h2c, roomID: keys.roomID)
+        connection.activeTransport = .relay(host: "relay.example.com")
+
+        let nowTs = Int64(Date().timeIntervalSince1970)
+        let helloPlaintext = Data("{\"type\":\"hello\",\"host\":\"test-mac\",\"os\":\"macos\",\"ts\":\(nowTs)}".utf8)
+        let helloEnvelope = try hostSender.seal(helloPlaintext)
+        let helloWire = try XCTUnwrap(String(data: try JSONEncoder().encode(helloEnvelope), encoding: .utf8))
+        connection.processIncomingText(helloWire)
+
+        let plaintext = Data("{\"type\":\"voice\",\"id\":\"relay-1\",\"action\":\"start\",\"ts\":\(nowTs)}".utf8)
+        let envelope = try hostSender.seal(plaintext)
+        let wireData = try JSONEncoder().encode(envelope)
+        let wireString = try XCTUnwrap(String(data: wireData, encoding: .utf8))
+
+        connection.processIncomingText(wireString)
+        XCTAssertEqual(received.count, 2)
+        if received.count >= 2 {
+            XCTAssertEqual(received[1], VoiceCommand(id: "relay-1", action: "start", ts: nowTs))
+        }
+    }
+}

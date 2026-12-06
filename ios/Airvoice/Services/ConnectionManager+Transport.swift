@@ -167,6 +167,15 @@ extension ConnectionManager {
         return OutboundHello(device: device, app: appVersion)
     }
 
+    @discardableResult
+    func sendVoiceAck(_ ack: OutboundVoiceAck) -> Bool {
+        if let handler = sendVoiceAckHandlerForTesting {
+            guard state == .connected else { return false }
+            return handler(ack)
+        }
+        return sendEncryptedOrPlaintext(ack)
+    }
+
     func sendFrame(_ text: String, on task: URLSessionWebSocketTask, errorPrefix: String) {
         task.send(.string(text)) { [weak self] error in
             if let error {
@@ -292,6 +301,10 @@ extension ConnectionManager {
         case "ack":
             if let id = msg.id {
                 onAck?(id, msg.ok ?? false, msg.code, msg.message)
+            }
+        case "voice":
+            if let id = msg.id, let action = msg.action {
+                onVoiceCommand?(VoiceCommand(id: id, action: action, ts: msg.ts))
             }
         case "pong":
             break
