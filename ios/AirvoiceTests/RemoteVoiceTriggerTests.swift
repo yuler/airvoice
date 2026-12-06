@@ -8,6 +8,7 @@ private final class MockSpeechRecognizer: SpeechRecognizing {
     var recognizerAvailable = true
     var startError: Error?
     var finalTranscriptOnStop: String?
+    var shouldDeferStopCompletion = false
 
     private(set) var startCallCount = 0
     private(set) var lastLocaleIdentifier: String?
@@ -40,12 +41,24 @@ private final class MockSpeechRecognizer: SpeechRecognizing {
         isListening = true
     }
 
+    private var pendingStopCompletion: ((String?) -> Void)?
+
     func stop(completion: @escaping (String?) -> Void) {
         stopCallCount += 1
         isListening = false
         onPartialResult = nil
         onError = nil
-        completion(finalTranscriptOnStop)
+        if shouldDeferStopCompletion {
+            pendingStopCompletion = completion
+        } else {
+            completion(finalTranscriptOnStop)
+        }
+    }
+
+    func completePendingStop() {
+        let completion = pendingStopCompletion
+        pendingStopCompletion = nil
+        completion?(finalTranscriptOnStop)
     }
 
     func cancel() {
@@ -271,6 +284,93 @@ final class RemoteVoiceTriggerTests: XCTestCase {
         XCTAssertEqual(sentVoiceAcks[1].id, "cmd-2")
         XCTAssertEqual(sentVoiceAcks[1].ok, true)
         XCTAssertEqual(sentVoiceAcks[1].state, VoiceTriggerState.stopped.rawValue)
+    }
+
+    func testStopCancelsAutoSendCountdownBeforeSpeechFlush() async throws {
+        autoSend.autoSendDelay = 0.05
+
+        viewModel.handleVoiceCommand(
+            VoiceCommand(id: "cmd-start", action: "start", ts: 1),
+            connection: connection,
+            autoSend: autoSend
+        )
+        speech.emitPartial("hello from voice")
+        XCTAssertEqual(viewModel.text, "hello from voice")
+        XCTAssertTrue(autoSend.countdownActive)
+
+        speech.shouldDeferStopCompletion = true
+        speech.finalTranscriptOnStop = "hello from voice"
+        viewModel.handleVoiceCommand(
+            VoiceCommand(id: "cmd-stop", action: "stop", ts: 2),
+            connection: connection,
+            autoSend: autoSend
+        )
+
+        XCTAssertFalse(autoSend.countdownActive)
+        XCTAssertEqual(speech.stopCallCount, 1)
+        XCTAssertTrue(sentTexts.isEmpty)
+        XCTAssertTrue(sentVoiceAcks.filter { $0.id == "cmd-stop" }.isEmpty)
+
+        // Cancelled countdown must not fire during the speech-flush window.
+        try await Task.sleep(nanoseconds: 120_000_000)
+        XCTAssertTrue(sentTexts.isEmpty)
+
+        speech.completePendingStop()
+        XCTAssertEqual(sentTexts.count, 1)
+        XCTAssertEqual(sentTexts[0].content, "hello from voice")
+        XCTAssertEqual(sentVoiceAcks.last?.id, "cmd-stop")
+        XCTAssertEqual(sentVoiceAcks.last?.ok, true)
+        XCTAssertEqual(sentVoiceAcks.last?.state, VoiceTriggerState.stopped.rawValue)
+    }
+
+    func testStopDoesNotResendTextAlreadyAcked() {
+        viewModel.handleVoiceCommand(
+            VoiceCommand(id: "cmd-start", action: "start", ts: 1),
+            connection: connection,
+            autoSend: autoSend
+        )
+        speech.emitPartial("already sent")
+        autoSend.markAcked("already sent")
+
+        speech.finalTranscriptOnStop = "already sent"
+        viewModel.handleVoiceCommand(
+            VoiceCommand(id: "cmd-stop", action: "stop", ts: 2),
+            connection: connection,
+            autoSend: autoSend
+        )
+
+        XCTAssertTrue(sentTexts.isEmpty)
+        XCTAssertEqual(sentVoiceAcks.last?.id, "cmd-stop")
+        XCTAssertEqual(sentVoiceAcks.last?.ok, true)
+        XCTAssertEqual(sentVoiceAcks.last?.state, VoiceTriggerState.stopped.rawValue)
+    }
+
+    func testLocalStopCancelsCountdownAndDoesNotResendAckedText() async throws {
+        autoSend.autoSendDelay = 0.05
+
+        viewModel.handleVoiceCommand(
+            VoiceCommand(id: "cmd-start", action: "start", ts: 1),
+            connection: connection,
+            autoSend: autoSend
+        )
+        speech.emitPartial("local stop text")
+        XCTAssertTrue(autoSend.countdownActive)
+        autoSend.markAcked("local stop text")
+
+        speech.shouldDeferStopCompletion = true
+        speech.finalTranscriptOnStop = "local stop text"
+        viewModel.stopVoiceDictationLocally(autoSend: autoSend)
+
+        XCTAssertFalse(autoSend.countdownActive)
+        XCTAssertEqual(speech.stopCallCount, 1)
+        XCTAssertTrue(sentTexts.isEmpty)
+
+        try await Task.sleep(nanoseconds: 120_000_000)
+        XCTAssertTrue(sentTexts.isEmpty)
+
+        speech.completePendingStop()
+        XCTAssertTrue(sentTexts.isEmpty)
+        XCTAssertFalse(viewModel.isVoiceListening)
     }
 
     func testStopWithEmptyTranscriptDoesNotSendText() {

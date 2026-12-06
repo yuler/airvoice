@@ -48,6 +48,7 @@ extension HomeViewModel {
 
     func stopVoiceDictationLocally(autoSend: AutoSendController) {
         guard isVoiceListening else { return }
+        autoSend.cancelCountdown()
         isVoiceListening = false
         let base = dictationBaseText
         dictationBaseText = ""
@@ -58,7 +59,7 @@ extension HomeViewModel {
                 self.text = Self.combineDictationText(base: base, transcript: finalTranscript)
             }
             if !self.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                autoSend?.sendNow(self.text, force: true)
+                autoSend?.sendNow(self.text)
             }
         }
     }
@@ -182,6 +183,7 @@ extension HomeViewModel {
             return
         }
 
+        autoSend.cancelCountdown()
         isVoiceListening = false
         let base = dictationBaseText
         dictationBaseText = ""
@@ -192,7 +194,7 @@ extension HomeViewModel {
                 self.text = Self.combineDictationText(base: base, transcript: finalTranscript)
             }
             if !self.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                autoSend?.sendNow(self.text, force: true)
+                autoSend?.sendNow(self.text)
             }
             connection?.sendVoiceAck(.success(id: commandId, state: .stopped))
         }

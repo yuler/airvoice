@@ -127,6 +127,18 @@ final class AutoSendControllerTests: XCTestCase {
         XCTAssertEqual(sentTexts.first?.1, .manual)
     }
 
+    func testSendNowWithoutForceRespectsLastAcked() {
+        XCTAssertTrue(controller.sendNow("duplicate"))
+        controller.markAcked("duplicate")
+        XCTAssertEqual(sentTexts.count, 1)
+
+        XCTAssertFalse(controller.sendNow("duplicate"))
+        XCTAssertEqual(sentTexts.count, 1)
+
+        XCTAssertTrue(controller.sendNow("duplicate", force: true))
+        XCTAssertEqual(sentTexts.count, 2)
+    }
+
     func testAutoSendDisabledSkipsCountdownAndDebounce() async {
         controller.autoSendDelay = 0.2
         controller.setAutoSendEnabled(false)
