@@ -1,6 +1,7 @@
 package cc.yuler.airvoice.services
 
 import cc.yuler.airvoice.models.ProtocolMessage
+import cc.yuler.airvoice.models.VoicePoint
 import cc.yuler.airvoice.ui.i18n.AppStrings
 import cc.yuler.airvoice.ui.i18n.remoteVoice
 import kotlinx.coroutines.CoroutineScope
@@ -21,6 +22,7 @@ object RemoteVoiceError {
     const val APP_NOT_IN_FOREGROUND = "app_not_in_foreground"
     const val ACCESSIBILITY_DISABLED = "accessibility_disabled"
     const val NOT_CALIBRATED = "not_calibrated"
+    const val KEYBOARD_NOT_VISIBLE = "keyboard_not_visible"
     const val UNSUPPORTED = "unsupported"
 }
 
@@ -33,12 +35,15 @@ class RemoteVoiceController(
     private val isAppInForeground: () -> Boolean,
     private val isImeVisible: () -> Boolean,
     private val requestEditorFocusAndKeyboard: () -> Unit,
+    private val getEditorTapPoint: () -> VoicePoint? = { null },
     private val getEditorText: () -> String,
     private val sendEditorTextImmediately: (String) -> Unit,
     private val onHapticFeedback: () -> Unit,
     private val stringsProvider: () -> AppStrings,
     private val nowEpochSeconds: () -> Long = { System.currentTimeMillis() / 1000L },
     private val keyboardWaitTimeoutMs: Long = DEFAULT_KEYBOARD_WAIT_TIMEOUT_MS,
+    private val keyboardFallbackWaitTimeoutMs: Long = DEFAULT_KEYBOARD_FALLBACK_WAIT_TIMEOUT_MS,
+    private val keyboardSettleDelayMs: Long = DEFAULT_KEYBOARD_SETTLE_DELAY_MS,
     private val stopFlushDelayMs: Long = DEFAULT_STOP_FLUSH_DELAY_MS
 ) {
     private val mutex = Mutex()
@@ -128,8 +133,33 @@ class RemoteVoiceController(
             return
         }
 
-        requestEditorFocusAndKeyboard()
-        waitForKeyboardIfNeeded()
+        if (!isImeVisible()) {
+            requestEditorFocusAndKeyboard()
+            waitForKeyboard(keyboardWaitTimeoutMs)
+
+            if (!isImeVisible()) {
+                val editorPoint = getEditorTapPoint()
+                if (editorPoint != null && tapDispatcher.tap(editorPoint.xRatio, editorPoint.yRatio)) {
+                    waitForKeyboard(keyboardFallbackWaitTimeoutMs)
+                }
+            }
+
+            if (!isImeVisible()) {
+                sendAck(
+                    ProtocolMessage.voiceAckError(
+                        id = id,
+                        code = RemoteVoiceError.KEYBOARD_NOT_VISIBLE,
+                        message = voiceStrings.errKeyboardNotVisible,
+                        ts = nowEpochSeconds()
+                    )
+                )
+                return
+            }
+
+            if (keyboardSettleDelayMs > 0L) {
+                delay(keyboardSettleDelayMs)
+            }
+        }
 
         val tapped = tapDispatcher.tap(entry.start.xRatio, entry.start.yRatio)
         if (!tapped) {
@@ -241,11 +271,11 @@ class RemoteVoiceController(
         )
     }
 
-    private suspend fun waitForKeyboardIfNeeded() {
-        if (isImeVisible() || keyboardWaitTimeoutMs <= 0L) return
+    private suspend fun waitForKeyboard(timeoutMs: Long) {
+        if (isImeVisible() || timeoutMs <= 0L) return
         var elapsed = 0L
-        while (!isImeVisible() && elapsed < keyboardWaitTimeoutMs) {
-            val step = minOf(KEYBOARD_POLL_INTERVAL_MS, keyboardWaitTimeoutMs - elapsed)
+        while (!isImeVisible() && elapsed < timeoutMs) {
+            val step = minOf(KEYBOARD_POLL_INTERVAL_MS, timeoutMs - elapsed)
             delay(step)
             elapsed += step
         }
@@ -268,6 +298,8 @@ class RemoteVoiceController(
         const val STATE_LISTENING = "listening"
         const val STATE_STOPPED = "stopped"
         const val DEFAULT_KEYBOARD_WAIT_TIMEOUT_MS = 250L
+        const val DEFAULT_KEYBOARD_FALLBACK_WAIT_TIMEOUT_MS = 500L
+        const val DEFAULT_KEYBOARD_SETTLE_DELAY_MS = 100L
         const val DEFAULT_STOP_FLUSH_DELAY_MS = 300L
         private const val KEYBOARD_POLL_INTERVAL_MS = 25L
     }

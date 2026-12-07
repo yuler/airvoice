@@ -43,6 +43,8 @@ class RemoteVoiceControllerTest {
 
     private var inForeground = true
     private var imeVisible = true
+    private var programmaticShowsIme = true
+    private var editorTapPoint: VoicePoint? = VoicePoint(0.5f, 0.3f)
     private var editorText = ""
     private var focusRequests = 0
     private var hapticCount = 0
@@ -61,6 +63,8 @@ class RemoteVoiceControllerTest {
         scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
         inForeground = true
         imeVisible = true
+        programmaticShowsIme = true
+        editorTapPoint = VoicePoint(0.5f, 0.3f)
         editorText = ""
         focusRequests = 0
         hapticCount = 0
@@ -75,6 +79,8 @@ class RemoteVoiceControllerTest {
 
     private fun createController(
         keyboardWaitTimeoutMs: Long = 50L,
+        keyboardFallbackWaitTimeoutMs: Long = 50L,
+        keyboardSettleDelayMs: Long = 0L,
         stopFlushDelayMs: Long = 10L
     ): RemoteVoiceController = RemoteVoiceController(
         scope = scope,
@@ -91,14 +97,19 @@ class RemoteVoiceControllerTest {
         isImeVisible = { imeVisible },
         requestEditorFocusAndKeyboard = {
             focusRequests += 1
-            imeVisible = true
+            if (programmaticShowsIme) {
+                imeVisible = true
+            }
         },
+        getEditorTapPoint = { editorTapPoint },
         getEditorText = { editorText },
         sendEditorTextImmediately = { sentTexts.add(it) },
         onHapticFeedback = { hapticCount += 1 },
         stringsProvider = { EnStrings },
         nowEpochSeconds = { 1733060000L },
         keyboardWaitTimeoutMs = keyboardWaitTimeoutMs,
+        keyboardFallbackWaitTimeoutMs = keyboardFallbackWaitTimeoutMs,
+        keyboardSettleDelayMs = keyboardSettleDelayMs,
         stopFlushDelayMs = stopFlushDelayMs
     )
 
@@ -241,5 +252,70 @@ class RemoteVoiceControllerTest {
         assertEquals(1, tapDispatcher.taps.size)
         assertEquals("listening", sentAcks.last().state)
         assertFalse(sentAcks.any { it.ok == false })
+    }
+
+    @Test
+    fun fallsBackToAccessibilityTapOnEditorWhenProgrammaticKeyboardFails() = runBlocking {
+        imeVisible = false
+        programmaticShowsIme = false
+        store.saveStart(defaultKey, VoicePoint(0.5f, 0.88f))
+
+        val fallbackDispatcher = object : TapDispatcher {
+            override val isAvailable: Boolean = true
+            val taps = mutableListOf<Pair<Float, Float>>()
+            override suspend fun tap(xRatio: Float, yRatio: Float): Boolean {
+                taps.add(xRatio to yRatio)
+                if (xRatio == 0.5f && yRatio == 0.3f) {
+                    imeVisible = true
+                }
+                return true
+            }
+        }
+        val controller = RemoteVoiceController(
+            scope = scope,
+            calibrationStore = store,
+            imeInfoProvider = object : ImeInfoProvider {
+                override fun currentKey(): VoiceCalibrationKey = defaultKey
+            },
+            tapDispatcher = fallbackDispatcher,
+            sendAck = { sentAcks.add(it); true },
+            isAppInForeground = { true },
+            isImeVisible = { imeVisible },
+            requestEditorFocusAndKeyboard = { focusRequests += 1 },
+            getEditorTapPoint = { VoicePoint(0.5f, 0.3f) },
+            getEditorText = { editorText },
+            sendEditorTextImmediately = { sentTexts.add(it) },
+            onHapticFeedback = { hapticCount += 1 },
+            stringsProvider = { EnStrings },
+            nowEpochSeconds = { 1733060000L },
+            keyboardWaitTimeoutMs = 25L,
+            keyboardFallbackWaitTimeoutMs = 50L,
+            keyboardSettleDelayMs = 0L,
+            stopFlushDelayMs = 10L
+        )
+
+        controller.processVoiceCommand("cmd-1", "toggle")
+
+        assertEquals(1, focusRequests)
+        assertEquals(listOf(0.5f to 0.3f, 0.5f to 0.88f), fallbackDispatcher.taps)
+        assertEquals(RemoteVoiceState.LISTENING, controller.state.value)
+        assertEquals(true, sentAcks.last().ok)
+        assertEquals("listening", sentAcks.last().state)
+    }
+
+    @Test
+    fun returnsKeyboardNotVisibleErrorInsteadOfBlindTappingWhenKeyboardNeverOpens() = runBlocking {
+        imeVisible = false
+        programmaticShowsIme = false
+        store.saveStart(defaultKey, VoicePoint(0.5f, 0.88f))
+        val controller = createController(keyboardWaitTimeoutMs = 25L, keyboardFallbackWaitTimeoutMs = 25L)
+
+        controller.processVoiceCommand("cmd-1", "toggle")
+
+        // Only the fallback editor tap should occur; voice button must NOT be tapped blindly.
+        assertEquals(listOf(0.5f to 0.3f), tapDispatcher.taps)
+        assertEquals(RemoteVoiceState.IDLE, controller.state.value)
+        assertEquals(false, sentAcks.last().ok)
+        assertEquals(RemoteVoiceError.KEYBOARD_NOT_VISIBLE, sentAcks.last().code)
     }
 }

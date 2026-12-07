@@ -7,6 +7,7 @@ data class RemoteVoiceStrings(
     val statusDisabled: String,
     val openAccessibilitySettings: String,
     val restrictedSettingsHint: String,
+    val legacyAccessibilityHint: String,
     val openAppInfo: String,
     val calibrationStatusLabel: String,
     val statusCalibrated: String,
@@ -17,6 +18,7 @@ data class RemoteVoiceStrings(
     val clearCalibrationAction: String,
     val overlayPromptStart: String,
     val overlayPromptStop: String,
+    val calibrationWaitKeyboardPrompt: String,
     val overlayCancel: String,
     val listeningBadge: String,
     val toastEnableAccessibilityFirst: String,
@@ -26,6 +28,7 @@ data class RemoteVoiceStrings(
     val errNotInForeground: String,
     val errAccessibilityDisabled: String,
     val errNotCalibrated: String,
+    val errKeyboardNotVisible: String,
     val errUnsupported: String
 )
 
@@ -36,6 +39,7 @@ val ZhRemoteVoiceStrings = RemoteVoiceStrings(
     statusDisabled = "未开启",
     openAccessibilitySettings = "打开无障碍设置",
     restrictedSettingsHint = "Android 13+ 侧载安装若无法开启，请先前往「应用信息 → 右上角菜单 → 允许受限设置」。",
+    legacyAccessibilityHint = "打开后请在「已下载的应用 / 已安装的服务」中找到 Airvoice 并开启。",
     openAppInfo = "打开应用信息",
     calibrationStatusLabel = "当前输入法校准",
     statusCalibrated = "已校准",
@@ -46,6 +50,7 @@ val ZhRemoteVoiceStrings = RemoteVoiceStrings(
     clearCalibrationAction = "清除当前校准",
     overlayPromptStart = "点击键盘上的「语音」按钮一次以校准",
     overlayPromptStop = "点击键盘上的「停止」按钮一次以校准",
+    calibrationWaitKeyboardPrompt = "请先点击下方输入框拉起键盘，随后将开始校准",
     overlayCancel = "取消",
     listeningBadge = "远程语音中...",
     toastEnableAccessibilityFirst = "请先在系统设置中开启 Airvoice 无障碍服务",
@@ -55,6 +60,7 @@ val ZhRemoteVoiceStrings = RemoteVoiceStrings(
     errNotInForeground = "请先在手机前台打开 Airvoice",
     errAccessibilityDisabled = "请先在手机上开启 Airvoice 无障碍服务",
     errNotCalibrated = "请先在手机设置中校准输入法语音按钮",
+    errKeyboardNotVisible = "请先在手机上拉起输入法键盘",
     errUnsupported = "不支持的语音触发指令"
 )
 
@@ -65,6 +71,7 @@ val EnRemoteVoiceStrings = RemoteVoiceStrings(
     statusDisabled = "Disabled",
     openAccessibilitySettings = "Open Accessibility Settings",
     restrictedSettingsHint = "Android 13+ sideloaded APK? Open App Info → ⋮ → Allow restricted settings first.",
+    legacyAccessibilityHint = "Open Installed / Downloaded services and enable Airvoice.",
     openAppInfo = "Open App Info",
     calibrationStatusLabel = "Current keyboard calibration",
     statusCalibrated = "Calibrated",
@@ -75,6 +82,7 @@ val EnRemoteVoiceStrings = RemoteVoiceStrings(
     clearCalibrationAction = "Clear Calibration",
     overlayPromptStart = "Tap your keyboard's voice button once",
     overlayPromptStop = "Tap your keyboard's stop button once",
+    calibrationWaitKeyboardPrompt = "Tap the text box below to open your keyboard first",
     overlayCancel = "Cancel",
     listeningBadge = "Remote voice listening...",
     toastEnableAccessibilityFirst = "Enable Airvoice Accessibility Service first",
@@ -84,6 +92,7 @@ val EnRemoteVoiceStrings = RemoteVoiceStrings(
     errNotInForeground = "Open Airvoice on your phone first",
     errAccessibilityDisabled = "Enable Airvoice Accessibility Service on your phone",
     errNotCalibrated = "Calibrate your keyboard's voice button in Settings",
+    errKeyboardNotVisible = "Open your keyboard in Airvoice first",
     errUnsupported = "Unsupported voice action"
 )
 
