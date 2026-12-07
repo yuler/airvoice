@@ -141,6 +141,9 @@ fun HomeScreen(
             isWindowFocused = isWindowFocused
         )
         if (transition.shouldClearFocus) {
+            // Pause and overlay-driven focus clears dismiss the IME without a user
+            // "done" gesture; suppress Auto-Send the same way chrome buttons do.
+            suppressNextImeSend = true
             focusManager.clearFocus(force = true)
             if (isOverlayOpen) {
                 keyboardController?.hide()
@@ -179,11 +182,15 @@ fun HomeScreen(
             .collect { isImeVisible ->
                 viewModel.setImeVisible(isImeVisible)
                 if (prevImeVisible && !isImeVisible) {
-                    if (suppressNextImeSend || currentIsOverlayOpen) {
-                        suppressNextImeSend = false
-                    } else {
+                    if (shouldSendDraftOnImeHide(
+                            suppressNextImeSend = suppressNextImeSend,
+                            isOverlayOpen = currentIsOverlayOpen,
+                            isResumed = currentIsResumed
+                        )
+                    ) {
                         viewModel.triggerImmediateSend()
                     }
+                    suppressNextImeSend = false
                 } else if (isImeVisible) {
                     suppressNextImeSend = false
                 }
