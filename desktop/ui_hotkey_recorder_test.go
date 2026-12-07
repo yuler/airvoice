@@ -380,3 +380,54 @@ func TestToggleRelayWhileRecordingResumesHotkey(t *testing.T) {
 		t.Fatalf("VoiceHotkey = %q, want Alt+Space", got)
 	}
 }
+
+func TestPersistFormWhileRecordingResumesHotkey(t *testing.T) {
+	origSupported := isVoiceHotkeySupported
+	isVoiceHotkeySupported = func() bool { return true }
+	t.Cleanup(func() { isVoiceHotkeySupported = origSupported })
+
+	app := newTestApp(t)
+	backend := &fakeHotkeyBackend{}
+	app.voiceHotkey = newVoiceHotkeyManager(backend)
+	if err := app.voiceHotkey.Apply("Alt+Space", app.onVoiceHotkeyPressed); err != nil {
+		t.Fatalf("initial Apply: %v", err)
+	}
+	s := app.GetSettings()
+	s.VoiceHotkey = "Alt+Space"
+	if err := app.SaveSettings(s); err != nil {
+		t.Fatalf("initial SaveSettings: %v", err)
+	}
+
+	v := NewDesktopView(app, "0.7.0")
+	v.mu.Lock()
+	v.showSettings = true
+	v.lang = "en-US"
+	v.mu.Unlock()
+
+	v.startHotkeyRecording()
+	if !v.hotkeyRecording {
+		t.Fatal("expected hotkeyRecording=true")
+	}
+	if backend.registered["Alt+Space"] {
+		t.Fatal("expected active hotkey suspended while recording")
+	}
+
+	// Language (and other in-Settings persist paths) must abort recording and
+	// leave the global hotkey registered, not leave UI capturing while live.
+	v.applyLanguage("zh-CN")
+	if v.hotkeyRecording {
+		t.Fatal("expected recording to stop after applyLanguage persistForm")
+	}
+	if v.hotkeyRecordErr != "" {
+		t.Fatalf("expected record error cleared, got %q", v.hotkeyRecordErr)
+	}
+	if !backend.registered["Alt+Space"] {
+		t.Fatal("expected Alt+Space to be re-registered after persistForm")
+	}
+	if got := app.GetSettings().VoiceHotkey; got != "Alt+Space" {
+		t.Fatalf("VoiceHotkey = %q, want Alt+Space", got)
+	}
+	if got := app.GetSettings().Language; got != "zh-CN" {
+		t.Fatalf("Language = %q, want zh-CN", got)
+	}
+}

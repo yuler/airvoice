@@ -154,6 +154,12 @@ func (v *DesktopView) applyTheme(theme string) {
 }
 
 func (v *DesktopView) persistForm() {
+	// Mid-recording Settings mutations (language/theme/autostart/text commits)
+	// reach SaveSettings → Apply, which clears suspended and re-registers the
+	// global hotkey. Abort recording first so the UI matches and Resume is
+	// safe if Apply is skipped on an early return. Double-resume is a no-op.
+	v.cancelHotkeyRecording()
+
 	cur := v.app.GetSettings()
 	port, err := strconv.Atoi(strings.TrimSpace(v.formPort))
 	portErr := ""
