@@ -178,6 +178,8 @@ func main() {
 				mygo.Dialog.Error("Airvoice Server Error", startErr.Error())
 			}
 		}()
+
+		go syncInstalledCLIForDesktop(appCtx, appVersion, app.emitLog)
 	})
 
 	mygo.App.OnWillQuit(func(e *mygo.QuitEvent) {
