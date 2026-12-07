@@ -11,12 +11,17 @@ type hotkeyBackend interface {
 	Unregister(accelerator string)
 }
 
+// isVoiceHotkeySupported is a package-level hook so tests can simulate
+// Wayland vs X11/macOS/Windows environments deterministically.
+var isVoiceHotkeySupported = voiceHotkeySupported
+
 // VoiceHotkeyManager manages registration of the single optional global
 // shortcut for triggering mobile voice input.
 type VoiceHotkeyManager struct {
-	mu      sync.Mutex
-	backend hotkeyBackend
-	active  string
+	mu        sync.Mutex
+	backend   hotkeyBackend
+	active    string
+	suspended bool
 }
 
 func newVoiceHotkeyManager(backend hotkeyBackend) *VoiceHotkeyManager {
@@ -37,19 +42,24 @@ func (m *VoiceHotkeyManager) Apply(shortcut string, onTrigger func()) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	if !voiceHotkeySupported() && m.backend == nil {
+	if !isVoiceHotkeySupported() && m.backend == nil {
 		m.active = ""
+		m.suspended = false
 		return nil
 	}
-	if m.active == norm {
+	if m.active == norm && !m.suspended {
 		return nil
 	}
 
 	prev := m.active
-	if prev != "" && m.backend != nil {
+	wasSuspended := m.suspended
+	m.suspended = false
+
+	if prev != "" && !wasSuspended && m.backend != nil {
 		m.backend.Unregister(prev)
-		m.active = ""
 	}
+	m.active = ""
+
 	if norm == "" || m.backend == nil {
 		return nil
 	}
@@ -65,14 +75,43 @@ func (m *VoiceHotkeyManager) Apply(shortcut string, onTrigger func()) error {
 	return nil
 }
 
+// Suspend temporarily unregisters the active global hotkey without forgetting
+// it, so an in-app hotkey recorder can capture the same combo without firing it.
+func (m *VoiceHotkeyManager) Suspend() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.suspended || m.active == "" || m.backend == nil {
+		return
+	}
+	m.backend.Unregister(m.active)
+	m.suspended = true
+}
+
+// Resume re-registers a suspended global hotkey.
+func (m *VoiceHotkeyManager) Resume(onTrigger func()) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.suspended {
+		return
+	}
+	m.suspended = false
+	if m.active == "" || m.backend == nil {
+		return
+	}
+	if err := m.backend.Register(m.active, onTrigger); err != nil {
+		m.active = ""
+	}
+}
+
 // Clear unregisters any active global hotkey.
 func (m *VoiceHotkeyManager) Clear() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.active != "" && m.backend != nil {
+	if m.active != "" && !m.suspended && m.backend != nil {
 		m.backend.Unregister(m.active)
 	}
 	m.active = ""
+	m.suspended = false
 }
 
 // Current returns the currently registered canonical hotkey, or "".

@@ -2,10 +2,26 @@
 
 package main
 
-import "github.com/egoist/mygo"
+import (
+	"os"
+	"runtime"
+	"strings"
+
+	"github.com/egoist/mygo"
+)
+
+func isLinuxWaylandEnv(goos string, getenv func(string) string) bool {
+	if goos != "linux" {
+		return false
+	}
+	if strings.EqualFold(strings.TrimSpace(getenv("XDG_SESSION_TYPE")), "wayland") {
+		return true
+	}
+	return strings.TrimSpace(getenv("WAYLAND_DISPLAY")) != ""
+}
 
 func voiceHotkeySupported() bool {
-	return true
+	return !isLinuxWaylandEnv(runtime.GOOS, os.Getenv)
 }
 
 type mygoHotkeyBackend struct{}

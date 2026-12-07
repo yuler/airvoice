@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -57,11 +56,12 @@ type DesktopView struct {
 	formVoiceDevice    string
 	formAutoStart      bool
 	formErr            string
-	portFocused        bool
-	relayFocused       bool
-	authFocused        bool
-	voiceHotkeyFocused bool
-	access             accessibilityState
+	portFocused     bool
+	relayFocused    bool
+	authFocused     bool
+	hotkeyRecording bool
+	hotkeyRecordErr string
+	access          accessibilityState
 }
 
 func NewDesktopView(app *App, version string) *DesktopView {
@@ -92,8 +92,10 @@ func (v *DesktopView) syncFormFromSettings(s Settings) {
 	v.formPort = strconv.Itoa(s.Port)
 	v.formRelayURL = s.RelayURL
 	v.formRelayAuth = s.RelayAuthKey
-	v.formVoiceHotkey = FormatVoiceHotkeyDisplay(s.VoiceHotkey, runtime.GOOS)
+	v.formVoiceHotkey = s.VoiceHotkey
 	v.formVoiceDevice = strings.TrimSpace(s.VoiceDevice)
+	v.hotkeyRecording = false
+	v.hotkeyRecordErr = ""
 	v.formAutoStart = s.AutoStart
 	v.formErr = ""
 	v.langIdx = langIndex(v.lang)
