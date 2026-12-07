@@ -30,16 +30,37 @@ func TestParseCLIVersionOutput(t *testing.T) {
 }
 
 func TestSyncInstalledCLI_SkipsNonReleaseDesktopVersion(t *testing.T) {
+	tmpHome := t.TempDir()
+	cliPath := filepath.Join(tmpHome, ".local", "bin", "airvoice")
+	if err := os.MkdirAll(filepath.Dir(cliPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cliPath, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
 	called := false
 	for _, ver := range []string{"", "0.0.0", "dev", "invalid"} {
 		res := syncInstalledCLI(context.Background(), ver, cliSyncDeps{
+			goos:     "linux",
+			homeDir:  func() (string, error) { return tmpHome, nil },
+			selfPath: func() (string, error) { return "/opt/Airvoice.AppImage", nil },
+			lookPath: func(string) (string, error) { return cliPath, nil },
+			stat:     os.Stat,
+			readVersion: func(context.Context, string) (string, error) {
+				return "airvoice 0.6.13\n", nil
+			},
 			runUpgrade: func(context.Context, upgrade.Options) error {
 				called = true
+				t.Fatal("runUpgrade should not be called for non-release desktop versions")
 				return nil
 			},
 		})
 		if res.Status != cliSyncSkipped {
 			t.Fatalf("version %q: status = %q, want %q", ver, res.Status, cliSyncSkipped)
+		}
+		if res.Reason != "non-release desktop version" {
+			t.Fatalf("version %q: reason = %q, want %q", ver, res.Reason, "non-release desktop version")
 		}
 	}
 	if called {
