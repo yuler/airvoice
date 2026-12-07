@@ -318,4 +318,71 @@ class RemoteVoiceControllerTest {
         assertEquals(false, sentAcks.last().ok)
         assertEquals(RemoteVoiceError.KEYBOARD_NOT_VISIBLE, sentAcks.last().code)
     }
+
+    @Test
+    fun stopListeningLocallyWhileListeningTapsStopAndFlushesText() = runBlocking {
+        store.saveStart(defaultKey, VoicePoint(0.5f, 0.88f))
+        store.saveStop(defaultKey, VoicePoint(0.82f, 0.91f))
+        val controller = createController()
+
+        controller.processVoiceCommand("cmd-start", "start")
+        assertEquals(RemoteVoiceState.LISTENING, controller.state.value)
+        assertEquals(listOf(0.5f to 0.88f), tapDispatcher.taps)
+        sentAcks.clear()
+
+        editorText = "dictated while listening"
+        controller.stopListeningLocallySuspended()
+
+        assertEquals(RemoteVoiceState.IDLE, controller.state.value)
+        assertEquals(listOf(0.5f to 0.88f, 0.82f to 0.91f), tapDispatcher.taps)
+        assertEquals(listOf("dictated while listening"), sentTexts)
+        assertEquals(2, hapticCount)
+        // Local disable must not send a host ack.
+        assertTrue(sentAcks.isEmpty())
+    }
+
+    @Test
+    fun stopListeningLocallyWhenIdleIsNoOp() = runBlocking {
+        store.saveStart(defaultKey, VoicePoint(0.5f, 0.88f))
+        val controller = createController()
+
+        controller.stopListeningLocallySuspended()
+
+        assertEquals(RemoteVoiceState.IDLE, controller.state.value)
+        assertTrue(tapDispatcher.taps.isEmpty())
+        assertTrue(sentTexts.isEmpty())
+        assertEquals(0, hapticCount)
+        assertTrue(sentAcks.isEmpty())
+    }
+
+    @Test
+    fun rejectsStartWhenRemoteVoiceTriggerDisabled() = runBlocking {
+        store.saveStart(defaultKey, VoicePoint(0.5f, 0.88f))
+        val controller = RemoteVoiceController(
+            scope = scope,
+            calibrationStore = store,
+            imeInfoProvider = object : ImeInfoProvider {
+                override fun currentKey(): VoiceCalibrationKey = defaultKey
+            },
+            tapDispatcher = tapDispatcher,
+            sendAck = { sentAcks.add(it); true },
+            isAppInForeground = { true },
+            isImeVisible = { true },
+            requestEditorFocusAndKeyboard = { focusRequests += 1 },
+            getEditorTapPoint = { VoicePoint(0.5f, 0.3f) },
+            getEditorText = { editorText },
+            sendEditorTextImmediately = { sentTexts.add(it) },
+            onHapticFeedback = { hapticCount += 1 },
+            stringsProvider = { EnStrings },
+            isEnabled = { false },
+            nowEpochSeconds = { 1733060000L }
+        )
+
+        controller.processVoiceCommand("cmd-1", "toggle")
+
+        assertTrue(tapDispatcher.taps.isEmpty())
+        assertEquals(RemoteVoiceState.IDLE, controller.state.value)
+        assertEquals(false, sentAcks.last().ok)
+        assertEquals(RemoteVoiceError.UNSUPPORTED, sentAcks.last().code)
+    }
 }

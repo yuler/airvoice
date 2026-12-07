@@ -8,6 +8,7 @@ import (
 
 	"github.com/yuler/airvoice/cli/config"
 	"github.com/yuler/airvoice/cli/protocol"
+	"github.com/yuler/airvoice/cli/server"
 )
 
 func TestNormalizeVoiceHotkey(t *testing.T) {
@@ -175,5 +176,58 @@ func TestAppTriggerVoiceFeedbackAndSettings(t *testing.T) {
 	}
 	if disk.VoiceHotkey != "" || disk.VoiceDevice != "" {
 		t.Fatalf("expected cleared VoiceHotkey and VoiceDevice on disk, got %q / %q", disk.VoiceHotkey, disk.VoiceDevice)
+	}
+}
+
+func TestVoiceTargetMarkedOnConnectedDevicesAndSwitchable(t *testing.T) {
+	dir := t.TempDir()
+	settingsPath := filepath.Join(dir, "settings.json")
+	app := &App{
+		settingsPath: settingsPath,
+		port:         config.DefaultPort,
+		settings: Settings{
+			Port:           config.DefaultPort,
+			Language:       "en-US",
+			ConnectionMode: config.ModeLAN,
+			RelayMode:      config.RelayModeOff,
+		},
+	}
+	if err := app.loadSettings(); err != nil {
+		t.Fatalf("loadSettings: %v", err)
+	}
+
+	app.mu.Lock()
+	app.lanRunning = true
+	app.lanClients = []server.ClientInfo{
+		{ID: 1, DeviceName: "Pixel 9", RemoteAddr: "192.168.1.10:5000", Capabilities: []string{protocol.CapabilityVoiceTrigger}},
+		{ID: 2, DeviceName: "iPhone 16", RemoteAddr: "192.168.1.11:5001", Capabilities: []string{protocol.CapabilityVoiceTrigger}},
+	}
+	app.recomputeStatusLocked()
+	app.mu.Unlock()
+
+	st := app.GetConnectionStatus()
+	if len(st.Devices) != 2 {
+		t.Fatalf("expected 2 devices, got %d", len(st.Devices))
+	}
+	if !st.Devices[0].VoiceCapable || !st.Devices[1].VoiceCapable {
+		t.Fatalf("expected both devices VoiceCapable, got %+v", st.Devices)
+	}
+	if !st.Devices[0].VoiceTarget || st.Devices[1].VoiceTarget {
+		t.Fatalf("expected first device as default VoiceTarget, got %+v", st.Devices)
+	}
+
+	if err := app.SetPreferredVoiceDevice("iPhone 16"); err != nil {
+		t.Fatalf("SetPreferredVoiceDevice: %v", err)
+	}
+	st = app.GetConnectionStatus()
+	if st.Devices[0].VoiceTarget || !st.Devices[1].VoiceTarget {
+		t.Fatalf("expected iPhone 16 as VoiceTarget after switch, got %+v", st.Devices)
+	}
+	disk, err := config.Load(settingsPath)
+	if err != nil {
+		t.Fatalf("config.Load: %v", err)
+	}
+	if disk.VoiceDevice != "iPhone 16" {
+		t.Fatalf("expected persisted VoiceDevice iPhone 16, got %q", disk.VoiceDevice)
 	}
 }

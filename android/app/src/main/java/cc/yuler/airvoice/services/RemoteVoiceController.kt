@@ -40,6 +40,7 @@ class RemoteVoiceController(
     private val sendEditorTextImmediately: (String) -> Unit,
     private val onHapticFeedback: () -> Unit,
     private val stringsProvider: () -> AppStrings,
+    private val isEnabled: () -> Boolean = { true },
     private val nowEpochSeconds: () -> Long = { System.currentTimeMillis() / 1000L },
     private val keyboardWaitTimeoutMs: Long = DEFAULT_KEYBOARD_WAIT_TIMEOUT_MS,
     private val keyboardFallbackWaitTimeoutMs: Long = DEFAULT_KEYBOARD_FALLBACK_WAIT_TIMEOUT_MS,
@@ -87,6 +88,17 @@ class RemoteVoiceController(
 
     private suspend fun handleStartLocked(id: String) {
         val voiceStrings = stringsProvider().remoteVoice
+        if (!isEnabled()) {
+            sendAck(
+                ProtocolMessage.voiceAckError(
+                    id = id,
+                    code = RemoteVoiceError.UNSUPPORTED,
+                    message = voiceStrings.errDisabled,
+                    ts = nowEpochSeconds()
+                )
+            )
+            return
+        }
         if (!isAppInForeground()) {
             sendAck(
                 ProtocolMessage.voiceAckError(
@@ -187,68 +199,89 @@ class RemoteVoiceController(
 
     private suspend fun handleStopLocked(id: String) {
         val voiceStrings = stringsProvider().remoteVoice
-        if (_state.value == RemoteVoiceState.IDLE) {
-            sendAck(
-                ProtocolMessage.voiceAckOk(
-                    id = id,
-                    state = STATE_STOPPED,
-                    ts = nowEpochSeconds()
+        when (stopActiveSessionLocked()) {
+            StopOutcome.AlreadyIdle, StopOutcome.Stopped -> {
+                sendAck(
+                    ProtocolMessage.voiceAckOk(
+                        id = id,
+                        state = STATE_STOPPED,
+                        ts = nowEpochSeconds()
+                    )
                 )
-            )
-            return
+            }
+            StopOutcome.AppNotInForeground -> {
+                sendAck(
+                    ProtocolMessage.voiceAckError(
+                        id = id,
+                        code = RemoteVoiceError.APP_NOT_IN_FOREGROUND,
+                        message = voiceStrings.errNotInForeground,
+                        ts = nowEpochSeconds()
+                    )
+                )
+            }
+            StopOutcome.AccessibilityDisabled -> {
+                sendAck(
+                    ProtocolMessage.voiceAckError(
+                        id = id,
+                        code = RemoteVoiceError.ACCESSIBILITY_DISABLED,
+                        message = voiceStrings.errAccessibilityDisabled,
+                        ts = nowEpochSeconds()
+                    )
+                )
+            }
+            StopOutcome.NotCalibrated -> {
+                sendAck(
+                    ProtocolMessage.voiceAckError(
+                        id = id,
+                        code = RemoteVoiceError.NOT_CALIBRATED,
+                        message = voiceStrings.errNotCalibrated,
+                        ts = nowEpochSeconds()
+                    )
+                )
+            }
+        }
+    }
+
+    /**
+     * Stops an in-progress IME dictation session without sending a host ack.
+     * Used when the user disables remote voice trigger while listening.
+     */
+    fun stopListeningLocally() {
+        scope.launch {
+            stopListeningLocallySuspended()
+        }
+    }
+
+    internal suspend fun stopListeningLocallySuspended() {
+        mutex.withLock {
+            stopActiveSessionLocked()
+        }
+    }
+
+    private suspend fun stopActiveSessionLocked(): StopOutcome {
+        if (_state.value == RemoteVoiceState.IDLE) {
+            return StopOutcome.AlreadyIdle
         }
 
         if (!isAppInForeground()) {
             _state.value = RemoteVoiceState.IDLE
-            sendAck(
-                ProtocolMessage.voiceAckError(
-                    id = id,
-                    code = RemoteVoiceError.APP_NOT_IN_FOREGROUND,
-                    message = voiceStrings.errNotInForeground,
-                    ts = nowEpochSeconds()
-                )
-            )
-            return
+            return StopOutcome.AppNotInForeground
         }
         if (!tapDispatcher.isAvailable) {
             _state.value = RemoteVoiceState.IDLE
-            sendAck(
-                ProtocolMessage.voiceAckError(
-                    id = id,
-                    code = RemoteVoiceError.ACCESSIBILITY_DISABLED,
-                    message = voiceStrings.errAccessibilityDisabled,
-                    ts = nowEpochSeconds()
-                )
-            )
-            return
+            return StopOutcome.AccessibilityDisabled
         }
         val entry = calibrationStore.get(imeInfoProvider.currentKey())
         if (entry == null) {
             _state.value = RemoteVoiceState.IDLE
-            sendAck(
-                ProtocolMessage.voiceAckError(
-                    id = id,
-                    code = RemoteVoiceError.NOT_CALIBRATED,
-                    message = voiceStrings.errNotCalibrated,
-                    ts = nowEpochSeconds()
-                )
-            )
-            return
+            return StopOutcome.NotCalibrated
         }
 
         val stopPoint = entry.effectiveStop
         val tapped = tapDispatcher.tap(stopPoint.xRatio, stopPoint.yRatio)
         if (!tapped) {
             _state.value = RemoteVoiceState.IDLE
-            sendAck(
-                ProtocolMessage.voiceAckError(
-                    id = id,
-                    code = RemoteVoiceError.ACCESSIBILITY_DISABLED,
-                    message = voiceStrings.errAccessibilityDisabled,
-                    ts = nowEpochSeconds()
-                )
-            )
-            return
+            return StopOutcome.AccessibilityDisabled
         }
 
         onHapticFeedback()
@@ -262,13 +295,7 @@ class RemoteVoiceController(
         }
 
         _state.value = RemoteVoiceState.IDLE
-        sendAck(
-            ProtocolMessage.voiceAckOk(
-                id = id,
-                state = STATE_STOPPED,
-                ts = nowEpochSeconds()
-            )
-        )
+        return StopOutcome.Stopped
     }
 
     private suspend fun waitForKeyboard(timeoutMs: Long) {
@@ -289,6 +316,14 @@ class RemoteVoiceController(
 
     fun resetToIdle() {
         _state.value = RemoteVoiceState.IDLE
+    }
+
+    private enum class StopOutcome {
+        AlreadyIdle,
+        Stopped,
+        AppNotInForeground,
+        AccessibilityDisabled,
+        NotCalibrated
     }
 
     companion object {

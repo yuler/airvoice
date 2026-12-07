@@ -4,6 +4,7 @@ import UIKit
 /// Bottom action row pairing a quick Auto-send toggle pill with the manual Send button.
 struct SendActionBarView: View {
     let autoSendEnabled: Bool
+    let remoteVoiceEnabled: Bool
     let isConnected: Bool
     let inFlight: Bool
     let isVoiceListening: Bool
@@ -11,6 +12,7 @@ struct SendActionBarView: View {
     let theme: AppTheme
     let strings: AppStrings
     let onToggleAutoSend: () -> Void
+    let onToggleRemoteVoice: () -> Void
     let onManualSend: () -> Void
     let onStopVoice: () -> Void
 
@@ -70,6 +72,27 @@ struct SendActionBarView: View {
             .accessibilityAddTraits(autoSendEnabled ? [.isSelected] : [])
 
             Button {
+                if hapticEnabled {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                }
+                onToggleRemoteVoice()
+            } label: {
+                Image(systemName: remoteVoiceEnabled ? "mic.fill" : "mic.slash.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(remoteVoiceEnabled ? theme.accent : theme.secondaryText)
+                    .frame(width: 44, height: 44)
+                    .background(remoteVoiceEnabled ? theme.accent.opacity(0.14) : theme.chipBackground)
+                    .clipShape(Capsule())
+                    .overlay(
+                        Capsule()
+                            .stroke(remoteVoiceEnabled ? theme.accent.opacity(0.5) : theme.border, lineWidth: 1)
+                    )
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(strings.remoteVoiceEnabledLabel)
+            .accessibilityAddTraits(remoteVoiceEnabled ? [.isSelected] : [])
+
+            Button {
                 if isVoiceListening {
                     onStopVoice()
                 } else {
@@ -93,6 +116,7 @@ struct SendActionBarView: View {
             .accessibilityLabel(isVoiceListening ? strings.voiceStop : strings.sendToPc)
         }
         .animation(.easeInOut(duration: 0.18), value: autoSendEnabled)
+        .animation(.easeInOut(duration: 0.18), value: remoteVoiceEnabled)
         .animation(.easeInOut(duration: 0.18), value: isVoiceListening)
     }
 }

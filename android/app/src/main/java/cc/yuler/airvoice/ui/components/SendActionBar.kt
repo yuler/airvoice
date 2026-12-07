@@ -20,6 +20,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.FlashOff
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cc.yuler.airvoice.ui.i18n.LocalAppStrings
+import cc.yuler.airvoice.ui.i18n.remoteVoice
 import cc.yuler.airvoice.ui.theme.AppColors
 import cc.yuler.airvoice.ui.theme.borderColor
 import cc.yuler.airvoice.ui.theme.chipBackgroundColor
@@ -48,9 +51,11 @@ private val PillShape = RoundedCornerShape(22.dp)
 @Composable
 fun SendActionBar(
     autoSendEnabled: Boolean,
+    remoteVoiceEnabled: Boolean,
     isConnected: Boolean,
     inFlight: Boolean,
     onToggleAutoSend: () -> Unit,
+    onToggleRemoteVoice: () -> Unit,
     onManualSend: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -71,6 +76,22 @@ fun SendActionBar(
         targetValue = if (autoSendEnabled) AppColors.accent else secondaryTextColor(),
         animationSpec = tween(180),
         label = "autoSendToggleFg"
+    )
+
+    val remoteVoiceBg by animateColorAsState(
+        targetValue = if (remoteVoiceEnabled) AppColors.accent.copy(alpha = 0.14f) else chipBackgroundColor(),
+        animationSpec = tween(180),
+        label = "remoteVoiceToggleBg"
+    )
+    val remoteVoiceBorder by animateColorAsState(
+        targetValue = if (remoteVoiceEnabled) AppColors.accent.copy(alpha = 0.5f) else borderColor(),
+        animationSpec = tween(180),
+        label = "remoteVoiceToggleBorder"
+    )
+    val remoteVoiceFg by animateColorAsState(
+        targetValue = if (remoteVoiceEnabled) AppColors.accent else secondaryTextColor(),
+        animationSpec = tween(180),
+        label = "remoteVoiceToggleFg"
     )
 
     val sendBtnBg = sendButtonBackgroundColor()
@@ -132,6 +153,28 @@ fun SendActionBar(
                     softWrap = false
                 )
             }
+        }
+
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(PillShape)
+                .background(remoteVoiceBg)
+                .border(1.dp, remoteVoiceBorder, PillShape)
+                .semantics { contentDescription = strings.remoteVoice.enabledLabel }
+                .toggleable(
+                    value = remoteVoiceEnabled,
+                    role = Role.Switch,
+                    onValueChange = { onToggleRemoteVoice() }
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (remoteVoiceEnabled) Icons.Default.Mic else Icons.Default.MicOff,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = remoteVoiceFg
+            )
         }
 
         Box(

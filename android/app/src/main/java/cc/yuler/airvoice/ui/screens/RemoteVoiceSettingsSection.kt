@@ -1,6 +1,7 @@
 package cc.yuler.airvoice.ui.screens
 
 import android.os.Build
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -34,12 +35,23 @@ internal fun RemoteVoiceSettingsSection(
 ) {
     val strings = LocalAppStrings.current.remoteVoice
     val context = LocalContext.current
+    val settings by viewModel.settings.collectAsState()
     val accessibilityConnected by AirvoiceAccessibilityService.isConnected.collectAsState()
     val calibrations by viewModel.voiceCalibrationStore.calibrations.collectAsState()
     val currentKey = viewModel.currentCalibrationKey()
     val entry = calibrations[currentKey.storageKey]
 
     SettingsSection(title = strings.sectionTitle) {
+        SettingsToggleRow(
+            label = strings.enabledLabel,
+            checked = settings.remoteVoiceTriggerEnabled,
+            onCheckedChange = { viewModel.setRemoteVoiceTriggerEnabled(it) }
+        )
+
+        AnimatedVisibility(visible = settings.remoteVoiceTriggerEnabled) {
+            Column {
+                SettingsDivider()
+
         // Accessibility status row
         Row(
             modifier = Modifier
@@ -193,6 +205,8 @@ internal fun RemoteVoiceSettingsSection(
                     onToast(strings.toastCalibrationCleared)
                 }
             )
+        }
+            }
         }
     }
 }

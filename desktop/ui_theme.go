@@ -138,6 +138,10 @@ type uiStrings struct {
 	VoiceDeviceAuto        string
 	VoiceDeviceOfflineFmt  string
 	VoiceDeviceHint        string
+	VoiceHotkeyRowLabel    string
+	VoiceTargetBadge       string
+	VoiceTargetSwitchLabel string
+	VoiceTargetSetToastFmt string
 }
 
 var stringsZH = uiStrings{
@@ -226,6 +230,10 @@ var stringsZH = uiStrings{
 	VoiceDeviceAuto:        "自动（最近活跃）",
 	VoiceDeviceOfflineFmt:  "%s（离线）",
 	VoiceDeviceHint:        "优先触发所选设备；该设备离线时自动回退到其他在线手机",
+	VoiceHotkeyRowLabel:    "远程语音",
+	VoiceTargetBadge:       "语音目标",
+	VoiceTargetSwitchLabel: "设为语音目标",
+	VoiceTargetSetToastFmt: "已将 %s 设为语音目标",
 }
 
 var stringsEN = uiStrings{
@@ -314,6 +322,10 @@ var stringsEN = uiStrings{
 	VoiceDeviceAuto:        "Auto (most recent)",
 	VoiceDeviceOfflineFmt:  "%s (offline)",
 	VoiceDeviceHint:        "Prioritizes this phone; falls back to another connected phone if offline.",
+	VoiceHotkeyRowLabel:    "Remote Voice",
+	VoiceTargetBadge:       "Voice",
+	VoiceTargetSwitchLabel: "Set as voice target",
+	VoiceTargetSetToastFmt: "Voice target set to %s",
 }
 
 func mygoTheme(dark bool) *ui.Theme {

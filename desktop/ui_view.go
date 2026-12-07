@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -468,6 +469,24 @@ func (v *DesktopView) renderStatusStrip(c *ui.Context, pal palette, str uiString
 				v.toggleRelay(relayOn)
 			}
 		})
+
+		if hk := FormatVoiceHotkeyDisplay(settings.VoiceHotkey, runtime.GOOS); hk != "" {
+			ui.Box(c).FillWidth().Height(1).Background(pal.Border)
+
+			ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(8).Children(func() {
+				ui.Row(c).AlignItems(ui.Center).Gap(6).Grow(1).Shrink(1).Clip().Children(func() {
+					ui.Icon(c, micIcon).Size(12, 12).TextColor(pal.AccentBlue)
+					ui.Text(c, str.VoiceHotkeyRowLabel).FontSize(12).TextColor(pal.PrimaryText).Shrink(0)
+				})
+				tag := ui.Button(c, "").Padding(2, 6).Radius(6).Border(1, pal.Border).Shrink(0)
+				tag.Children(func() {
+					ui.Text(c, hk).FontSize(11).TextColor(pal.AccentBlue)
+				})
+				if tag.Clicked() {
+					v.openSettings()
+				}
+			})
+		}
 	})
 }
 

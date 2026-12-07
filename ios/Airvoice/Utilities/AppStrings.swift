@@ -201,6 +201,7 @@ struct AppStrings: Equatable {
     let remoteVoiceLocaleSystem: String
     let remoteVoiceFootnote: String
     let voiceStop: String
+    let remoteVoiceToastSetupNeeded: String
     let voiceErrDisabled: String
     let voiceErrNotInForeground: String
     let voiceErrPermissionDenied: String

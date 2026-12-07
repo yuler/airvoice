@@ -10,6 +10,7 @@ import (
 	"github.com/yuler/airvoice/cli/config"
 	"github.com/yuler/airvoice/cli/pairing"
 	"github.com/yuler/airvoice/cli/paste"
+	"github.com/yuler/airvoice/cli/protocol"
 	"github.com/yuler/airvoice/cli/relayclient"
 	"github.com/yuler/airvoice/cli/server"
 )
@@ -49,10 +50,11 @@ func (a *App) recomputeStatusLocked() {
 				addr = fmt.Sprintf("%s:%d", a.lanHost, a.port)
 			}
 			devices = append(devices, ConnectedDevice{
-				ID:   fmt.Sprintf("lan-%d", cl.ID),
-				Name: cl.DeviceName,
-				Mode: config.ModeLAN,
-				Addr: addr,
+				ID:           fmt.Sprintf("lan-%d", cl.ID),
+				Name:         cl.DeviceName,
+				Mode:         config.ModeLAN,
+				Addr:         addr,
+				VoiceCapable: cl.HasCapability(protocol.CapabilityVoiceTrigger),
 			})
 		}
 	} else if a.lanConnected {
@@ -68,14 +70,23 @@ func (a *App) recomputeStatusLocked() {
 		})
 	}
 	if a.relayState == string(relayclient.StateConnected) {
+		relayCapable := false
+		if a.relayClient != nil {
+			if online, _, capable, _ := a.relayClient.PeerVoiceInfo(); online && capable {
+				relayCapable = true
+			}
+		}
 		devices = append(devices, ConnectedDevice{
-			ID:   "relay",
-			Name: a.relayDevice,
-			Mode: config.ModeRelay,
-			Addr: a.relayHost,
+			ID:           "relay",
+			Name:         a.relayDevice,
+			Mode:         config.ModeRelay,
+			Addr:         a.relayHost,
+			VoiceCapable: relayCapable,
 		})
 	}
-	st.Devices = deduplicateTransportDevices(devices, a.activeTransport)
+	deduped := deduplicateTransportDevices(devices, a.activeTransport)
+	markVoiceTarget(deduped, a.server, a.relayClient, a.settings.VoiceDevice)
+	st.Devices = deduped
 
 	lanUp := len(a.lanClients) > 0 || a.lanConnected
 	relayUp := a.relayState == string(relayclient.StateConnected)
@@ -147,6 +158,57 @@ func deduplicateTransportDevices(devices []ConnectedDevice, activeTransport stri
 		out = append(out, d)
 	}
 	return out
+}
+
+// markVoiceTarget flags the single connected device that would receive the
+// next PC-triggered remote voice command.
+func markVoiceTarget(devices []ConnectedDevice, srv *server.Server, rc *relayclient.Client, preferredDevice string) {
+	if len(devices) == 0 {
+		return
+	}
+	targetName, targetMode, ok := relayclient.ResolveVoiceTargetWithPreference(srv, rc, preferredDevice)
+	if !ok && srv == nil && rc == nil {
+		// Fallback for unit tests that populate lanClients without a live server/relay.
+		pref := strings.TrimSpace(preferredDevice)
+		if pref != "" {
+			for i := range devices {
+				if devices[i].VoiceCapable && strings.EqualFold(strings.TrimSpace(devices[i].Name), pref) {
+					devices[i].VoiceTarget = true
+					return
+				}
+			}
+		}
+		for i := range devices {
+			if devices[i].VoiceCapable {
+				devices[i].VoiceTarget = true
+				return
+			}
+		}
+		return
+	}
+	if !ok {
+		return
+	}
+	wantName := strings.TrimSpace(targetName)
+	fallbackIdx := -1
+	for i := range devices {
+		if !devices[i].VoiceCapable {
+			continue
+		}
+		if wantName != "" && !strings.EqualFold(strings.TrimSpace(devices[i].Name), wantName) {
+			continue
+		}
+		if devices[i].Mode == targetMode {
+			devices[i].VoiceTarget = true
+			return
+		}
+		if fallbackIdx < 0 {
+			fallbackIdx = i
+		}
+	}
+	if fallbackIdx >= 0 {
+		devices[fallbackIdx].VoiceTarget = true
+	}
 }
 
 func (a *App) setStatus(status ConnectionStatus) {

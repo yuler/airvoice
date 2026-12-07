@@ -200,6 +200,21 @@ extension HomeViewModel {
         }
     }
 
+    /// Toggles PC-triggered remote voice input from the home screen quick button.
+    func toggleRemoteVoiceTrigger(autoSend: AutoSendController) {
+        let next = !settings.remoteVoiceTriggerEnabled
+        settings.remoteVoiceTriggerEnabled = next
+        if !next {
+            if isVoiceListening {
+                stopVoiceDictationLocally(autoSend: autoSend)
+            }
+            return
+        }
+        if speech.permissionStatus != .authorized {
+            showToast(settings.strings.remoteVoiceToastSetupNeeded, isError: false)
+        }
+    }
+
     static func combineDictationText(base: String, transcript: String) -> String {
         if base.isEmpty { return transcript }
         if transcript.isEmpty { return base }
