@@ -126,9 +126,12 @@ type uiStrings struct {
 	TrayPinDismiss         string
 	VoiceHotkeySection     string
 	VoiceHotkeyPlaceholder string
+	VoiceHotkeyRecording   string
+	VoiceHotkeyCancel      string
+	VoiceHotkeyNeedMod     string
 	VoiceHotkeyHint        string
 	VoiceHotkeyClear       string
-	VoiceHotkeyLinuxHint   string
+	VoiceHotkeyWaylandHint string
 	VoiceHotkeyCopyCmd     string
 	VoiceHotkeyCmdCopied   string
 	VoiceDeviceLabel       string
@@ -210,11 +213,14 @@ var stringsZH = uiStrings{
 	TrayPinHint:            "Omarchy 会把没钉住的托盘图标收进箭头里。右键那个箭头，选择 Pin，Airvoice 会一直留在栏上，来消息时的图标变化也才看得见。",
 	TrayPinDismiss:         "知道了",
 	VoiceHotkeySection:     "远程语音快捷键",
-	VoiceHotkeyPlaceholder: "未开启（如 Option+Space）",
-	VoiceHotkeyHint:        "按快捷键触发手机语音输入，留空即关闭（例如 Alt+Space、Cmd+Shift+V）",
+	VoiceHotkeyPlaceholder: "点击录制快捷键",
+	VoiceHotkeyRecording:   "请按下快捷键…",
+	VoiceHotkeyCancel:      "取消",
+	VoiceHotkeyNeedMod:     "请配合修饰键（Ctrl / Alt / Shift / Cmd）使用，或使用 F1–F24",
+	VoiceHotkeyHint:        "点击后按下组合键即可设置，按 Esc 取消，Backspace 清空",
 	VoiceHotkeyClear:       "清除",
-	VoiceHotkeyLinuxHint:   "若当前 Linux 桌面不支持全局快捷键，可在 WM/DE 中绑定 `airvoice trigger`",
-	VoiceHotkeyCopyCmd:     "复制命令",
+	VoiceHotkeyWaylandHint: "Wayland 不支持应用内注册全局快捷键，请在系统或窗口管理器中自定义快捷键并绑定执行 airvoice trigger",
+	VoiceHotkeyCopyCmd:     "复制 airvoice trigger",
 	VoiceHotkeyCmdCopied:   "命令已复制",
 	VoiceDeviceLabel:       "默认语音设备",
 	VoiceDeviceAuto:        "自动（最近活跃）",
@@ -295,11 +301,14 @@ var stringsEN = uiStrings{
 	TrayPinHint:            "Omarchy tucks unpinned tray icons behind the arrow. Right-click that arrow and choose Pin so Airvoice stays on the bar. Its icon change on a new message shows only then.",
 	TrayPinDismiss:         "Got it",
 	VoiceHotkeySection:     "Remote Voice Hotkey",
-	VoiceHotkeyPlaceholder: "Off (e.g. Alt+Space)",
-	VoiceHotkeyHint:        "Global shortcut to toggle mobile voice input. Leave empty to disable.",
+	VoiceHotkeyPlaceholder: "Click to record shortcut",
+	VoiceHotkeyRecording:   "Press shortcut…",
+	VoiceHotkeyCancel:      "Cancel",
+	VoiceHotkeyNeedMod:     "Include a modifier (Ctrl / Alt / Shift / Cmd), or use F1–F24",
+	VoiceHotkeyHint:        "Click and press a key combo to set. Esc cancels, Backspace clears.",
 	VoiceHotkeyClear:       "Clear",
-	VoiceHotkeyLinuxHint:   "If your Linux WM/DE doesn't support global shortcuts, bind `airvoice trigger` instead.",
-	VoiceHotkeyCopyCmd:     "Copy command",
+	VoiceHotkeyWaylandHint: "Wayland doesn't support in-app global shortcuts. Bind a custom shortcut in your WM/DE to run airvoice trigger.",
+	VoiceHotkeyCopyCmd:     "Copy airvoice trigger",
 	VoiceHotkeyCmdCopied:   "Command copied",
 	VoiceDeviceLabel:       "Preferred Voice Device",
 	VoiceDeviceAuto:        "Auto (most recent)",

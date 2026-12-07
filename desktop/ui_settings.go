@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"runtime"
 	"strconv"
 	"strings"
 
@@ -37,13 +36,17 @@ func relayModeFromIndex(idx int) string {
 }
 
 func (v *DesktopView) handleKeys(c *ui.Context) {
-	if c.Shortcut(ui.Cmd, ui.KeyComma) && !c.ShortcutRepeated() {
-		v.toggleSettings()
-	}
 	v.mu.Lock()
+	recording := v.hotkeyRecording
 	open := v.showSettings
 	accessOpen := v.access.open
 	v.mu.Unlock()
+	if recording {
+		return
+	}
+	if c.Shortcut(ui.Cmd, ui.KeyComma) && !c.ShortcutRepeated() {
+		v.toggleSettings()
+	}
 	if c.Shortcut(0, ui.KeyEscape) && !c.ShortcutRepeated() {
 		if accessOpen {
 			v.DismissAccessibilityGuide()
@@ -57,14 +60,17 @@ func (v *DesktopView) openSettings() {
 	v.mu.Lock()
 	wasOpen := v.showSettings
 	v.showSettings = true
+	wasRecording := false
 	if !wasOpen {
 		v.portFocused = false
 		v.relayFocused = false
 		v.authFocused = false
-		v.voiceHotkeyFocused = false
-		v.syncFormFromSettings(v.app.GetSettings())
+		wasRecording = v.syncFormFromSettings(v.app.GetSettings())
 	}
 	v.mu.Unlock()
+	if wasRecording {
+		v.app.ResumeVoiceHotkey()
+	}
 }
 
 func (v *DesktopView) toggleSettings() {
@@ -77,13 +83,18 @@ func (v *DesktopView) toggleSettings() {
 		v.portFocused = false
 		v.relayFocused = false
 		v.authFocused = false
-		v.voiceHotkeyFocused = false
-		v.syncFormFromSettings(v.app.GetSettings())
+		wasRecording := v.syncFormFromSettings(v.app.GetSettings())
 		v.mu.Unlock()
+		if wasRecording {
+			v.app.ResumeVoiceHotkey()
+		}
+	} else {
+		v.cancelHotkeyRecording()
 	}
 }
 
 func (v *DesktopView) closeSettings() {
+	v.cancelHotkeyRecording()
 	v.mu.Lock()
 	v.showSettings = false
 	v.mu.Unlock()
@@ -143,6 +154,12 @@ func (v *DesktopView) applyTheme(theme string) {
 }
 
 func (v *DesktopView) persistForm() {
+	// Mid-recording Settings mutations (language/theme/autostart/text commits)
+	// reach SaveSettings → Apply, which clears suspended and re-registers the
+	// global hotkey. Abort recording first so the UI matches and Resume is
+	// safe if Apply is skipped on an early return. Double-resume is a no-op.
+	v.cancelHotkeyRecording()
+
 	cur := v.app.GetSettings()
 	port, err := strconv.Atoi(strings.TrimSpace(v.formPort))
 	portErr := ""
@@ -154,7 +171,7 @@ func (v *DesktopView) persistForm() {
 	relayURL := strings.TrimSpace(v.formRelayURL)
 	relayAuth := strings.TrimSpace(v.formRelayAuth)
 	voiceHotkey := cur.VoiceHotkey
-	if voiceHotkeySupported() {
+	if isVoiceHotkeySupported() {
 		normHotkey, hkErr := NormalizeVoiceHotkey(v.formVoiceHotkey)
 		if hkErr != nil {
 			v.formErr = hkErr.Error()
@@ -199,10 +216,13 @@ func (v *DesktopView) persistForm() {
 	}
 	if err := v.app.SaveSettings(next); err != nil {
 		v.formErr = err.Error()
+		if isVoiceHotkeySupported() {
+			v.formVoiceHotkey = cur.VoiceHotkey
+		}
 		return
 	}
-	if voiceHotkeySupported() {
-		v.formVoiceHotkey = FormatVoiceHotkeyDisplay(voiceHotkey, runtime.GOOS)
+	if isVoiceHotkeySupported() {
+		v.formVoiceHotkey = voiceHotkey
 	}
 	v.formErr = portErr
 	autoStart := next.AutoStart
@@ -296,40 +316,6 @@ func (v *DesktopView) renderSettings(c *ui.Context, pal palette, str uiStrings) 
 				ui.Text(c, v.formErr).FontSize(11).TextColor(pal.Error).Wrap()
 			}
 		})
-	})
-}
-
-func (v *DesktopView) renderVoiceHotkeySection(c *ui.Context, pal palette, str uiStrings) {
-	ui.Column(c).FillWidth().Gap(8).Children(func() {
-		ui.Text(c, str.VoiceHotkeySection).FontSize(12).TextColor(pal.SecondaryText)
-		if voiceHotkeySupported() {
-			ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
-				hkIn := ui.TextInput(c, &v.formVoiceHotkey).Grow(1).Placeholder(str.VoiceHotkeyPlaceholder)
-				v.commitText(hkIn, &v.voiceHotkeyFocused)
-				if strings.TrimSpace(v.formVoiceHotkey) != "" {
-					if v.button(c, pal, str.VoiceHotkeyClear, "normal") {
-						v.formVoiceHotkey = ""
-						v.persistForm()
-					}
-				}
-			})
-			ui.Text(c, str.VoiceHotkeyHint).FontSize(11).TextColor(pal.MutedText).Wrap()
-		}
-
-		v.renderVoiceDeviceSelector(c, pal, str)
-
-		if runtime.GOOS == "linux" || !voiceHotkeySupported() {
-			ui.Column(c).FillWidth().Padding(8, 10).Radius(10).Gap(8).
-				Background(pal.BgSecondary).Border(1, pal.Border).Children(func() {
-				ui.Text(c, str.VoiceHotkeyLinuxHint).FontSize(11).TextColor(pal.SecondaryText).Wrap()
-				ui.Row(c).FillWidth().Children(func() {
-					if v.button(c, pal, str.VoiceHotkeyCopyCmd, "normal") {
-						mygo.Clipboard.WriteText("airvoice trigger")
-						v.ShowToast(str.VoiceHotkeyCmdCopied, "success")
-					}
-				})
-			})
-		}
 	})
 }
 

@@ -174,7 +174,7 @@ func (a *App) SetInstanceLock(lock *instance.Lock) {
 // EnableDesktopVoiceHotkey initializes native global hotkey registration and
 // applies any persisted VoiceHotkey setting.
 func (a *App) EnableDesktopVoiceHotkey() {
-	if !voiceHotkeySupported() {
+	if !isVoiceHotkeySupported() {
 		return
 	}
 	a.mu.Lock()
@@ -188,6 +188,27 @@ func (a *App) EnableDesktopVoiceHotkey() {
 		if err := mgr.Apply(hotkey, a.onVoiceHotkeyPressed); err != nil {
 			a.emitLog(fmt.Sprintf("[airvoice] global hotkey error: %v", err))
 		}
+	}
+}
+
+// SuspendVoiceHotkey temporarily unregisters the active global hotkey while
+// the Settings hotkey recorder is capturing input.
+func (a *App) SuspendVoiceHotkey() {
+	a.mu.RLock()
+	mgr := a.voiceHotkey
+	a.mu.RUnlock()
+	if mgr != nil {
+		mgr.Suspend()
+	}
+}
+
+// ResumeVoiceHotkey restores a global hotkey paused by SuspendVoiceHotkey.
+func (a *App) ResumeVoiceHotkey() {
+	a.mu.RLock()
+	mgr := a.voiceHotkey
+	a.mu.RUnlock()
+	if mgr != nil {
+		mgr.Resume(a.onVoiceHotkeyPressed)
 	}
 }
 
@@ -577,7 +598,7 @@ func (a *App) SaveSettings(s Settings) error {
 	a.mu.RLock()
 	hotkeyMgr := a.voiceHotkey
 	a.mu.RUnlock()
-	if hotkeyMgr != nil {
+	if hotkeyMgr != nil && isVoiceHotkeySupported() {
 		if err := hotkeyMgr.Apply(voiceHotkey, a.onVoiceHotkeyPressed); err != nil {
 			return err
 		}

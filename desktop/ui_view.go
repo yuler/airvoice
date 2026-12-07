@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -57,11 +56,12 @@ type DesktopView struct {
 	formVoiceDevice    string
 	formAutoStart      bool
 	formErr            string
-	portFocused        bool
-	relayFocused       bool
-	authFocused        bool
-	voiceHotkeyFocused bool
-	access             accessibilityState
+	portFocused     bool
+	relayFocused    bool
+	authFocused     bool
+	hotkeyRecording bool
+	hotkeyRecordErr string
+	access          accessibilityState
 }
 
 func NewDesktopView(app *App, version string) *DesktopView {
@@ -76,7 +76,9 @@ func NewDesktopView(app *App, version string) *DesktopView {
 		langIdx:  langIndex(s.Language),
 		access:   newAccessibilityState(),
 	}
-	v.syncFormFromSettings(s)
+	if v.syncFormFromSettings(s) {
+		v.app.ResumeVoiceHotkey()
+	}
 	v.ReloadPairing()
 	return v
 }
@@ -87,17 +89,25 @@ func (v *DesktopView) AttachWindow(win *mygo.Window) {
 	v.mu.Unlock()
 }
 
-func (v *DesktopView) syncFormFromSettings(s Settings) {
+// syncFormFromSettings copies persisted settings into the form and aborts any
+// in-progress hotkey recording. The caller must invoke ResumeVoiceHotkey
+// outside the view mutex when the returned flag is true, the same way
+// cancelHotkeyRecording does.
+func (v *DesktopView) syncFormFromSettings(s Settings) (wasRecording bool) {
+	wasRecording = v.hotkeyRecording
 	v.formModeIdx = relayModeIndex(resolveDesktopRelayMode(s))
 	v.formPort = strconv.Itoa(s.Port)
 	v.formRelayURL = s.RelayURL
 	v.formRelayAuth = s.RelayAuthKey
-	v.formVoiceHotkey = FormatVoiceHotkeyDisplay(s.VoiceHotkey, runtime.GOOS)
+	v.formVoiceHotkey = s.VoiceHotkey
 	v.formVoiceDevice = strings.TrimSpace(s.VoiceDevice)
+	v.hotkeyRecording = false
+	v.hotkeyRecordErr = ""
 	v.formAutoStart = s.AutoStart
 	v.formErr = ""
 	v.langIdx = langIndex(v.lang)
 	v.themeIdx = themeIndex(v.theme)
+	return wasRecording
 }
 
 func (v *DesktopView) Theme() string {
@@ -467,8 +477,11 @@ func (v *DesktopView) toggleRelay(enabled bool) {
 		return
 	}
 	v.mu.Lock()
-	v.syncFormFromSettings(v.app.GetSettings())
+	wasRecording := v.syncFormFromSettings(v.app.GetSettings())
 	v.mu.Unlock()
+	if wasRecording {
+		v.app.ResumeVoiceHotkey()
+	}
 	v.ReloadPairing()
 }
 
