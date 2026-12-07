@@ -98,7 +98,7 @@ fun MainScreen(viewModel: AirvoiceViewModel) {
                 )
                 Screen.HOME -> HomeScreen(
                     viewModel = viewModel,
-                    isSettingsOpen = showSettings || showShortcutEditor,
+                    isOverlayOpen = showSettings || showShortcutEditor || pendingConfirmation != null,
                     onScanQr = {
                         currentScreen = Screen.SCANNER
                     },

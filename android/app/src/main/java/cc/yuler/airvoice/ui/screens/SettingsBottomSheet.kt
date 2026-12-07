@@ -6,14 +6,8 @@ import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -35,13 +29,13 @@ import cc.yuler.airvoice.models.ThemeMode
 import cc.yuler.airvoice.models.VoiceCalibrationTarget
 import cc.yuler.airvoice.services.ActiveTransport
 import cc.yuler.airvoice.services.ConnectionStatus
+import cc.yuler.airvoice.ui.components.IosStyleBottomSheet
 import cc.yuler.airvoice.ui.i18n.LocalAppStrings
 import cc.yuler.airvoice.ui.theme.*
 import cc.yuler.airvoice.ui.viewmodel.AirvoiceViewModel
 import java.util.Locale
 import kotlinx.coroutines.delay
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsBottomSheet(
     viewModel: AirvoiceViewModel,
@@ -58,7 +52,6 @@ fun SettingsBottomSheet(
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var renamingHost by remember { mutableStateOf<PairedHost?>(null) }
     var renameDraft by remember { mutableStateOf("") }
     var deletingHost by remember { mutableStateOf<PairedHost?>(null) }
@@ -90,50 +83,20 @@ fun SettingsBottomSheet(
         "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = backgroundColor(),
-        contentColor = primaryTextColor(),
-        dragHandle = {
-            BottomSheetDefaults.DragHandle(color = borderColor())
+    IosStyleBottomSheet(
+        title = strings.settingsTitle,
+        doneLabel = strings.done,
+        onDismiss = onDismiss,
+        overlay = {
+            SheetToastOverlay(
+                message = sheetToastMessage,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 24.dp)
+            )
         }
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp)
-            ) {
-                // Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = strings.settingsTitle,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = primaryTextColor()
-                    )
-                    TextButton(
-                        onClick = onDismiss,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = strings.done,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = AppColors.accent
-                        )
-                    }
-                }
-
                 // 1. Appearance & Language
                 SettingsSection(title = strings.sectionAppearance) {
                     SettingsLabelledControl(label = strings.themeLabel) {
@@ -363,17 +326,6 @@ fun SettingsBottomSheet(
                     }
                     AppUpdateAboutRows(onToast = ::showLocalToast)
                 }
-            }
-
-            // Local toast overlay inside ModalBottomSheet's Dialog window
-            SheetToastOverlay(
-                message = sheetToastMessage,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 24.dp)
-            )
-        }
     }
 
     renamingHost?.let { target ->
