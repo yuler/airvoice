@@ -200,7 +200,6 @@ struct AppStrings: Equatable {
     let remoteVoiceLocaleLabel: String
     let remoteVoiceLocaleSystem: String
     let remoteVoiceFootnote: String
-    let voiceListening: String
     let voiceStop: String
     let voiceErrDisabled: String
     let voiceErrNotInForeground: String

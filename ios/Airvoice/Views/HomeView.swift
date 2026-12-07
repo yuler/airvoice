@@ -436,27 +436,7 @@ struct HomeView: View {
 
     private var bottomControls: some View {
         VStack(spacing: 12) {
-            if viewModel.isVoiceListening {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(theme.accent)
-                        .frame(width: 7, height: 7)
-                    Text(strings.voiceListening)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(theme.primaryText)
-                    Button {
-                        viewModel.stopVoiceDictationLocally(autoSend: autoSend)
-                    } label: {
-                        Text(strings.voiceStop)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(theme.accent)
-                    }
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(theme.chipBackground)
-                .clipShape(Capsule())
-            } else if autoSend.inFlight {
+            if autoSend.inFlight {
                 HStack(spacing: 6) {
                     ProgressView()
                         .controlSize(.small)
@@ -493,6 +473,7 @@ struct HomeView: View {
                 autoSendEnabled: settings.autoSendEnabled,
                 isConnected: connection.state == .connected,
                 inFlight: autoSend.inFlight,
+                isVoiceListening: viewModel.isVoiceListening,
                 hapticEnabled: settings.hapticFeedbackEnabled,
                 theme: theme,
                 strings: strings,
@@ -501,6 +482,9 @@ struct HomeView: View {
                 },
                 onManualSend: {
                     viewModel.manualSend(connection: connection, autoSend: autoSend)
+                },
+                onStopVoice: {
+                    viewModel.stopVoiceDictationLocally(autoSend: autoSend)
                 }
             )
 

@@ -306,6 +306,13 @@ fun HomeScreen(
                 }
 
                 // Editor
+                val isVoiceListening = remoteVoiceState == RemoteVoiceState.LISTENING
+                val editorBorderColor = if (isVoiceListening) {
+                    AppColors.accent.copy(alpha = breathAlpha)
+                } else {
+                    borderClr
+                }
+                val editorBorderWidth = if (isVoiceListening) 2.dp else 1.dp
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -327,7 +334,7 @@ fun HomeScreen(
                                 )
                             }
                         }
-                        .border(1.dp, borderClr, RoundedCornerShape(16.dp))
+                        .border(editorBorderWidth, editorBorderColor, RoundedCornerShape(16.dp))
                         .background(editorBg, RoundedCornerShape(16.dp))
                 ) {
                     TextField(
@@ -376,32 +383,6 @@ fun HomeScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    if (remoteVoiceState == RemoteVoiceState.LISTENING) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(AppColors.accent.copy(alpha = 0.14f))
-                                .border(1.dp, AppColors.accent.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .scale(breathScale)
-                                    .clip(CircleShape)
-                                    .background(AppColors.accent.copy(alpha = breathAlpha))
-                            )
-                            Text(
-                                text = strings.remoteVoice.listeningBadge,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = AppColors.accent
-                            )
-                        }
-                    }
-
                     if (inFlight) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
