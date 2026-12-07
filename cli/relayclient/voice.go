@@ -137,6 +137,59 @@ func (c *Client) TriggerVoice(ctx context.Context, action string) server.VoiceTr
 	return server.WaitVoiceAck(ctx, ch, timeout, device)
 }
 
+// ResolveVoiceTargetWithPreference returns the device name and transport mode
+// ("lan" or "relay") that RouteVoiceTriggerWithPreference would target right now.
+func ResolveVoiceTargetWithPreference(lan *server.Server, relay *Client, preferredDevice string) (device string, mode string, ok bool) {
+	if pref := strings.TrimSpace(preferredDevice); pref != "" {
+		if dev, m, found := ResolveVoiceTarget(lan, relay, pref); found {
+			return dev, m, true
+		}
+	}
+	return ResolveVoiceTarget(lan, relay, "")
+}
+
+// ResolveVoiceTarget selects the most recently active client advertising
+// "voice_trigger" across LAN and Relay (optionally filtered by device name).
+func ResolveVoiceTarget(lan *server.Server, relay *Client, deviceFilter string) (device string, mode string, ok bool) {
+	filter := strings.TrimSpace(deviceFilter)
+
+	var (
+		lanInfo server.ClientInfo
+		lanOK   bool
+	)
+	if lan != nil {
+		lanInfo, lanOK = lan.BestVoiceTarget(filter)
+	}
+
+	var (
+		relayDevice string
+		relayOK     bool
+		relayLast   time.Time
+	)
+	if relay != nil {
+		online, dev, capable, lastActive := relay.PeerVoiceInfo()
+		if online && capable && (filter == "" || strings.EqualFold(strings.TrimSpace(dev), filter)) {
+			relayDevice = dev
+			relayOK = true
+			relayLast = lastActive
+		}
+	}
+
+	switch {
+	case lanOK && relayOK:
+		if relayLast.After(lanInfo.LastActiveAt) {
+			return relayDevice, "relay", true
+		}
+		return lanInfo.DeviceName, "lan", true
+	case lanOK:
+		return lanInfo.DeviceName, "lan", true
+	case relayOK:
+		return relayDevice, "relay", true
+	default:
+		return "", "", false
+	}
+}
+
 // RouteVoiceTriggerWithPreference dispatches a voice command across LAN and
 // Relay transports. When explicitDevice is non-empty, only that device is
 // matched (strict). Otherwise, when preferredDevice is non-empty and currently

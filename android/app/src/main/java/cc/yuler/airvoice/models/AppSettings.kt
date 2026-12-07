@@ -40,7 +40,8 @@ data class AppSettings(
     val showInputTips: Boolean = true,
     val sendTimeoutMs: Long = DEFAULT_SEND_TIMEOUT_MS,
     val showShortcutBar: Boolean = true,
-    val defaultShortcutOS: ShortcutOS = ShortcutOS.MACOS
+    val defaultShortcutOS: ShortcutOS = ShortcutOS.MACOS,
+    val remoteVoiceTriggerEnabled: Boolean = false
 ) {
     companion object {
         const val DEFAULT_AUTO_SEND_DELAY_MS = 1500L

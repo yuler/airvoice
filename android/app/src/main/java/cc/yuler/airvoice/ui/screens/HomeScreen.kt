@@ -426,9 +426,11 @@ fun HomeScreen(
 
                     SendActionBar(
                         autoSendEnabled = settings.autoSendEnabled,
+                        remoteVoiceEnabled = settings.remoteVoiceTriggerEnabled,
                         isConnected = isConnected,
                         inFlight = inFlight,
                         onToggleAutoSend = { viewModel.toggleAutoSend() },
+                        onToggleRemoteVoice = { viewModel.toggleRemoteVoiceTrigger() },
                         onManualSend = { viewModel.manualSend() }
                     )
 

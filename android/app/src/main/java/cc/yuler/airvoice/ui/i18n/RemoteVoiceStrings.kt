@@ -2,6 +2,7 @@ package cc.yuler.airvoice.ui.i18n
 
 data class RemoteVoiceStrings(
     val sectionTitle: String,
+    val enabledLabel: String,
     val accessibilityLabel: String,
     val statusEnabled: String,
     val statusDisabled: String,
@@ -24,6 +25,8 @@ data class RemoteVoiceStrings(
     val toastCalibratedStart: String,
     val toastCalibratedStop: String,
     val toastCalibrationCleared: String,
+    val toastSetupNeeded: String,
+    val errDisabled: String,
     val errNotInForeground: String,
     val errAccessibilityDisabled: String,
     val errNotCalibrated: String,
@@ -33,6 +36,7 @@ data class RemoteVoiceStrings(
 
 val ZhRemoteVoiceStrings = RemoteVoiceStrings(
     sectionTitle = "远程语音触发（电脑快捷键）",
+    enabledLabel = "允许电脑快捷键触发",
     accessibilityLabel = "无障碍服务",
     statusEnabled = "已开启",
     statusDisabled = "未开启",
@@ -55,6 +59,8 @@ val ZhRemoteVoiceStrings = RemoteVoiceStrings(
     toastCalibratedStart = "已校准语音按钮位置",
     toastCalibratedStop = "已校准独立停止按钮位置",
     toastCalibrationCleared = "已清除当前输入法校准",
+    toastSetupNeeded = "已开启远程触发，请前往设置完成无障碍与校准",
+    errDisabled = "请先在手机端开启远程语音触发",
     errNotInForeground = "请先在手机前台打开 Airvoice",
     errAccessibilityDisabled = "请先在手机上开启 Airvoice 无障碍服务",
     errNotCalibrated = "请先在手机设置中校准输入法语音按钮",
@@ -64,6 +70,7 @@ val ZhRemoteVoiceStrings = RemoteVoiceStrings(
 
 val EnRemoteVoiceStrings = RemoteVoiceStrings(
     sectionTitle = "Remote Voice Trigger (PC Hotkey)",
+    enabledLabel = "Allow PC hotkey trigger",
     accessibilityLabel = "Accessibility service",
     statusEnabled = "Enabled",
     statusDisabled = "Disabled",
@@ -86,6 +93,8 @@ val EnRemoteVoiceStrings = RemoteVoiceStrings(
     toastCalibratedStart = "Voice button calibrated",
     toastCalibratedStop = "Stop button calibrated",
     toastCalibrationCleared = "Calibration cleared",
+    toastSetupNeeded = "Remote trigger on — finish Accessibility & calibration in Settings",
+    errDisabled = "Enable Remote Voice Trigger on your phone first",
     errNotInForeground = "Open Airvoice on your phone first",
     errAccessibilityDisabled = "Enable Airvoice Accessibility Service on your phone",
     errNotCalibrated = "Calibrate your keyboard's voice button in Settings",

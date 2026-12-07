@@ -162,6 +162,7 @@ class AirvoiceViewModel internal constructor(
         }
 
         viewModelScope.launch {
+            storage.migrateRemoteVoiceIfCalibrated(voiceCalibrationStore.calibrations.value.isNotEmpty())
             val loadedSettings = storage.settingsFlow.first()
             if (!settingsTouched.get()) {
                 _settings.value = loadedSettings
@@ -243,7 +244,8 @@ class AirvoiceViewModel internal constructor(
                     vibratorHelper.triggerHapticClick()
                 }
             },
-            stringsProvider = { currentStrings() }
+            stringsProvider = { currentStrings() },
+            isEnabled = { _settings.value.remoteVoiceTriggerEnabled }
         )
 
         viewModelScope.launch(Dispatchers.Default) {
@@ -451,6 +453,28 @@ class AirvoiceViewModel internal constructor(
 
     fun setDefaultShortcutOS(os: ShortcutOS) {
         updateSettings { it.copy(defaultShortcutOS = os) }
+    }
+
+    fun setRemoteVoiceTriggerEnabled(enabled: Boolean) {
+        updateSettings { it.copy(remoteVoiceTriggerEnabled = enabled) }
+        if (!enabled) {
+            remoteVoiceController.resetToIdle()
+        }
+    }
+
+    fun toggleRemoteVoiceTrigger() {
+        val next = !_settings.value.remoteVoiceTriggerEnabled
+        setRemoteVoiceTriggerEnabled(next)
+        if (_settings.value.hapticFeedbackEnabled) {
+            vibratorHelper.triggerHapticClick()
+        }
+        if (next) {
+            val hasAccessibility = AirvoiceAccessibilityService.isConnected.value
+            val hasCalibration = voiceCalibrationStore.calibrations.value[currentCalibrationKey().storageKey] != null
+            if (!hasAccessibility || !hasCalibration) {
+                showToast(currentStrings().remoteVoice.toastSetupNeeded, isError = false)
+            }
+        }
     }
 
     fun sendShortcutKey(shortcut: ShortcutKey): Boolean {

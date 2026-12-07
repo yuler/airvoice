@@ -24,10 +24,12 @@ import (
 )
 
 type ConnectedDevice struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Mode string `json:"mode"`
-	Addr string `json:"addr,omitempty"`
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Mode         string `json:"mode"`
+	Addr         string `json:"addr,omitempty"`
+	VoiceCapable bool   `json:"voiceCapable,omitempty"`
+	VoiceTarget  bool   `json:"voiceTarget,omitempty"`
 }
 
 type ConnectionStatus struct {

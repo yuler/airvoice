@@ -59,6 +59,7 @@ class StorageManager(
         internal val KEY_SEND_TIMEOUT_MS = longPreferencesKey("send_timeout_ms")
         internal val KEY_SHOW_SHORTCUT_BAR = booleanPreferencesKey("show_shortcut_bar")
         internal val KEY_DEFAULT_SHORTCUT_OS = stringPreferencesKey("default_shortcut_os")
+        internal val KEY_REMOTE_VOICE_ENABLED = booleanPreferencesKey("remote_voice_trigger_enabled")
     }
 
     val connectionInfoFlow: Flow<ConnectionInfo> = context.dataStore.data
@@ -86,7 +87,8 @@ class StorageManager(
         showInputTips = prefs[KEY_SHOW_INPUT_TIPS] ?: true,
         sendTimeoutMs = AppSettings.sanitizeTimeoutMs(prefs[KEY_SEND_TIMEOUT_MS]),
         showShortcutBar = prefs[KEY_SHOW_SHORTCUT_BAR] ?: true,
-        defaultShortcutOS = ShortcutOS.fromStorage(prefs[KEY_DEFAULT_SHORTCUT_OS])
+        defaultShortcutOS = ShortcutOS.fromStorage(prefs[KEY_DEFAULT_SHORTCUT_OS]),
+        remoteVoiceTriggerEnabled = prefs[KEY_REMOTE_VOICE_ENABLED] ?: false
     )
 
     private fun decodeConnectionInfo(prefs: Preferences): ConnectionInfo {
@@ -289,6 +291,20 @@ class StorageManager(
             prefs[KEY_SEND_TIMEOUT_MS] = AppSettings.sanitizeTimeoutMs(settings.sendTimeoutMs)
             prefs[KEY_SHOW_SHORTCUT_BAR] = settings.showShortcutBar
             prefs[KEY_DEFAULT_SHORTCUT_OS] = settings.defaultShortcutOS.storageValue
+            prefs[KEY_REMOTE_VOICE_ENABLED] = settings.remoteVoiceTriggerEnabled
+        }
+    }
+
+    /**
+     * One-time migration for existing users who calibrated remote voice before
+     * the explicit enable/disable toggle existed.
+     */
+    suspend fun migrateRemoteVoiceIfCalibrated(hasCalibrations: Boolean) {
+        if (!hasCalibrations) return
+        editPrefs { prefs ->
+            if (prefs[KEY_REMOTE_VOICE_ENABLED] == null) {
+                prefs[KEY_REMOTE_VOICE_ENABLED] = true
+            }
         }
     }
 
@@ -307,6 +323,7 @@ class StorageManager(
             prefs.remove(KEY_SEND_TIMEOUT_MS)
             prefs.remove(KEY_SHOW_SHORTCUT_BAR)
             prefs.remove(KEY_DEFAULT_SHORTCUT_OS)
+            prefs.remove(KEY_REMOTE_VOICE_ENABLED)
         }
     }
 }

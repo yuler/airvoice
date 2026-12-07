@@ -40,6 +40,7 @@ class RemoteVoiceController(
     private val sendEditorTextImmediately: (String) -> Unit,
     private val onHapticFeedback: () -> Unit,
     private val stringsProvider: () -> AppStrings,
+    private val isEnabled: () -> Boolean = { true },
     private val nowEpochSeconds: () -> Long = { System.currentTimeMillis() / 1000L },
     private val keyboardWaitTimeoutMs: Long = DEFAULT_KEYBOARD_WAIT_TIMEOUT_MS,
     private val keyboardFallbackWaitTimeoutMs: Long = DEFAULT_KEYBOARD_FALLBACK_WAIT_TIMEOUT_MS,
@@ -87,6 +88,17 @@ class RemoteVoiceController(
 
     private suspend fun handleStartLocked(id: String) {
         val voiceStrings = stringsProvider().remoteVoice
+        if (!isEnabled()) {
+            sendAck(
+                ProtocolMessage.voiceAckError(
+                    id = id,
+                    code = RemoteVoiceError.UNSUPPORTED,
+                    message = voiceStrings.errDisabled,
+                    ts = nowEpochSeconds()
+                )
+            )
+            return
+        }
         if (!isAppInForeground()) {
             sendAck(
                 ProtocolMessage.voiceAckError(

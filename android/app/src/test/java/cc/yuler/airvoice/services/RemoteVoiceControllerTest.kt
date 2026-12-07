@@ -318,4 +318,35 @@ class RemoteVoiceControllerTest {
         assertEquals(false, sentAcks.last().ok)
         assertEquals(RemoteVoiceError.KEYBOARD_NOT_VISIBLE, sentAcks.last().code)
     }
+
+    @Test
+    fun rejectsStartWhenRemoteVoiceTriggerDisabled() = runBlocking {
+        store.saveStart(defaultKey, VoicePoint(0.5f, 0.88f))
+        val controller = RemoteVoiceController(
+            scope = scope,
+            calibrationStore = store,
+            imeInfoProvider = object : ImeInfoProvider {
+                override fun currentKey(): VoiceCalibrationKey = defaultKey
+            },
+            tapDispatcher = tapDispatcher,
+            sendAck = { sentAcks.add(it); true },
+            isAppInForeground = { true },
+            isImeVisible = { true },
+            requestEditorFocusAndKeyboard = { focusRequests += 1 },
+            getEditorTapPoint = { VoicePoint(0.5f, 0.3f) },
+            getEditorText = { editorText },
+            sendEditorTextImmediately = { sentTexts.add(it) },
+            onHapticFeedback = { hapticCount += 1 },
+            stringsProvider = { EnStrings },
+            isEnabled = { false },
+            nowEpochSeconds = { 1733060000L }
+        )
+
+        controller.processVoiceCommand("cmd-1", "toggle")
+
+        assertTrue(tapDispatcher.taps.isEmpty())
+        assertEquals(RemoteVoiceState.IDLE, controller.state.value)
+        assertEquals(false, sentAcks.last().ok)
+        assertEquals(RemoteVoiceError.UNSUPPORTED, sentAcks.last().code)
+    }
 }

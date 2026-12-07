@@ -471,6 +471,7 @@ struct HomeView: View {
             // Send action bar (Auto-send toggle + Send button) lives in SendActionBarView.swift.
             SendActionBarView(
                 autoSendEnabled: settings.autoSendEnabled,
+                remoteVoiceEnabled: settings.remoteVoiceTriggerEnabled,
                 isConnected: connection.state == .connected,
                 inFlight: autoSend.inFlight,
                 isVoiceListening: viewModel.isVoiceListening,
@@ -479,6 +480,9 @@ struct HomeView: View {
                 strings: strings,
                 onToggleAutoSend: {
                     settings.autoSendEnabled.toggle()
+                },
+                onToggleRemoteVoice: {
+                    viewModel.toggleRemoteVoiceTrigger(autoSend: autoSend)
                 },
                 onManualSend: {
                     viewModel.manualSend(connection: connection, autoSend: autoSend)

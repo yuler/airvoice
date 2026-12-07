@@ -100,6 +100,22 @@ func (a *App) ConnectedVoiceDevices() []string {
 	return out
 }
 
+// SetPreferredVoiceDevice persists the user's preferred remote-voice target
+// device and refreshes the UI.
+func (a *App) SetPreferredVoiceDevice(device string) error {
+	s := a.GetSettings()
+	next := strings.TrimSpace(device)
+	if strings.EqualFold(strings.TrimSpace(s.VoiceDevice), next) && s.VoiceDevice == next {
+		return nil
+	}
+	s.VoiceDevice = next
+	if err := a.SaveSettings(s); err != nil {
+		return err
+	}
+	a.notifyUI()
+	return nil
+}
+
 // TriggerVoice routes a voice trigger across both LAN and Relay transports and
 // emits eyes-free feedback (chime, tray state, and OS notification on error).
 func (a *App) TriggerVoice(ctx context.Context, action, deviceFilter string) server.VoiceTriggerResult {
