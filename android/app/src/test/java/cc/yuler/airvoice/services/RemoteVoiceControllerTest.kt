@@ -320,6 +320,42 @@ class RemoteVoiceControllerTest {
     }
 
     @Test
+    fun stopListeningLocallyWhileListeningTapsStopAndFlushesText() = runBlocking {
+        store.saveStart(defaultKey, VoicePoint(0.5f, 0.88f))
+        store.saveStop(defaultKey, VoicePoint(0.82f, 0.91f))
+        val controller = createController()
+
+        controller.processVoiceCommand("cmd-start", "start")
+        assertEquals(RemoteVoiceState.LISTENING, controller.state.value)
+        assertEquals(listOf(0.5f to 0.88f), tapDispatcher.taps)
+        sentAcks.clear()
+
+        editorText = "dictated while listening"
+        controller.stopListeningLocallySuspended()
+
+        assertEquals(RemoteVoiceState.IDLE, controller.state.value)
+        assertEquals(listOf(0.5f to 0.88f, 0.82f to 0.91f), tapDispatcher.taps)
+        assertEquals(listOf("dictated while listening"), sentTexts)
+        assertEquals(2, hapticCount)
+        // Local disable must not send a host ack.
+        assertTrue(sentAcks.isEmpty())
+    }
+
+    @Test
+    fun stopListeningLocallyWhenIdleIsNoOp() = runBlocking {
+        store.saveStart(defaultKey, VoicePoint(0.5f, 0.88f))
+        val controller = createController()
+
+        controller.stopListeningLocallySuspended()
+
+        assertEquals(RemoteVoiceState.IDLE, controller.state.value)
+        assertTrue(tapDispatcher.taps.isEmpty())
+        assertTrue(sentTexts.isEmpty())
+        assertEquals(0, hapticCount)
+        assertTrue(sentAcks.isEmpty())
+    }
+
+    @Test
     fun rejectsStartWhenRemoteVoiceTriggerDisabled() = runBlocking {
         store.saveStart(defaultKey, VoicePoint(0.5f, 0.88f))
         val controller = RemoteVoiceController(

@@ -458,7 +458,8 @@ class AirvoiceViewModel internal constructor(
     fun setRemoteVoiceTriggerEnabled(enabled: Boolean) {
         updateSettings { it.copy(remoteVoiceTriggerEnabled = enabled) }
         if (!enabled) {
-            remoteVoiceController.resetToIdle()
+            // Stop any in-progress IME dictation (tap/flush/send) instead of only flipping state.
+            remoteVoiceController.stopListeningLocally()
         }
     }
 
