@@ -1,4 +1,4 @@
-//go:build darwin || windows
+//go:build darwin || windows || linux
 
 package main
 
@@ -15,7 +15,9 @@ func defaultHotkeyBackend() hotkeyBackend {
 }
 
 func (mygoHotkeyBackend) Register(accelerator string, fn func()) error {
-	return mygo.GlobalShortcut.Register(accelerator, fn)
+	return mygo.GlobalShortcut.RegisterWith(accelerator, mygo.GlobalShortcutOptions{
+		Description: "Airvoice: Toggle Mobile Voice",
+	}, fn)
 }
 
 func (mygoHotkeyBackend) Unregister(accelerator string) {

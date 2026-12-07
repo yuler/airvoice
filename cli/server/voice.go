@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -120,6 +121,31 @@ func (s *Server) voiceTriggerTimeout() time.Duration {
 func (s *Server) BestVoiceTarget(deviceFilter string) (ClientInfo, bool) {
 	info, _, ok := s.hub.SelectVoiceTarget(deviceFilter)
 	return info, ok
+}
+
+// VoiceCapableDevices returns a deduplicated, sorted list of connected LAN
+// device names that advertise the "voice_trigger" capability.
+func (s *Server) VoiceCapableDevices() []string {
+	clients := s.hub.Clients()
+	seen := make(map[string]struct{}, len(clients))
+	out := make([]string, 0, len(clients))
+	for _, c := range clients {
+		if !c.HasCapability(protocol.CapabilityVoiceTrigger) {
+			continue
+		}
+		name := strings.TrimSpace(c.DeviceName)
+		if name == "" {
+			continue
+		}
+		key := strings.ToLower(name)
+		if _, dup := seen[key]; dup {
+			continue
+		}
+		seen[key] = struct{}{}
+		out = append(out, name)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // TriggerVoice sends a voice command to the best matching LAN client that

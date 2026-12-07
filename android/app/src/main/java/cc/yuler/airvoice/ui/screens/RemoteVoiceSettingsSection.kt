@@ -1,5 +1,6 @@
 package cc.yuler.airvoice.ui.screens
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -98,21 +99,28 @@ internal fun RemoteVoiceSettingsSection(
                     .padding(bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                val requiresRestrictedSettings = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 Text(
-                    text = strings.restrictedSettingsHint,
+                    text = if (requiresRestrictedSettings) {
+                        strings.restrictedSettingsHint
+                    } else {
+                        strings.legacyAccessibilityHint
+                    },
                     fontSize = 12.sp,
                     lineHeight = 16.sp,
                     color = secondaryTextColor()
                 )
-                Text(
-                    text = strings.openAppInfo,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = AppColors.accent,
-                    modifier = Modifier.clickable {
-                        AirvoiceAccessibilityService.openAppInfoSettings(context)
-                    }
-                )
+                if (requiresRestrictedSettings) {
+                    Text(
+                        text = strings.openAppInfo,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = AppColors.accent,
+                        modifier = Modifier.clickable {
+                            AirvoiceAccessibilityService.openAppInfoSettings(context)
+                        }
+                    )
+                }
             }
         }
 

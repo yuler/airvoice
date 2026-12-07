@@ -131,6 +131,10 @@ type uiStrings struct {
 	VoiceHotkeyLinuxHint   string
 	VoiceHotkeyCopyCmd     string
 	VoiceHotkeyCmdCopied   string
+	VoiceDeviceLabel       string
+	VoiceDeviceAuto        string
+	VoiceDeviceOfflineFmt  string
+	VoiceDeviceHint        string
 }
 
 var stringsZH = uiStrings{
@@ -209,9 +213,13 @@ var stringsZH = uiStrings{
 	VoiceHotkeyPlaceholder: "未开启（如 Option+Space）",
 	VoiceHotkeyHint:        "按快捷键触发手机语音输入，留空即关闭（例如 Alt+Space、Cmd+Shift+V）",
 	VoiceHotkeyClear:       "清除",
-	VoiceHotkeyLinuxHint:   "Linux 下请在桌面环境/窗口管理器中将快捷键绑定到 `airvoice trigger`",
+	VoiceHotkeyLinuxHint:   "若当前 Linux 桌面不支持全局快捷键，可在 WM/DE 中绑定 `airvoice trigger`",
 	VoiceHotkeyCopyCmd:     "复制命令",
 	VoiceHotkeyCmdCopied:   "命令已复制",
+	VoiceDeviceLabel:       "默认语音设备",
+	VoiceDeviceAuto:        "自动（最近活跃）",
+	VoiceDeviceOfflineFmt:  "%s（离线）",
+	VoiceDeviceHint:        "优先触发所选设备；该设备离线时自动回退到其他在线手机",
 }
 
 var stringsEN = uiStrings{
@@ -290,9 +298,13 @@ var stringsEN = uiStrings{
 	VoiceHotkeyPlaceholder: "Off (e.g. Alt+Space)",
 	VoiceHotkeyHint:        "Global shortcut to toggle mobile voice input. Leave empty to disable.",
 	VoiceHotkeyClear:       "Clear",
-	VoiceHotkeyLinuxHint:   "On Linux, bind `airvoice trigger` in your WM/DE shortcut settings.",
+	VoiceHotkeyLinuxHint:   "If your Linux WM/DE doesn't support global shortcuts, bind `airvoice trigger` instead.",
 	VoiceHotkeyCopyCmd:     "Copy command",
 	VoiceHotkeyCmdCopied:   "Command copied",
+	VoiceDeviceLabel:       "Preferred Voice Device",
+	VoiceDeviceAuto:        "Auto (most recent)",
+	VoiceDeviceOfflineFmt:  "%s (offline)",
+	VoiceDeviceHint:        "Prioritizes this phone; falls back to another connected phone if offline.",
 }
 
 func mygoTheme(dark bool) *ui.Theme {

@@ -18,6 +18,7 @@ import cc.yuler.airvoice.models.ShortcutOS
 import cc.yuler.airvoice.models.ThemeMode
 import cc.yuler.airvoice.models.VoiceCalibrationKey
 import cc.yuler.airvoice.models.VoiceCalibrationTarget
+import cc.yuler.airvoice.models.VoicePoint
 import cc.yuler.airvoice.services.AccessibilityTapDispatcher
 import cc.yuler.airvoice.services.ActiveTransport
 import cc.yuler.airvoice.services.AirvoiceAccessibilityService
@@ -138,7 +139,10 @@ class AirvoiceViewModel internal constructor(
     private var wifiMonitor: WifiNetworkMonitor? = null
 
     @Volatile private var isAppInForeground = false
-    @Volatile private var isImeVisible = false
+    private val _isImeVisible = MutableStateFlow(false)
+    @Volatile private var editorTapPoint: VoicePoint? = null
+    private val _pendingCalibration = MutableStateFlow<VoiceCalibrationTarget?>(null)
+    val pendingCalibration: StateFlow<VoiceCalibrationTarget?> = _pendingCalibration.asStateFlow()
     private val _editorFocusRequests = MutableSharedFlow<Unit>(
         extraBufferCapacity = 1,
         onBufferOverflow = BufferOverflow.DROP_OLDEST
@@ -229,8 +233,9 @@ class AirvoiceViewModel internal constructor(
             tapDispatcher = tapDispatcher,
             sendAck = { connectionManager.send(it) },
             isAppInForeground = { isAppInForeground },
-            isImeVisible = { isImeVisible },
+            isImeVisible = { _isImeVisible.value },
             requestEditorFocusAndKeyboard = { _editorFocusRequests.tryEmit(Unit) },
+            getEditorTapPoint = { editorTapPoint },
             getEditorText = { _inputText.value },
             sendEditorTextImmediately = { text -> sendRemoteVoiceText(text) },
             onHapticFeedback = {
@@ -306,12 +311,23 @@ class AirvoiceViewModel internal constructor(
         isAppInForeground = foreground
         if (!foreground) {
             remoteVoiceController.resetToIdle()
-            AirvoiceAccessibilityService.dismissCalibrationOverlay()
+            cancelVoiceCalibration()
         }
     }
 
     fun setImeVisible(visible: Boolean) {
-        isImeVisible = visible
+        _isImeVisible.value = visible
+    }
+
+    fun setEditorTapPoint(point: VoicePoint?) {
+        editorTapPoint = point
+    }
+
+    fun cancelVoiceCalibration() {
+        calibrationJob?.cancel()
+        calibrationJob = null
+        _pendingCalibration.value = null
+        AirvoiceAccessibilityService.dismissCalibrationOverlay()
     }
 
     fun currentCalibrationKey(): VoiceCalibrationKey = imeInfoProvider.currentKey()
@@ -326,17 +342,21 @@ class AirvoiceViewModel internal constructor(
             showToast(voiceStrings.toastEnableAccessibilityFirst, isError = true)
             return
         }
+        cancelVoiceCalibration()
+        _pendingCalibration.value = target
         _editorFocusRequests.tryEmit(Unit)
-        calibrationJob?.cancel()
         calibrationJob = viewModelScope.launch {
-            delay(350L)
+            _isImeVisible.first { it }
+            delay(150L)
+            _pendingCalibration.value = null
+            val currentVoiceStrings = currentStrings().remoteVoice
             val prompt = when (target) {
-                VoiceCalibrationTarget.START -> voiceStrings.overlayPromptStart
-                VoiceCalibrationTarget.STOP -> voiceStrings.overlayPromptStop
+                VoiceCalibrationTarget.START -> currentVoiceStrings.overlayPromptStart
+                VoiceCalibrationTarget.STOP -> currentVoiceStrings.overlayPromptStop
             }
             val shown = AirvoiceAccessibilityService.showCalibrationOverlay(
                 prompt = prompt,
-                cancelLabel = voiceStrings.overlayCancel,
+                cancelLabel = currentVoiceStrings.overlayCancel,
                 onCaptured = { point ->
                     val key = imeInfoProvider.currentKey()
                     when (target) {

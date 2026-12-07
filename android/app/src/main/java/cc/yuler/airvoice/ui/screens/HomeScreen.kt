@@ -3,6 +3,10 @@ package cc.yuler.airvoice.ui.screens
 // Top-left status bar host switcher dropdown lives in HostSwitcherMenu.kt.
 // InputMethodTipsView lives in ui/components/InputMethodTipsView.kt.
 // SendActionBar (Auto-send toggle + Send button) lives in ui/components/SendActionBar.kt.
+import android.content.Context
+import android.graphics.Point
+import android.os.Build
+import android.view.WindowManager
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -28,14 +32,18 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cc.yuler.airvoice.models.ShortcutPresets
+import cc.yuler.airvoice.models.VoicePoint
 import cc.yuler.airvoice.services.ActiveTransport
 import cc.yuler.airvoice.services.ConnectionStatus
 import cc.yuler.airvoice.services.RemoteVoiceState
@@ -69,6 +77,7 @@ fun HomeScreen(
     val activeHost by viewModel.pairedHost.collectAsState()
     val activeShortcutOS by viewModel.activeShortcutOS.collectAsState()
     val remoteVoiceState by viewModel.remoteVoiceController.state.collectAsState()
+    val pendingCalibration by viewModel.pendingCalibration.collectAsState()
     val allShortcuts by viewModel.shortcutStore.shortcuts.collectAsState()
     val shortcutKeys = allShortcuts[activeShortcutOS] ?: ShortcutPresets.defaultsFor(activeShortcutOS)
 
@@ -87,6 +96,7 @@ fun HomeScreen(
     val currentIsSettingsOpen by rememberUpdatedState(isSettingsOpen)
     var suppressNextImeSend by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val hostView = LocalView.current
     val appVersion = remember(context) {
         try {
             @Suppress("DEPRECATION")
@@ -266,12 +276,57 @@ fun HomeScreen(
                     .padding(top = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                if (pendingCalibration != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(AppColors.accent.copy(alpha = 0.14f))
+                            .border(1.dp, AppColors.accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = strings.remoteVoice.calibrationWaitKeyboardPrompt,
+                            fontSize = 13.sp,
+                            color = textColor,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = strings.remoteVoice.overlayCancel,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = AppColors.accent,
+                            modifier = Modifier.clickable { viewModel.cancelVoiceCalibration() }
+                        )
+                    }
+                }
+
                 // Editor
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(180.dp)
                         .padding(horizontal = 20.dp)
+                        .onGloballyPositioned { coords ->
+                            val bounds = coords.boundsInWindow()
+                            val (screenW, screenH) = realScreenSizePx(context)
+                            if (screenW > 0 && screenH > 0) {
+                                val winLoc = IntArray(2)
+                                hostView.getLocationOnScreen(winLoc)
+                                val centerX = winLoc[0] + bounds.center.x
+                                val centerY = winLoc[1] + bounds.center.y
+                                viewModel.setEditorTapPoint(
+                                    VoicePoint(
+                                        xRatio = centerX / screenW.toFloat(),
+                                        yRatio = centerY / screenH.toFloat()
+                                    ).clamped()
+                                )
+                            }
+                        }
                         .border(1.dp, borderClr, RoundedCornerShape(16.dp))
                         .background(editorBg, RoundedCornerShape(16.dp))
                 ) {
@@ -442,5 +497,18 @@ fun AutoSendCountdownBar(active: Boolean, token: Int, duration: Long) {
                     .background(countdownBarColor())
             )
         }
+    }
+}
+
+private fun realScreenSizePx(context: Context): Pair<Int, Int> {
+    val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val bounds = wm.currentWindowMetrics.bounds
+        bounds.width() to bounds.height()
+    } else {
+        val point = Point()
+        @Suppress("DEPRECATION")
+        wm.defaultDisplay.getRealSize(point)
+        point.x to point.y
     }
 }

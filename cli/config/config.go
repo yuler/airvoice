@@ -51,6 +51,9 @@ type Settings struct {
 	// VoiceHotkey is an optional global shortcut string (e.g. "Alt+Space") for
 	// triggering mobile voice input from the desktop app. Empty means disabled.
 	VoiceHotkey string `json:"voiceHotkey,omitempty"`
+	// VoiceDevice is an optional preferred mobile device name for remote voice
+	// triggers. Empty means auto-select the most recently active device.
+	VoiceDevice string `json:"voiceDevice,omitempty"`
 }
 
 var knownSettingKeys = []string{
@@ -64,6 +67,7 @@ var knownSettingKeys = []string{
 	"relayUrl",
 	"relayAuthKey",
 	"voiceHotkey",
+	"voiceDevice",
 }
 
 // NormalizeTheme returns "light", "dark", or "system". Anything else is system.

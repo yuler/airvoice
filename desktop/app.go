@@ -57,6 +57,7 @@ type Settings struct {
 	Theme          string `json:"theme,omitempty"`
 	LastRelayMode  string `json:"lastRelayMode,omitempty"`
 	VoiceHotkey    string `json:"voiceHotkey,omitempty"`
+	VoiceDevice    string `json:"voiceDevice,omitempty"`
 }
 
 type App struct {
@@ -489,6 +490,7 @@ func (a *App) loadSettings() error {
 		Theme:          config.NormalizeTheme(s.Theme),
 		LastRelayMode:  lastRelayMode,
 		VoiceHotkey:    strings.TrimSpace(s.VoiceHotkey),
+		VoiceDevice:    strings.TrimSpace(s.VoiceDevice),
 	}
 	a.omarchyTrayHintDismissed = s.OmarchyTrayHintDismissed
 	a.hostID = s.HostID
@@ -592,6 +594,7 @@ func (a *App) SaveSettings(s Settings) error {
 		Theme:          theme,
 		LastRelayMode:  s.LastRelayMode,
 		VoiceHotkey:    voiceHotkey,
+		VoiceDevice:    strings.TrimSpace(s.VoiceDevice),
 	}); err != nil {
 		return err
 	}
@@ -628,6 +631,7 @@ func (a *App) SaveSettings(s Settings) error {
 		Theme:          theme,
 		LastRelayMode:  disk.LastRelayMode,
 		VoiceHotkey:    voiceHotkey,
+		VoiceDevice:    strings.TrimSpace(s.VoiceDevice),
 	}
 	if portChanged {
 		a.port = s.Port

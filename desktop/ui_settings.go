@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"runtime"
 	"strconv"
 	"strings"
@@ -186,12 +187,13 @@ func (v *DesktopView) persistForm() {
 		RelayAuthKey:   relayAuth,
 		Theme:          theme,
 		VoiceHotkey:    voiceHotkey,
+		VoiceDevice:    strings.TrimSpace(v.formVoiceDevice),
 	}
 	curRelayMode := resolveDesktopRelayMode(cur)
 	if cur.Port == next.Port && cur.AutoStart == next.AutoStart && cur.Language == next.Language &&
 		curRelayMode == next.RelayMode && cur.RelayURL == next.RelayURL &&
 		cur.RelayAuthKey == next.RelayAuthKey && cur.Theme == next.Theme &&
-		cur.VoiceHotkey == next.VoiceHotkey {
+		cur.VoiceHotkey == next.VoiceHotkey && cur.VoiceDevice == next.VoiceDevice {
 		v.formErr = portErr
 		return
 	}
@@ -298,9 +300,25 @@ func (v *DesktopView) renderSettings(c *ui.Context, pal palette, str uiStrings) 
 }
 
 func (v *DesktopView) renderVoiceHotkeySection(c *ui.Context, pal palette, str uiStrings) {
-	ui.Column(c).FillWidth().Gap(6).Children(func() {
+	ui.Column(c).FillWidth().Gap(8).Children(func() {
 		ui.Text(c, str.VoiceHotkeySection).FontSize(12).TextColor(pal.SecondaryText)
-		if !voiceHotkeySupported() {
+		if voiceHotkeySupported() {
+			ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
+				hkIn := ui.TextInput(c, &v.formVoiceHotkey).Grow(1).Placeholder(str.VoiceHotkeyPlaceholder)
+				v.commitText(hkIn, &v.voiceHotkeyFocused)
+				if strings.TrimSpace(v.formVoiceHotkey) != "" {
+					if v.button(c, pal, str.VoiceHotkeyClear, "normal") {
+						v.formVoiceHotkey = ""
+						v.persistForm()
+					}
+				}
+			})
+			ui.Text(c, str.VoiceHotkeyHint).FontSize(11).TextColor(pal.MutedText).Wrap()
+		}
+
+		v.renderVoiceDeviceSelector(c, pal, str)
+
+		if runtime.GOOS == "linux" || !voiceHotkeySupported() {
 			ui.Column(c).FillWidth().Padding(8, 10).Radius(10).Gap(8).
 				Background(pal.BgSecondary).Border(1, pal.Border).Children(func() {
 				ui.Text(c, str.VoiceHotkeyLinuxHint).FontSize(11).TextColor(pal.SecondaryText).Wrap()
@@ -311,18 +329,52 @@ func (v *DesktopView) renderVoiceHotkeySection(c *ui.Context, pal palette, str u
 					}
 				})
 			})
-			return
 		}
-		ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
-			hkIn := ui.TextInput(c, &v.formVoiceHotkey).Grow(1).Placeholder(str.VoiceHotkeyPlaceholder)
-			v.commitText(hkIn, &v.voiceHotkeyFocused)
-			if strings.TrimSpace(v.formVoiceHotkey) != "" {
-				if v.button(c, pal, str.VoiceHotkeyClear, "normal") {
-					v.formVoiceHotkey = ""
+	})
+}
+
+func (v *DesktopView) renderVoiceDeviceSelector(c *ui.Context, pal palette, str uiStrings) {
+	connected := v.app.ConnectedVoiceDevices()
+	saved := strings.TrimSpace(v.formVoiceDevice)
+
+	options := make([]string, 0, len(connected)+2)
+	values := make([]string, 0, len(connected)+2)
+	options = append(options, str.VoiceDeviceAuto)
+	values = append(values, "")
+
+	savedOnline := false
+	for _, dev := range connected {
+		options = append(options, dev)
+		values = append(values, dev)
+		if saved != "" && strings.EqualFold(dev, saved) {
+			savedOnline = true
+		}
+	}
+	if saved != "" && !savedOnline {
+		options = append(options, fmt.Sprintf(str.VoiceDeviceOfflineFmt, saved))
+		values = append(values, saved)
+	}
+
+	selectedLabel := options[0]
+	for i, val := range values {
+		if saved != "" && strings.EqualFold(val, saved) {
+			selectedLabel = options[i]
+			break
+		}
+	}
+
+	ui.Column(c).FillWidth().Gap(4).Children(func() {
+		ui.Text(c, str.VoiceDeviceLabel).FontSize(12).TextColor(pal.SecondaryText)
+		sel := ui.Select(c, &selectedLabel, options).FillWidth()
+		if sel.Changed() {
+			for i, opt := range options {
+				if opt == selectedLabel {
+					v.formVoiceDevice = values[i]
 					v.persistForm()
+					break
 				}
 			}
-		})
-		ui.Text(c, str.VoiceHotkeyHint).FontSize(11).TextColor(pal.MutedText).Wrap()
+		}
+		ui.Text(c, str.VoiceDeviceHint).FontSize(11).TextColor(pal.MutedText).Wrap()
 	})
 }
