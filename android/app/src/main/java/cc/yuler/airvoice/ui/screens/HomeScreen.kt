@@ -36,8 +36,14 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,7 +64,7 @@ import cc.yuler.airvoice.ui.viewmodel.AirvoiceViewModel
 @Composable
 fun HomeScreen(
     viewModel: AirvoiceViewModel,
-    isSettingsOpen: Boolean = false,
+    isOverlayOpen: Boolean = false,
     onScanQr: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenShortcutEditor: () -> Unit = {}
@@ -82,7 +88,10 @@ fun HomeScreen(
     val shortcutKeys = allShortcuts[activeShortcutOS] ?: ShortcutPresets.defaultsFor(activeShortcutOS)
 
     val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val isWindowFocused = LocalWindowInfo.current.isWindowFocused
 
     val bgColor = backgroundColor()
     val textColor = primaryTextColor()
@@ -93,8 +102,27 @@ fun HomeScreen(
 
     val density = LocalDensity.current
     val imeInsets = WindowInsets.ime
-    val currentIsSettingsOpen by rememberUpdatedState(isSettingsOpen)
+    var isResumed by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> isResumed = true
+                Lifecycle.Event.ON_PAUSE -> isResumed = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val currentIsResumed by rememberUpdatedState(isResumed)
+    val currentIsOverlayOpen by rememberUpdatedState(isOverlayOpen)
+    val currentIsWindowFocused by rememberUpdatedState(isWindowFocused)
     var suppressNextImeSend by remember { mutableStateOf(false) }
+    val autoFocusTracker = remember { HomeKeyboardAutoFocusTracker() }
+    var autoFocusToken by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     val hostView = LocalView.current
     val appVersion = remember(context) {
@@ -106,15 +134,43 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(350)
-        focusRequester.requestFocus()
-        keyboardController?.show()
+    LaunchedEffect(isResumed, isOverlayOpen, isWindowFocused) {
+        val transition = autoFocusTracker.onStateChanged(
+            isResumed = isResumed,
+            isOverlayOpen = isOverlayOpen,
+            isWindowFocused = isWindowFocused
+        )
+        if (transition.shouldClearFocus) {
+            focusManager.clearFocus(force = true)
+            if (isOverlayOpen) {
+                keyboardController?.hide()
+            }
+        }
+        if (transition.shouldRequestFocusAndIme) {
+            autoFocusToken += 1
+        }
+    }
+    LaunchedEffect(autoFocusToken) {
+        if (autoFocusToken == 0) return@LaunchedEffect
+        focusEditorAndShowKeyboard(
+            focusManager = focusManager,
+            focusRequester = focusRequester,
+            keyboardController = keyboardController,
+            hostView = hostView,
+            isImeVisible = { imeInsets.getBottom(density) > 0 },
+            canStillShow = { currentIsResumed && !currentIsOverlayOpen && currentIsWindowFocused }
+        )
     }
     LaunchedEffect(viewModel) {
-        viewModel.editorFocusRequests.collect {
-            focusRequester.requestFocus()
-            keyboardController?.show()
+        viewModel.editorFocusRequests.collectLatest {
+            focusEditorAndShowKeyboard(
+                focusManager = focusManager,
+                focusRequester = focusRequester,
+                keyboardController = keyboardController,
+                hostView = hostView,
+                isImeVisible = { imeInsets.getBottom(density) > 0 },
+                canStillShow = { currentIsResumed && !currentIsOverlayOpen && currentIsWindowFocused }
+            )
         }
     }
     LaunchedEffect(density, imeInsets) {
@@ -123,7 +179,7 @@ fun HomeScreen(
             .collect { isImeVisible ->
                 viewModel.setImeVisible(isImeVisible)
                 if (prevImeVisible && !isImeVisible) {
-                    if (suppressNextImeSend || currentIsSettingsOpen) {
+                    if (suppressNextImeSend || currentIsOverlayOpen) {
                         suppressNextImeSend = false
                     } else {
                         viewModel.triggerImmediateSend()
@@ -227,7 +283,12 @@ fun HomeScreen(
                             .size(36.dp)
                             .clip(CircleShape)
                             .background(chipBackgroundColor())
-                            .clickable(onClick = onScanQr),
+                            .clickable {
+                                suppressNextImeSend = true
+                                focusManager.clearFocus(force = true)
+                                keyboardController?.hide()
+                                onScanQr()
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(

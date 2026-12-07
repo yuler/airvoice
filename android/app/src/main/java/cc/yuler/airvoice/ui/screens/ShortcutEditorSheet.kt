@@ -10,32 +10,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -52,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import cc.yuler.airvoice.models.ShortcutKey
 import cc.yuler.airvoice.models.ShortcutOS
 import cc.yuler.airvoice.models.ShortcutPresets
+import cc.yuler.airvoice.ui.components.IosStyleBottomSheet
 import cc.yuler.airvoice.ui.i18n.LocalAppStrings
 import cc.yuler.airvoice.ui.theme.AppColors
 import cc.yuler.airvoice.ui.theme.backgroundColor
@@ -61,7 +54,7 @@ import cc.yuler.airvoice.ui.theme.secondaryBackgroundColor
 import cc.yuler.airvoice.ui.theme.secondaryTextColor
 import cc.yuler.airvoice.ui.viewmodel.AirvoiceViewModel
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ShortcutEditorSheet(
     viewModel: AirvoiceViewModel,
@@ -81,50 +74,11 @@ fun ShortcutEditorSheet(
         }
     }
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = backgroundColor(),
-        contentColor = primaryTextColor(),
-        dragHandle = {
-            BottomSheetDefaults.DragHandle(color = borderColor())
-        }
+    IosStyleBottomSheet(
+        title = strings.shortcutEditorTitle,
+        doneLabel = strings.done,
+        onDismiss = onDismiss
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = strings.shortcutEditorTitle,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = primaryTextColor()
-                )
-                TextButton(
-                    onClick = onDismiss,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = strings.done,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = AppColors.accent
-                    )
-                }
-            }
 
             // OS Segmented Tabs
             SegmentedSelector(
@@ -265,7 +219,6 @@ fun ShortcutEditorSheet(
                     )
                 }
             }
-        }
     }
 
     if (showAddDialog) {
