@@ -54,6 +54,7 @@ type DesktopView struct {
 	formRelayURL  string
 	formRelayAuth      string
 	formVoiceHotkey    string
+	formVoiceDevice    string
 	formAutoStart      bool
 	formErr            string
 	portFocused        bool
@@ -92,6 +93,7 @@ func (v *DesktopView) syncFormFromSettings(s Settings) {
 	v.formRelayURL = s.RelayURL
 	v.formRelayAuth = s.RelayAuthKey
 	v.formVoiceHotkey = FormatVoiceHotkeyDisplay(s.VoiceHotkey, runtime.GOOS)
+	v.formVoiceDevice = strings.TrimSpace(s.VoiceDevice)
 	v.formAutoStart = s.AutoStart
 	v.formErr = ""
 	v.langIdx = langIndex(v.lang)

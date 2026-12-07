@@ -72,7 +72,9 @@ func TestRelayClientTriggerVoice(t *testing.T) {
 	}
 
 	// Phone replies to the encrypted voice command with an encrypted voice_ack.
+	done1 := make(chan struct{})
 	go func() {
+		defer close(done1)
 		cmd := phone.readEncrypted()
 		if cmd.Type != "voice" || cmd.Action != protocol.VoiceActionToggle {
 			return
@@ -86,12 +88,15 @@ func TestRelayClientTriggerVoice(t *testing.T) {
 	}()
 
 	res := client.TriggerVoice(context.Background(), protocol.VoiceActionToggle)
+	<-done1
 	if !res.OK || res.State != protocol.VoiceStateListening || res.Device != "Pixel 9" {
 		t.Fatalf("unexpected relay TriggerVoice result: %+v", res)
 	}
 
 	// RouteVoiceTrigger with nil LAN server should also route to relay.
+	done2 := make(chan struct{})
 	go func() {
+		defer close(done2)
 		cmd := phone.readEncrypted()
 		if cmd.Type != "voice" || cmd.Action != protocol.VoiceActionStop {
 			return
@@ -109,7 +114,35 @@ func TestRelayClientTriggerVoice(t *testing.T) {
 	}()
 
 	res2 := RouteVoiceTrigger(context.Background(), nil, client, protocol.VoiceActionStop, "Pixel 9")
+	<-done2
 	if !res2.OK || res2.State != protocol.VoiceStateStopped || res2.Device != "Pixel 9" {
 		t.Fatalf("unexpected RouteVoiceTrigger result: %+v", res2)
+	}
+
+	// RouteVoiceTriggerWithPreference falls back to online Pixel 9 when preferred device is offline.
+	done3 := make(chan struct{})
+	go func() {
+		defer close(done3)
+		cmd := phone.readEncrypted()
+		if cmd.Type != "voice" || cmd.Action != protocol.VoiceActionToggle {
+			return
+		}
+		phone.sendEncrypted(protocol.Inbound{
+			Type:  "voice_ack",
+			ID:    cmd.ID,
+			OK:    true,
+			State: protocol.VoiceStateListening,
+		})
+	}()
+	res3 := RouteVoiceTriggerWithPreference(context.Background(), nil, client, protocol.VoiceActionToggle, "", "Offline Phone")
+	<-done3
+	if !res3.OK || res3.State != protocol.VoiceStateListening || res3.Device != "Pixel 9" {
+		t.Fatalf("expected fallback to Pixel 9 when preferred offline, got %+v", res3)
+	}
+
+	// Explicit device filter remains strict and does not fall back.
+	res4 := RouteVoiceTriggerWithPreference(context.Background(), nil, client, protocol.VoiceActionToggle, "Offline Phone", "Pixel 9")
+	if res4.OK || res4.Code != protocol.ErrCodeNoCapableDevice {
+		t.Fatalf("expected strict no_capable_device for explicit offline device, got %+v", res4)
 	}
 }

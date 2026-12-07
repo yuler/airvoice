@@ -150,25 +150,30 @@ func TestAppTriggerVoiceFeedbackAndSettings(t *testing.T) {
 		t.Fatalf("expected 1 error notification, got %v", fb.notifications)
 	}
 
-	// Saving and clearing VoiceHotkey persists cleanly.
+	// Saving and clearing VoiceHotkey + VoiceDevice persists cleanly.
 	s := app.GetSettings()
 	s.VoiceHotkey = "Option+Space"
+	s.VoiceDevice = "Xiaomi 12"
 	if err := app.SaveSettings(s); err != nil {
-		t.Fatalf("SaveSettings with hotkey: %v", err)
+		t.Fatalf("SaveSettings with hotkey and device: %v", err)
 	}
 	if got := app.GetSettings().VoiceHotkey; got != "Alt+Space" {
 		t.Fatalf("expected canonical Alt+Space, got %q", got)
 	}
+	if got := app.GetSettings().VoiceDevice; got != "Xiaomi 12" {
+		t.Fatalf("expected VoiceDevice Xiaomi 12, got %q", got)
+	}
 
 	s.VoiceHotkey = ""
+	s.VoiceDevice = ""
 	if err := app.SaveSettings(s); err != nil {
-		t.Fatalf("SaveSettings clear hotkey: %v", err)
+		t.Fatalf("SaveSettings clear hotkey and device: %v", err)
 	}
 	disk, err := config.Load(settingsPath)
 	if err != nil {
 		t.Fatalf("config.Load: %v", err)
 	}
-	if disk.VoiceHotkey != "" {
-		t.Fatalf("expected cleared VoiceHotkey on disk, got %q", disk.VoiceHotkey)
+	if disk.VoiceHotkey != "" || disk.VoiceDevice != "" {
+		t.Fatalf("expected cleared VoiceHotkey and VoiceDevice on disk, got %q / %q", disk.VoiceHotkey, disk.VoiceDevice)
 	}
 }

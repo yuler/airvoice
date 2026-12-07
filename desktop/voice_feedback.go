@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"sort"
 	"strings"
 
 	"github.com/egoist/mygo"
@@ -63,6 +64,42 @@ func (a *App) EnableDesktopVoiceFeedback(tray *TrayManager) {
 	a.mu.Unlock()
 }
 
+// ConnectedVoiceDevices returns a deduplicated, sorted list of currently
+// connected mobile device names that advertise "voice_trigger".
+func (a *App) ConnectedVoiceDevices() []string {
+	a.mu.RLock()
+	srv := a.server
+	rc := a.relayClient
+	a.mu.RUnlock()
+
+	seen := make(map[string]struct{})
+	out := make([]string, 0, 4)
+	add := func(name string) {
+		trimmed := strings.TrimSpace(name)
+		if trimmed == "" {
+			return
+		}
+		key := strings.ToLower(trimmed)
+		if _, dup := seen[key]; dup {
+			return
+		}
+		seen[key] = struct{}{}
+		out = append(out, trimmed)
+	}
+	if srv != nil {
+		for _, dev := range srv.VoiceCapableDevices() {
+			add(dev)
+		}
+	}
+	if rc != nil {
+		if online, device, capable, _ := rc.PeerVoiceInfo(); online && capable {
+			add(device)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 // TriggerVoice routes a voice trigger across both LAN and Relay transports and
 // emits eyes-free feedback (chime, tray state, and OS notification on error).
 func (a *App) TriggerVoice(ctx context.Context, action, deviceFilter string) server.VoiceTriggerResult {
@@ -70,9 +107,10 @@ func (a *App) TriggerVoice(ctx context.Context, action, deviceFilter string) ser
 	srv := a.server
 	rc := a.relayClient
 	fb := a.voiceFeedback
+	preferred := a.settings.VoiceDevice
 	a.mu.RUnlock()
 
-	res := relayclient.RouteVoiceTrigger(ctx, srv, rc, action, deviceFilter)
+	res := relayclient.RouteVoiceTriggerWithPreference(ctx, srv, rc, action, deviceFilter, preferred)
 
 	if res.OK {
 		if res.State == protocol.VoiceStateListening {

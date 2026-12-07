@@ -137,6 +137,39 @@ func (c *Client) TriggerVoice(ctx context.Context, action string) server.VoiceTr
 	return server.WaitVoiceAck(ctx, ch, timeout, device)
 }
 
+// RouteVoiceTriggerWithPreference dispatches a voice command across LAN and
+// Relay transports. When explicitDevice is non-empty, only that device is
+// matched (strict). Otherwise, when preferredDevice is non-empty and currently
+// online with "voice_trigger", it is prioritized; if offline, routing falls
+// back to the most recently active voice-capable device.
+func RouteVoiceTriggerWithPreference(ctx context.Context, lan *server.Server, relay *Client, action, explicitDevice, preferredDevice string) server.VoiceTriggerResult {
+	if strings.TrimSpace(explicitDevice) != "" {
+		return RouteVoiceTrigger(ctx, lan, relay, action, explicitDevice)
+	}
+	if pref := strings.TrimSpace(preferredDevice); pref != "" {
+		if hasVoiceTarget(lan, relay, pref) {
+			return RouteVoiceTrigger(ctx, lan, relay, action, pref)
+		}
+	}
+	return RouteVoiceTrigger(ctx, lan, relay, action, "")
+}
+
+func hasVoiceTarget(lan *server.Server, relay *Client, deviceFilter string) bool {
+	filter := strings.TrimSpace(deviceFilter)
+	if lan != nil {
+		if _, ok := lan.BestVoiceTarget(filter); ok {
+			return true
+		}
+	}
+	if relay != nil {
+		online, device, capable, _ := relay.PeerVoiceInfo()
+		if online && capable && (filter == "" || strings.EqualFold(strings.TrimSpace(device), filter)) {
+			return true
+		}
+	}
+	return false
+}
+
 // RouteVoiceTrigger dispatches a voice command across LAN and Relay transports,
 // selecting the most recently active client advertising "voice_trigger"
 // (optionally filtered by device name).

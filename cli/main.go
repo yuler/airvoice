@@ -360,7 +360,7 @@ func runRelayServer(opts serveOptions, lock *instance.Lock) int {
 
 	if lanSrv != nil {
 		lanSrv.SetVoiceTriggerHandler(func(ctx context.Context, req server.VoiceTriggerRequest) server.VoiceTriggerResult {
-			return relayclient.RouteVoiceTrigger(ctx, lanSrv, client, req.Action, req.Device)
+			return relayclient.RouteVoiceTriggerWithPreference(ctx, lanSrv, client, req.Action, req.Device, s.VoiceDevice)
 		})
 	}
 
