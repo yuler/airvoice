@@ -6,28 +6,37 @@ struct SendActionBarView: View {
     let autoSendEnabled: Bool
     let isConnected: Bool
     let inFlight: Bool
+    let isVoiceListening: Bool
     let hapticEnabled: Bool
     let theme: AppTheme
     let strings: AppStrings
     let onToggleAutoSend: () -> Void
     let onManualSend: () -> Void
+    let onStopVoice: () -> Void
 
-    private var sendEnabled: Bool {
-        isConnected && !inFlight
+    private var primaryEnabled: Bool {
+        if isVoiceListening { return true }
+        return isConnected && !inFlight
     }
 
     private var sendBackground: Color {
-        if autoSendEnabled {
-            return theme.sendButtonBackground.opacity(sendEnabled ? 1 : 0.5)
+        if isVoiceListening {
+            return theme.accent
         }
-        return theme.accent.opacity(sendEnabled ? 1 : 0.35)
+        if autoSendEnabled {
+            return theme.sendButtonBackground.opacity(primaryEnabled ? 1 : 0.5)
+        }
+        return theme.accent.opacity(primaryEnabled ? 1 : 0.35)
     }
 
     private var sendForeground: Color {
+        if isVoiceListening {
+            return Color.white
+        }
         if autoSendEnabled {
             return theme.primaryText
         }
-        return Color.white.opacity(sendEnabled ? 1 : 0.7)
+        return Color.white.opacity(primaryEnabled ? 1 : 0.7)
     }
 
     var body: some View {
@@ -60,10 +69,16 @@ struct SendActionBarView: View {
             .accessibilityLabel(strings.autoSendLabel)
             .accessibilityAddTraits(autoSendEnabled ? [.isSelected] : [])
 
-            Button(action: onManualSend) {
+            Button {
+                if isVoiceListening {
+                    onStopVoice()
+                } else {
+                    onManualSend()
+                }
+            } label: {
                 HStack(spacing: 8) {
-                    Image(systemName: "paperplane.fill")
-                    Text(strings.sendToPc)
+                    Image(systemName: isVoiceListening ? "stop.fill" : "paperplane.fill")
+                    Text(isVoiceListening ? strings.voiceStop : strings.sendToPc)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                 }
@@ -74,8 +89,10 @@ struct SendActionBarView: View {
                 .background(sendBackground)
                 .clipShape(Capsule())
             }
-            .disabled(!sendEnabled)
+            .disabled(!primaryEnabled)
+            .accessibilityLabel(isVoiceListening ? strings.voiceStop : strings.sendToPc)
         }
         .animation(.easeInOut(duration: 0.18), value: autoSendEnabled)
+        .animation(.easeInOut(duration: 0.18), value: isVoiceListening)
     }
 }
