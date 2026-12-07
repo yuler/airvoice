@@ -60,13 +60,17 @@ func (v *DesktopView) openSettings() {
 	v.mu.Lock()
 	wasOpen := v.showSettings
 	v.showSettings = true
+	wasRecording := false
 	if !wasOpen {
 		v.portFocused = false
 		v.relayFocused = false
 		v.authFocused = false
-		v.syncFormFromSettings(v.app.GetSettings())
+		wasRecording = v.syncFormFromSettings(v.app.GetSettings())
 	}
 	v.mu.Unlock()
+	if wasRecording {
+		v.app.ResumeVoiceHotkey()
+	}
 }
 
 func (v *DesktopView) toggleSettings() {
@@ -79,8 +83,11 @@ func (v *DesktopView) toggleSettings() {
 		v.portFocused = false
 		v.relayFocused = false
 		v.authFocused = false
-		v.syncFormFromSettings(v.app.GetSettings())
+		wasRecording := v.syncFormFromSettings(v.app.GetSettings())
 		v.mu.Unlock()
+		if wasRecording {
+			v.app.ResumeVoiceHotkey()
+		}
 	} else {
 		v.cancelHotkeyRecording()
 	}

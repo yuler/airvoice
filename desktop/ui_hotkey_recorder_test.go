@@ -335,3 +335,48 @@ func TestWaylandHidesRecorderAndShowsTriggerTip(t *testing.T) {
 		t.Fatalf("copied = %q, want %q", copied, "airvoice trigger")
 	}
 }
+
+func TestToggleRelayWhileRecordingResumesHotkey(t *testing.T) {
+	origSupported := isVoiceHotkeySupported
+	isVoiceHotkeySupported = func() bool { return true }
+	t.Cleanup(func() { isVoiceHotkeySupported = origSupported })
+
+	app := newTestApp(t)
+	backend := &fakeHotkeyBackend{}
+	app.voiceHotkey = newVoiceHotkeyManager(backend)
+	if err := app.voiceHotkey.Apply("Alt+Space", app.onVoiceHotkeyPressed); err != nil {
+		t.Fatalf("initial Apply: %v", err)
+	}
+	s := app.GetSettings()
+	s.VoiceHotkey = "Alt+Space"
+	if err := app.SaveSettings(s); err != nil {
+		t.Fatalf("initial SaveSettings: %v", err)
+	}
+
+	v := NewDesktopView(app, "0.7.0")
+	v.mu.Lock()
+	v.showSettings = true
+	v.lang = "en-US"
+	v.mu.Unlock()
+
+	v.startHotkeyRecording()
+	if !v.hotkeyRecording {
+		t.Fatal("expected hotkeyRecording=true")
+	}
+	if backend.registered["Alt+Space"] {
+		t.Fatal("expected active hotkey suspended while recording")
+	}
+
+	// The Relay switch stays visible while Settings is open and syncs the form
+	// under the view mutex. That path must still resume the suspended hotkey.
+	v.toggleRelay(true)
+	if v.hotkeyRecording {
+		t.Fatal("expected recording to stop after toggleRelay syncs settings")
+	}
+	if !backend.registered["Alt+Space"] {
+		t.Fatal("expected Alt+Space to be re-registered after toggleRelay")
+	}
+	if got := app.GetSettings().VoiceHotkey; got != "Alt+Space" {
+		t.Fatalf("VoiceHotkey = %q, want Alt+Space", got)
+	}
+}
