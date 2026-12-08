@@ -1,6 +1,6 @@
 package cc.yuler.airvoice.ui.screens
 
-import android.content.pm.PackageManager
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +13,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cc.yuler.airvoice.services.AppUpdate
 import cc.yuler.airvoice.services.AppUpdateInstaller
+import cc.yuler.airvoice.services.InstallSessionEvent
 import cc.yuler.airvoice.services.UpdateCheckResult
 import cc.yuler.airvoice.services.checkForAppUpdate
 import cc.yuler.airvoice.ui.i18n.LocalAppStrings
@@ -43,6 +45,7 @@ private sealed interface UpdateFlowState {
     data object Checking : UpdateFlowState
     data class Available(val current: String, val latest: String, val apkUrl: String) : UpdateFlowState
     data class Downloading(val latest: String, val progress: Float?) : UpdateFlowState
+    data object Installing : UpdateFlowState
     data class NeedInstallPermission(val apkFile: File, val expectedVersionCode: Int) : UpdateFlowState
     data object Failed : UpdateFlowState
 }
@@ -56,6 +59,42 @@ internal fun AppUpdateAboutRows(
     val scope = rememberCoroutineScope()
     var flow by remember { mutableStateOf<UpdateFlowState>(UpdateFlowState.Idle) }
 
+    LaunchedEffect(Unit) {
+        AppUpdateInstaller.sessionEvents.collect { event ->
+            when (event) {
+                is InstallSessionEvent.PendingUserAction -> {
+                    val started = runCatching {
+                        val launch = Intent(event.confirmIntent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        context.startActivity(launch)
+                        true
+                    }.getOrDefault(false)
+                    if (!started) {
+                        flow = UpdateFlowState.Failed
+                    }
+                }
+                is InstallSessionEvent.Succeeded,
+                is InstallSessionEvent.Aborted -> {
+                    flow = UpdateFlowState.Idle
+                }
+                is InstallSessionEvent.Failed -> {
+                    flow = UpdateFlowState.Failed
+                }
+            }
+        }
+    }
+
+    fun commitSessionInstall(apkFile: File) {
+        flow = UpdateFlowState.Installing
+        scope.launch {
+            val committed = withContext(Dispatchers.IO) {
+                runCatching { AppUpdateInstaller.installWithSession(context, apkFile) }
+            }
+            if (committed.isFailure) {
+                flow = UpdateFlowState.Failed
+            }
+        }
+    }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
@@ -67,8 +106,8 @@ internal fun AppUpdateAboutRows(
                 pending.apkFile,
                 pending.expectedVersionCode
             )
-            if (verified && launchInstaller(context, pending.apkFile)) {
-                flow = UpdateFlowState.Idle
+            if (verified) {
+                commitSessionInstall(pending.apkFile)
             } else {
                 flow = UpdateFlowState.Failed
             }
@@ -89,11 +128,7 @@ internal fun AppUpdateAboutRows(
             flow = UpdateFlowState.NeedInstallPermission(apkFile, expectedVersionCode)
             return
         }
-        flow = if (launchInstaller(context, apkFile)) {
-            UpdateFlowState.Idle
-        } else {
-            UpdateFlowState.Failed
-        }
+        commitSessionInstall(apkFile)
     }
 
     fun beginDownload(latest: String, apkUrl: String) {
@@ -123,7 +158,7 @@ internal fun AppUpdateAboutRows(
     }
 
     fun runCheck() {
-        if (flow is UpdateFlowState.Checking || flow is UpdateFlowState.Downloading) return
+        if (flow is UpdateFlowState.Checking || flow is UpdateFlowState.Downloading || flow is UpdateFlowState.Installing) return
         flow = UpdateFlowState.Checking
         scope.launch {
             val packageInfo = runCatching {
@@ -167,12 +202,13 @@ internal fun AppUpdateAboutRows(
         }
     }
 
-    val busy = flow is UpdateFlowState.Checking || flow is UpdateFlowState.Downloading
+    val busy = flow is UpdateFlowState.Checking || flow is UpdateFlowState.Downloading || flow is UpdateFlowState.Installing
     SettingsDivider()
     SettingsNavigationRow(
         label = when (flow) {
             is UpdateFlowState.Checking -> strings.updateCheckingLabel
             is UpdateFlowState.Downloading -> strings.updateDownloadingLabel
+            is UpdateFlowState.Installing -> strings.updateInstallingLabel
             else -> strings.checkForUpdatesLabel
         },
         onClick = { if (!busy) runCheck() }
@@ -286,20 +322,4 @@ internal fun AppUpdateAboutRows(
             }
         )
     }
-}
-
-private fun launchInstaller(
-    context: android.content.Context,
-    apkFile: File
-): Boolean {
-    val intent = AppUpdateInstaller.installApkIntent(context, apkFile)
-    val canHandle = context.packageManager.queryIntentActivities(
-        intent,
-        PackageManager.MATCH_DEFAULT_ONLY
-    ).isNotEmpty()
-    if (!canHandle) return false
-    return runCatching {
-        context.startActivity(intent)
-        true
-    }.getOrDefault(false)
 }
