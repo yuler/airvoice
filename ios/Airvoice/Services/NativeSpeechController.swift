@@ -141,7 +141,9 @@ struct SpeechTranscriptAccumulator {
         }
 
         let sharedPrefix = Self.commonPrefixCount(prev, next)
-        let isDigitFormat = next.contains(where: \.isNumber) && !prev.contains(where: \.isNumber)
+        // CJK numerals (两千…) are Character.isNumber in Swift, so detect
+        // ASCII↔non-ASCII numeric rewrites instead of "next has digits, prev doesn't".
+        let isDigitFormat = Self.isNumberFormatRewrite(prev, next)
         let elapsed = lastNonEmptyUpdateAt.map { now - $0 } ?? 0
 
         if elapsed >= Self.pauseResetThresholdSeconds {
@@ -162,6 +164,21 @@ struct SpeechTranscriptAccumulator {
         }
 
         return false
+    }
+
+    /// True when ASR rewrites the same number between ASCII digits and
+    /// non-ASCII numeric characters (e.g. `两千零二十六` ↔ `2026`).
+    private static func isNumberFormatRewrite(_ prev: String, _ next: String) -> Bool {
+        func isASCIIDigitString(_ text: String) -> Bool {
+            !text.isEmpty && text.allSatisfy { $0.isASCII && $0.isNumber }
+        }
+        func isNonASCIINumericString(_ text: String) -> Bool {
+            !text.isEmpty
+                && text.contains(where: { !$0.isASCII })
+                && text.allSatisfy(\.isNumber)
+        }
+        return (isASCIIDigitString(next) && isNonASCIINumericString(prev))
+            || (isASCIIDigitString(prev) && isNonASCIINumericString(next))
     }
 
     private static func normalizedCore(_ text: String) -> String {

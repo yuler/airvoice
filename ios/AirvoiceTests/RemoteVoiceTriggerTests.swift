@@ -459,12 +459,17 @@ final class RemoteVoiceTriggerTests: XCTestCase {
         )
 
         // Live ASR corrections and number formatting stay in the same segment.
+        // CJK numerals count as Character.isNumber, so a pause must not commit
+        // when ASR rewrites them into ASCII digits (or the reverse).
         acc.reset()
         XCTAssertEqual(acc.ingest(transcript: "今天天汽", isFinal: false, now: 1.0), "今天天汽")
         XCTAssertEqual(acc.ingest(transcript: "今天天气", isFinal: false, now: 1.2), "今天天气")
         acc.reset()
         XCTAssertEqual(acc.ingest(transcript: "两千零二十六", isFinal: false, now: 1.0), "两千零二十六")
         XCTAssertEqual(acc.ingest(transcript: "2026", isFinal: false, now: 1.9), "2026")
+        acc.reset()
+        XCTAssertEqual(acc.ingest(transcript: "2026", isFinal: false, now: 1.0), "2026")
+        XCTAssertEqual(acc.ingest(transcript: "两千零二十六", isFinal: false, now: 1.9), "两千零二十六")
 
         // Finalization commits English segments with a single space, and empty final keeps current segment.
         acc.reset()
