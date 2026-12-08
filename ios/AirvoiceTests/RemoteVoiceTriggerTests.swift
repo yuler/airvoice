@@ -266,7 +266,7 @@ final class RemoteVoiceTriggerTests: XCTestCase {
 
         speech.emitPartial("你好")
         XCTAssertEqual(viewModel.text, "你好")
-        XCTAssertTrue(autoSend.countdownActive)
+        XCTAssertFalse(autoSend.countdownActive)
 
         speech.finalTranscriptOnStop = "你好，世界。"
         viewModel.handleVoiceCommand(
@@ -286,17 +286,21 @@ final class RemoteVoiceTriggerTests: XCTestCase {
         XCTAssertEqual(sentVoiceAcks[1].state, VoiceTriggerState.stopped.rawValue)
     }
 
-    func testStopCancelsAutoSendCountdownBeforeSpeechFlush() async throws {
+    func testStartCancelsExistingAutoSendCountdownAndWaitsForSpeechFlushOnStop() async throws {
         autoSend.autoSendDelay = 0.05
+        viewModel.text = "prefix"
+        autoSend.textDidChange(viewModel.text)
+        XCTAssertTrue(autoSend.countdownActive)
 
         viewModel.handleVoiceCommand(
             VoiceCommand(id: "cmd-start", action: "start", ts: 1),
             connection: connection,
             autoSend: autoSend
         )
+        XCTAssertFalse(autoSend.countdownActive)
         speech.emitPartial("hello from voice")
-        XCTAssertEqual(viewModel.text, "hello from voice")
-        XCTAssertTrue(autoSend.countdownActive)
+        XCTAssertEqual(viewModel.text, "prefix hello from voice")
+        XCTAssertFalse(autoSend.countdownActive)
 
         speech.shouldDeferStopCompletion = true
         speech.finalTranscriptOnStop = "hello from voice"
@@ -311,13 +315,13 @@ final class RemoteVoiceTriggerTests: XCTestCase {
         XCTAssertTrue(sentTexts.isEmpty)
         XCTAssertTrue(sentVoiceAcks.filter { $0.id == "cmd-stop" }.isEmpty)
 
-        // Cancelled countdown must not fire during the speech-flush window.
+        // Auto-send must not fire during the speech-flush window.
         try await Task.sleep(nanoseconds: 120_000_000)
         XCTAssertTrue(sentTexts.isEmpty)
 
         speech.completePendingStop()
         XCTAssertEqual(sentTexts.count, 1)
-        XCTAssertEqual(sentTexts[0].content, "hello from voice")
+        XCTAssertEqual(sentTexts[0].content, "prefix hello from voice")
         XCTAssertEqual(sentVoiceAcks.last?.id, "cmd-stop")
         XCTAssertEqual(sentVoiceAcks.last?.ok, true)
         XCTAssertEqual(sentVoiceAcks.last?.state, VoiceTriggerState.stopped.rawValue)
@@ -354,7 +358,7 @@ final class RemoteVoiceTriggerTests: XCTestCase {
             autoSend: autoSend
         )
         speech.emitPartial("local stop text")
-        XCTAssertTrue(autoSend.countdownActive)
+        XCTAssertFalse(autoSend.countdownActive)
         autoSend.markAcked("local stop text")
 
         speech.shouldDeferStopCompletion = true
@@ -394,7 +398,7 @@ final class RemoteVoiceTriggerTests: XCTestCase {
         XCTAssertEqual(sentVoiceAcks.last?.state, VoiceTriggerState.stopped.rawValue)
     }
 
-    func testAutoSendFiringWhileListeningStopsRecognitionAndResetsState() async throws {
+    func testAutoSendPausedDuringVoiceListeningUntilExplicitStop() async throws {
         autoSend.autoSendDelay = 0.05
 
         viewModel.handleVoiceCommand(
@@ -404,25 +408,74 @@ final class RemoteVoiceTriggerTests: XCTestCase {
         )
         XCTAssertTrue(viewModel.isVoiceListening)
 
-        speech.emitPartial("hello from auto send")
-        XCTAssertEqual(viewModel.text, "hello from auto send")
+        speech.emitPartial("第一句。")
+        XCTAssertEqual(viewModel.text, "第一句。")
+        XCTAssertFalse(autoSend.countdownActive)
 
+        // Pausing past autoSendDelay must keep listening and not prematurely send.
         try await Task.sleep(nanoseconds: 120_000_000)
 
-        XCTAssertEqual(sentTexts.count, 1)
-        XCTAssertEqual(sentTexts[0].content, "hello from auto send")
-        XCTAssertFalse(viewModel.isVoiceListening)
-        XCTAssertEqual(speech.cancelCallCount, 1)
+        XCTAssertTrue(sentTexts.isEmpty)
+        XCTAssertTrue(viewModel.isVoiceListening)
+        XCTAssertEqual(speech.cancelCallCount, 0)
 
-        // Next toggle starts fresh because state was reset to idle.
+        speech.emitPartial("第一句。第二句。")
+        speech.finalTranscriptOnStop = "第一句。第二句。"
         viewModel.handleVoiceCommand(
             VoiceCommand(id: "cmd-auto-2", action: "toggle", ts: 2),
             connection: connection,
             autoSend: autoSend
         )
-        XCTAssertTrue(viewModel.isVoiceListening)
-        XCTAssertEqual(speech.startCallCount, 2)
-        XCTAssertEqual(sentVoiceAcks.last?.state, VoiceTriggerState.listening.rawValue)
+
+        XCTAssertFalse(viewModel.isVoiceListening)
+        XCTAssertEqual(sentTexts.count, 1)
+        XCTAssertEqual(sentTexts[0].content, "第一句。第二句。")
+        XCTAssertEqual(sentVoiceAcks.last?.state, VoiceTriggerState.stopped.rawValue)
+    }
+
+    func testSpeechAccumulatorPreservesSegmentsAcrossPauseAndResets() {
+        var acc = SpeechTranscriptAccumulator()
+
+        // Empty-string reset commits previous segment.
+        XCTAssertEqual(acc.ingest(transcript: "今天天气不错", isFinal: false, now: 1.0), "今天天气不错")
+        XCTAssertEqual(acc.ingest(transcript: "", isFinal: false, now: 2.2), "今天天气不错")
+        XCTAssertEqual(acc.ingest(transcript: "我想去公园", isFinal: false, now: 2.5), "今天天气不错我想去公园")
+
+        // Pause + unrelated utterance reset without isFinal commits previous segment.
+        acc.reset()
+        XCTAssertEqual(acc.ingest(transcript: "今天天气不错。", isFinal: false, now: 1.0), "今天天气不错。")
+        XCTAssertEqual(acc.ingest(transcript: "我", isFinal: false, now: 2.2), "今天天气不错。我")
+        XCTAssertEqual(acc.ingest(transcript: "我想去公园。", isFinal: false, now: 2.6), "今天天气不错。我想去公园。")
+
+        // Timestamp jump commits even when the next utterance repeats the same words.
+        acc.reset()
+        XCTAssertEqual(
+            acc.ingest(transcript: "你好", isFinal: false, firstSegmentTimestamp: 0.2, lastSegmentEndTime: 0.8, now: 1.0),
+            "你好"
+        )
+        XCTAssertEqual(
+            acc.ingest(transcript: "你好", isFinal: false, firstSegmentTimestamp: 2.0, lastSegmentEndTime: 2.6, now: 2.5),
+            "你好你好"
+        )
+
+        // Live ASR corrections and number formatting stay in the same segment.
+        // CJK numerals count as Character.isNumber, so a pause must not commit
+        // when ASR rewrites them into ASCII digits (or the reverse).
+        acc.reset()
+        XCTAssertEqual(acc.ingest(transcript: "今天天汽", isFinal: false, now: 1.0), "今天天汽")
+        XCTAssertEqual(acc.ingest(transcript: "今天天气", isFinal: false, now: 1.2), "今天天气")
+        acc.reset()
+        XCTAssertEqual(acc.ingest(transcript: "两千零二十六", isFinal: false, now: 1.0), "两千零二十六")
+        XCTAssertEqual(acc.ingest(transcript: "2026", isFinal: false, now: 1.9), "2026")
+        acc.reset()
+        XCTAssertEqual(acc.ingest(transcript: "2026", isFinal: false, now: 1.0), "2026")
+        XCTAssertEqual(acc.ingest(transcript: "两千零二十六", isFinal: false, now: 1.9), "两千零二十六")
+
+        // Finalization commits English segments with a single space, and empty final keeps current segment.
+        acc.reset()
+        XCTAssertEqual(acc.ingest(transcript: "Hello world.", isFinal: true, now: 1.0), "Hello world.")
+        XCTAssertEqual(acc.ingest(transcript: "How are you?", isFinal: false, now: 2.0), "Hello world. How are you?")
+        XCTAssertEqual(acc.ingest(transcript: "", isFinal: true, now: 2.5), "Hello world. How are you?")
     }
 
     func testBackgroundingCancelsActiveDictation() {
