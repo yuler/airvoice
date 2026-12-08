@@ -2,6 +2,7 @@ package cc.yuler.airvoice.services
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -32,6 +33,12 @@ import kotlinx.coroutines.withContext
 interface TapDispatcher {
     val isAvailable: Boolean
     suspend fun tap(xRatio: Float, yRatio: Float): Boolean
+}
+
+enum class AccessibilityServiceStatus {
+    CONNECTED,
+    ENABLED_BUT_UNBOUND,
+    DISABLED
 }
 
 object AccessibilityTapDispatcher : TapDispatcher {
@@ -237,6 +244,45 @@ class AirvoiceAccessibilityService : AccessibilityService() {
         val isConnected: StateFlow<Boolean> = _isConnected.asStateFlow()
 
         fun isServiceEnabled(): Boolean = instance != null
+
+        fun currentStatus(context: Context): AccessibilityServiceStatus {
+            val connected = isServiceEnabled()
+            if (connected) return AccessibilityServiceStatus.CONNECTED
+            val enabledServices = runCatching {
+                Settings.Secure.getString(
+                    context.contentResolver,
+                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+                )
+            }.getOrNull()
+            val expected = ComponentName(context, AirvoiceAccessibilityService::class.java)
+            return resolveStatus(
+                isConnected = false,
+                isEnabledInSystem = isComponentEnabledInSetting(enabledServices, expected)
+            )
+        }
+
+        internal fun resolveStatus(
+            isConnected: Boolean,
+            isEnabledInSystem: Boolean
+        ): AccessibilityServiceStatus = when {
+            isConnected -> AccessibilityServiceStatus.CONNECTED
+            isEnabledInSystem -> AccessibilityServiceStatus.ENABLED_BUT_UNBOUND
+            else -> AccessibilityServiceStatus.DISABLED
+        }
+
+        internal fun isComponentEnabledInSetting(
+            enabledServices: String?,
+            expected: ComponentName
+        ): Boolean {
+            if (enabledServices.isNullOrBlank()) return false
+            return enabledServices
+                .split(':')
+                .asSequence()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .mapNotNull { ComponentName.unflattenFromString(it) }
+                .any { it == expected }
+        }
 
         suspend fun dispatchTap(xRatio: Float, yRatio: Float): Boolean {
             val service = instance ?: return false

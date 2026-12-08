@@ -31,7 +31,12 @@ data class RemoteVoiceStrings(
     val errAccessibilityDisabled: String,
     val errNotCalibrated: String,
     val errKeyboardNotVisible: String,
-    val errUnsupported: String
+    val errUnsupported: String,
+    val bannerDisabledTitle: String,
+    val bannerUnboundTitle: String,
+    val bannerActionOpen: String,
+    val bannerActionReenable: String,
+    val bannerDismissCd: String
 )
 
 val ZhRemoteVoiceStrings = RemoteVoiceStrings(
@@ -65,7 +70,12 @@ val ZhRemoteVoiceStrings = RemoteVoiceStrings(
     errAccessibilityDisabled = "请先在手机上开启 Airvoice 无障碍服务",
     errNotCalibrated = "请先在手机设置中校准输入法语音按钮",
     errKeyboardNotVisible = "请先在手机上拉起输入法键盘",
-    errUnsupported = "不支持的语音触发指令"
+    errUnsupported = "不支持的语音触发指令",
+    bannerDisabledTitle = "无障碍服务已关闭，远程语音暂不可用",
+    bannerUnboundTitle = "无障碍服务未生效，请关闭后重新开启",
+    bannerActionOpen = "去开启",
+    bannerActionReenable = "去设置",
+    bannerDismissCd = "关闭提示"
 )
 
 val EnRemoteVoiceStrings = RemoteVoiceStrings(
@@ -99,7 +109,12 @@ val EnRemoteVoiceStrings = RemoteVoiceStrings(
     errAccessibilityDisabled = "Enable Airvoice Accessibility Service on your phone",
     errNotCalibrated = "Calibrate your keyboard's voice button in Settings",
     errKeyboardNotVisible = "Open your keyboard in Airvoice first",
-    errUnsupported = "Unsupported voice action"
+    errUnsupported = "Unsupported voice action",
+    bannerDisabledTitle = "Accessibility service is off",
+    bannerUnboundTitle = "Accessibility inactive — toggle off and on",
+    bannerActionOpen = "Enable",
+    bannerActionReenable = "Settings",
+    bannerDismissCd = "Dismiss"
 )
 
 val AppStrings.remoteVoice: RemoteVoiceStrings

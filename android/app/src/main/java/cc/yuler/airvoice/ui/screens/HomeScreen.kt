@@ -51,11 +51,14 @@ import androidx.compose.ui.unit.sp
 import cc.yuler.airvoice.models.ShortcutPresets
 import cc.yuler.airvoice.models.VoicePoint
 import cc.yuler.airvoice.services.ActiveTransport
+import cc.yuler.airvoice.services.AirvoiceAccessibilityService
 import cc.yuler.airvoice.services.ConnectionStatus
 import cc.yuler.airvoice.services.RemoteVoiceState
+import cc.yuler.airvoice.ui.components.AccessibilityRecoveryBanner
 import cc.yuler.airvoice.ui.components.InputMethodTipsView
 import cc.yuler.airvoice.ui.components.SendActionBar
 import cc.yuler.airvoice.ui.components.ShortcutBar
+import cc.yuler.airvoice.ui.components.shouldShowAccessibilityRecoveryBanner
 import cc.yuler.airvoice.ui.i18n.LocalAppStrings
 import cc.yuler.airvoice.ui.i18n.remoteVoice
 import cc.yuler.airvoice.ui.theme.*
@@ -84,6 +87,7 @@ fun HomeScreen(
     val activeShortcutOS by viewModel.activeShortcutOS.collectAsState()
     val remoteVoiceState by viewModel.remoteVoiceController.state.collectAsState()
     val pendingCalibration by viewModel.pendingCalibration.collectAsState()
+    val accessibilityConnected by AirvoiceAccessibilityService.isConnected.collectAsState()
     val allShortcuts by viewModel.shortcutStore.shortcuts.collectAsState()
     val shortcutKeys = allShortcuts[activeShortcutOS] ?: ShortcutPresets.defaultsFor(activeShortcutOS)
 
@@ -125,6 +129,15 @@ fun HomeScreen(
     var autoFocusToken by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     val hostView = LocalView.current
+    var accessibilityBannerDismissed by remember { mutableStateOf(false) }
+    val accessibilityStatus = remember(accessibilityConnected, isResumed) {
+        AirvoiceAccessibilityService.currentStatus(context)
+    }
+    LaunchedEffect(accessibilityConnected, settings.remoteVoiceTriggerEnabled) {
+        if (accessibilityConnected || !settings.remoteVoiceTriggerEnabled) {
+            accessibilityBannerDismissed = false
+        }
+    }
     val appVersion = remember(context) {
         try {
             @Suppress("DEPRECATION")
@@ -371,6 +384,21 @@ fun HomeScreen(
                             modifier = Modifier.clickable { viewModel.cancelVoiceCalibration() }
                         )
                     }
+                } else if (
+                    shouldShowAccessibilityRecoveryBanner(
+                        remoteVoiceEnabled = settings.remoteVoiceTriggerEnabled,
+                        status = accessibilityStatus,
+                        dismissedForSession = accessibilityBannerDismissed
+                    )
+                ) {
+                    AccessibilityRecoveryBanner(
+                        status = accessibilityStatus,
+                        onOpenSettings = {
+                            suppressNextImeSend = true
+                            AirvoiceAccessibilityService.openAccessibilitySettings(context)
+                        },
+                        onDismiss = { accessibilityBannerDismissed = true }
+                    )
                 }
 
                 // Editor
