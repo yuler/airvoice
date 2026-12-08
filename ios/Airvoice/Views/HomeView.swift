@@ -413,7 +413,9 @@ struct HomeView: View {
                 .font(.body)
                 .padding(8)
                 .onChange(of: viewModel.text) { _, newValue in
-                    autoSend.textDidChange(newValue)
+                    if !viewModel.isVoiceListening {
+                        autoSend.textDidChange(newValue)
+                    }
                     if newValue.isEmpty, !hasActiveSheet {
                         isEditorFocused = true
                     }

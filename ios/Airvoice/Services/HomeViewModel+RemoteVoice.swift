@@ -123,16 +123,16 @@ extension HomeViewModel {
             return
         }
 
+        autoSend.cancelCountdown()
         dictationBaseText = text
 
         do {
             try speech.start(
                 localeIdentifier: localeIdentifier,
-                onPartialResult: { [weak self, weak autoSend] partial in
+                onPartialResult: { [weak self] partial in
                     guard let self, self.isVoiceListening else { return }
                     let updated = Self.combineDictationText(base: self.dictationBaseText, transcript: partial)
                     self.text = updated
-                    autoSend?.textDidChange(updated)
                 },
                 onError: { [weak self] _ in
                     guard let self else { return }
@@ -216,8 +216,6 @@ extension HomeViewModel {
     }
 
     static func combineDictationText(base: String, transcript: String) -> String {
-        if base.isEmpty { return transcript }
-        if transcript.isEmpty { return base }
-        return base + transcript
+        SpeechTranscriptAccumulator.join(base, transcript)
     }
 }
