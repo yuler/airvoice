@@ -50,6 +50,7 @@ struct AppStrings: Equatable {
     let promptScanQr: String
     let sendToPc: String
     let autoSendShort: String
+    let remoteVoiceShort: String
     let scannerTitle: String
     let invalidQrCode: String
     let cameraErrorPrefix: String
@@ -191,6 +192,7 @@ struct AppStrings: Equatable {
 
     // Remote voice trigger (native dictation)
     let sectionRemoteVoice: String
+    let remoteVoiceLabel: String
     let remoteVoiceEnabledLabel: String
     let remoteVoicePermissionLabel: String
     let remoteVoicePermissionReady: String

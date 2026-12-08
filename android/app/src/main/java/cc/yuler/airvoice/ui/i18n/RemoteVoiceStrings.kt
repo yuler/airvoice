@@ -2,6 +2,8 @@ package cc.yuler.airvoice.ui.i18n
 
 data class RemoteVoiceStrings(
     val sectionTitle: String,
+    val shortLabel: String,
+    val homeLabel: String,
     val enabledLabel: String,
     val accessibilityLabel: String,
     val statusEnabled: String,
@@ -41,6 +43,8 @@ data class RemoteVoiceStrings(
 
 val ZhRemoteVoiceStrings = RemoteVoiceStrings(
     sectionTitle = "远程语音触发（电脑快捷键）",
+    shortLabel = "远程",
+    homeLabel = "远程语音触发",
     enabledLabel = "允许电脑快捷键触发",
     accessibilityLabel = "无障碍服务",
     statusEnabled = "已开启",
@@ -80,6 +84,8 @@ val ZhRemoteVoiceStrings = RemoteVoiceStrings(
 
 val EnRemoteVoiceStrings = RemoteVoiceStrings(
     sectionTitle = "Remote Voice Trigger (PC Hotkey)",
+    shortLabel = "Remote",
+    homeLabel = "Remote voice trigger",
     enabledLabel = "Allow PC hotkey trigger",
     accessibilityLabel = "Accessibility service",
     statusEnabled = "Enabled",

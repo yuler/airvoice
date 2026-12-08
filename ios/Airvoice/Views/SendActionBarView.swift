@@ -77,19 +77,26 @@ struct SendActionBarView: View {
                 }
                 onToggleRemoteVoice()
             } label: {
-                Image(systemName: remoteVoiceEnabled ? "mic.fill" : "mic.slash.fill")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(remoteVoiceEnabled ? theme.accent : theme.secondaryText)
-                    .frame(width: 44, height: 44)
-                    .background(remoteVoiceEnabled ? theme.accent.opacity(0.14) : theme.chipBackground)
-                    .clipShape(Capsule())
-                    .overlay(
-                        Capsule()
-                            .stroke(remoteVoiceEnabled ? theme.accent.opacity(0.5) : theme.border, lineWidth: 1)
-                    )
+                HStack(spacing: 5) {
+                    Image(systemName: remoteVoiceEnabled ? "mic.fill" : "mic.slash.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                    Text(strings.remoteVoiceShort)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+                .foregroundColor(remoteVoiceEnabled ? theme.accent : theme.secondaryText)
+                .padding(.horizontal, 14)
+                .frame(height: 44)
+                .background(remoteVoiceEnabled ? theme.accent.opacity(0.14) : theme.chipBackground)
+                .clipShape(Capsule())
+                .overlay(
+                    Capsule()
+                        .stroke(remoteVoiceEnabled ? theme.accent.opacity(0.5) : theme.border, lineWidth: 1)
+                )
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(strings.remoteVoiceEnabledLabel)
+            .accessibilityLabel(strings.remoteVoiceLabel)
             .accessibilityAddTraits(remoteVoiceEnabled ? [.isSelected] : [])
 
             Button {

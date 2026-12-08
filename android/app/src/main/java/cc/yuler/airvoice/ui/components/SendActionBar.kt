@@ -157,24 +157,38 @@ fun SendActionBar(
 
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .height(44.dp)
                 .clip(PillShape)
                 .background(remoteVoiceBg)
                 .border(1.dp, remoteVoiceBorder, PillShape)
-                .semantics { contentDescription = strings.remoteVoice.enabledLabel }
+                .semantics { contentDescription = strings.remoteVoice.homeLabel }
                 .toggleable(
                     value = remoteVoiceEnabled,
                     role = Role.Switch,
                     onValueChange = { onToggleRemoteVoice() }
-                ),
+                )
+                .padding(horizontal = 14.dp),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = if (remoteVoiceEnabled) Icons.Default.Mic else Icons.Default.MicOff,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = remoteVoiceFg
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Icon(
+                    imageVector = if (remoteVoiceEnabled) Icons.Default.Mic else Icons.Default.MicOff,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = remoteVoiceFg
+                )
+                Text(
+                    text = strings.remoteVoice.shortLabel,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = remoteVoiceFg,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
 
         Box(
