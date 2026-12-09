@@ -5,6 +5,7 @@ import cc.yuler.airvoice.models.PairingValidator
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 class AirvoiceApplication : Application() {
     val okHttpClient: OkHttpClient by lazy {
@@ -12,6 +13,8 @@ class AirvoiceApplication : Application() {
     }
 
     companion object {
+        const val WEBSOCKET_PING_INTERVAL_SECONDS = 15L
+
         fun createOkHttpClient(): OkHttpClient {
             val hostGuard = Interceptor { chain ->
                 val request = chain.request()
@@ -31,6 +34,7 @@ class AirvoiceApplication : Application() {
                 chain.proceed(request)
             }
             return OkHttpClient.Builder()
+                .pingInterval(WEBSOCKET_PING_INTERVAL_SECONDS, TimeUnit.SECONDS)
                 .addInterceptor(hostGuard)
                 .addNetworkInterceptor(resolvedAddressGuard)
                 .build()

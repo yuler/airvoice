@@ -178,6 +178,78 @@ class AutoSendControllerTest {
         }
     }
 
+    @Test
+    fun testSendTimeoutTriggersLivenessProbeAndReconnectsZombieSocket() = runBlocking {
+        val server = MockWebServer()
+        val cm = ConnectionManager(OkHttpClient(), livenessProbeTimeoutMs = 200L)
+        val reconnected = CompletableDeferred<Unit>()
+        val firstWs = AtomicReference<WebSocket?>(null)
+        val secondWs = AtomicReference<WebSocket?>(null)
+        val results = CopyOnWriteArrayList<SendResult>()
+        var controller: AutoSendController? = null
+
+        server.enqueue(
+            MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) {
+                    firstWs.set(webSocket)
+                }
+
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    if (text.contains("\"type\":\"hello\"")) {
+                        webSocket.send("""{"type":"hello","host":"ZombieHost"}""")
+                    }
+                }
+            })
+        )
+        server.enqueue(
+            MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) {
+                    secondWs.set(webSocket)
+                }
+
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    if (text.contains("\"type\":\"hello\"")) {
+                        webSocket.send("""{"type":"hello","host":"FreshHost"}""")
+                        reconnected.complete(Unit)
+                    }
+                }
+            })
+        )
+        server.start()
+
+        try {
+            val wsUrl = server.url("/ws").toString().replaceFirst("http://", "ws://")
+            cm.connect(wsUrl, "token-send-timeout")
+            withTimeout(3000L) {
+                cm.status.first { (it as? ConnectionStatus.Connected)?.host == "ZombieHost" }
+            }
+
+            textFlow.value = "hello world"
+            controller = AutoSendController(
+                textFlow = textFlow,
+                connectionManager = cm,
+                settingsProvider = { AppSettings(sendTimeoutMs = 250L) },
+                onSentAck = { result, _, _ -> results.add(result) }
+            )
+
+            val ok = controller.attemptSend("hello world", SendTrigger.MANUAL)
+            assertFalse(ok)
+            assertEquals(listOf(SendResult.FAILED), results)
+
+            withTimeout(3000L) { reconnected.await() }
+            withTimeout(3000L) {
+                cm.status.first { (it as? ConnectionStatus.Connected)?.host == "FreshHost" }
+            }
+            assertEquals(2, server.requestCount)
+        } finally {
+            controller?.cleanup()
+            cm.disconnect()
+            firstWs.get()?.close(1000, null)
+            secondWs.get()?.close(1000, null)
+            runCatching { server.shutdown() }
+        }
+    }
+
     private fun setInFlight(controller: AutoSendController, value: Boolean) {
         val field: Field = AutoSendController::class.java.getDeclaredField("_inFlight")
         field.isAccessible = true

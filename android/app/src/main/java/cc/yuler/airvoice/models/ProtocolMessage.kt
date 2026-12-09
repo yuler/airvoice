@@ -75,5 +75,12 @@ data class ProtocolMessage(
             message = message,
             ts = ts
         )
+
+        fun ping(
+            ts: Long = System.currentTimeMillis() / 1000L
+        ): ProtocolMessage = ProtocolMessage(
+            type = "ping",
+            ts = ts
+        )
     }
 }

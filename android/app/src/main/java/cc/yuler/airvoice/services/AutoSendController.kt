@@ -178,6 +178,7 @@ class AutoSendController(
             if (activeMsgId.compareAndSet(msgId, null)) {
                 _inFlight.value = false
             }
+            connectionManager.ensureAliveOrReconnect()
             onSentAck(SendResult.FAILED, text, trigger)
             return false
         }
@@ -189,6 +190,7 @@ class AutoSendController(
             }
         } catch (e: TimeoutCancellationException) {
             Log.d("AutoSendController", "Timeout awaiting ack for msgId=$msgId")
+            connectionManager.ensureAliveOrReconnect()
             SendResult.FAILED
         } finally {
             pendingAcks.remove(msgId)

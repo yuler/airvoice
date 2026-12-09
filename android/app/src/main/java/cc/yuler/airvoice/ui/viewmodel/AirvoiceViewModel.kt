@@ -275,11 +275,17 @@ class AirvoiceViewModel internal constructor(
         }
 
         if (enableWifiMonitor) {
-            val monitor = WifiNetworkMonitor(application) {
-                connectionManager.probeLanAndSwitchBack {
-                    !autoSendController.inFlight.value && _inputText.value.isBlank()
+            val monitor = WifiNetworkMonitor(
+                context = application,
+                onWifiAvailable = {
+                    connectionManager.probeLanAndSwitchBack {
+                        !autoSendController.inFlight.value && _inputText.value.isBlank()
+                    }
+                },
+                onNetworkChanged = {
+                    connectionManager.ensureAliveOrReconnect()
                 }
-            }.also { it.start() }
+            ).also { it.start() }
             wifiMonitor = monitor
 
             viewModelScope.launch {
@@ -311,7 +317,9 @@ class AirvoiceViewModel internal constructor(
 
     fun setAppInForeground(foreground: Boolean) {
         isAppInForeground = foreground
-        if (!foreground) {
+        if (foreground) {
+            connectionManager.ensureAliveOrReconnect()
+        } else {
             remoteVoiceController.resetToIdle()
             cancelVoiceCalibration()
         }
@@ -699,11 +707,6 @@ class AirvoiceViewModel internal constructor(
     }
 
     fun switchHost(hostId: String) {
-        if (hostId == _hostRegistry.value.activeHostId &&
-            connectionManager.status.value !is ConnectionStatus.Disconnected
-        ) {
-            return
-        }
         val updated = _hostRegistry.value.select(hostId)
         val target = updated.activeHost ?: return
         pairingTouched.set(true)
