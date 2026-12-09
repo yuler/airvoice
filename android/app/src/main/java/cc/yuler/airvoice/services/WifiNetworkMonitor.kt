@@ -13,7 +13,8 @@ import android.util.Log
  */
 class WifiNetworkMonitor(
     context: Context,
-    private val onWifiAvailable: () -> Unit
+    private val onWifiAvailable: () -> Unit,
+    private val onNetworkChanged: (() -> Unit)? = null
 ) {
     private val connectivityManager =
         context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
@@ -41,6 +42,7 @@ class WifiNetworkMonitor(
                 if (isWifiActive()) {
                     onWifiAvailable()
                 }
+                onNetworkChanged?.invoke()
             }
 
             override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
@@ -53,6 +55,7 @@ class WifiNetworkMonitor(
                 if (isWifiActive()) {
                     onWifiAvailable()
                 }
+                onNetworkChanged?.invoke()
             }
         }
         try {

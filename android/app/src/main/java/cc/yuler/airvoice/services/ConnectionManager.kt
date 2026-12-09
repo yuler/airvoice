@@ -30,10 +30,12 @@ import okhttp3.WebSocketListener
 class ConnectionManager(
     private val client: OkHttpClient,
     private val lanFallbackTimeoutMs: Long = DEFAULT_LAN_FALLBACK_TIMEOUT_MS,
-    private val nowEpochSeconds: () -> Long = { System.currentTimeMillis() / 1000L }
+    private val nowEpochSeconds: () -> Long = { System.currentTimeMillis() / 1000L },
+    private val livenessProbeTimeoutMs: Long = DEFAULT_LIVENESS_PROBE_TIMEOUT_MS
 ) {
     companion object {
         const val DEFAULT_LAN_FALLBACK_TIMEOUT_MS = 1800L
+        const val DEFAULT_LIVENESS_PROBE_TIMEOUT_MS = 2500L
         private const val CLOSE_CODE_REPLACED = 4001
     }
 
@@ -78,6 +80,7 @@ class ConnectionManager(
     @Volatile private var reconnectJob: Job? = null
     @Volatile private var lanFallbackJob: Job? = null
     @Volatile private var lanProbeJob: Job? = null
+    @Volatile private var livenessProbeJob: Job? = null
     private var backoffMs = 2000L
 
     @Synchronized
@@ -152,6 +155,58 @@ class ConnectionManager(
                 ws.send(wire)
             }
             else -> ws.send(lenientJson.encodeToString(ProtocolMessage.serializer(), message))
+        }
+    }
+
+    /**
+     * Verifies connection health or triggers immediate reconnect.
+     * - If disconnected/error (or stuck without an active socket), resets backoff and reconnects immediately.
+     * - If Connected, sends a single app-level ping and forces reconnect if no response arrives within timeout.
+     */
+    @Synchronized
+    fun ensureAliveOrReconnect() {
+        val host = currentHost ?: return
+        when (_status.value) {
+            is ConnectionStatus.Disconnected, is ConnectionStatus.Error -> {
+                backoffMs = 2000L
+                connect(host)
+            }
+            is ConnectionStatus.Connected -> {
+                val ws = activeSocket
+                if (ws == null) {
+                    backoffMs = 2000L
+                    connect(host)
+                    return
+                }
+                if (livenessProbeJob?.isActive == true) return
+                val sent = send(ProtocolMessage.ping(ts = nowEpochSeconds()))
+                if (!sent) {
+                    ws.cancel()
+                    backoffMs = 2000L
+                    connect(host)
+                    return
+                }
+                livenessProbeJob = scope.launch {
+                    delay(livenessProbeTimeoutMs)
+                    synchronized(this@ConnectionManager) {
+                        if (activeSocket === ws && livenessProbeJob === coroutineContext[Job]) {
+                            livenessProbeJob = null
+                            val target = currentHost ?: return@launch
+                            logSafe { Log.w("ConnectionManager", "Liveness probe timed out; forcing reconnect") }
+                            activeSocket = null
+                            ws.cancel()
+                            backoffMs = 2000L
+                            connect(target)
+                        }
+                    }
+                }
+            }
+            is ConnectionStatus.Connecting, is ConnectionStatus.WaitingForHost -> {
+                if (activeSocket == null) {
+                    backoffMs = 2000L
+                    connect(host)
+                }
+            }
         }
     }
 
@@ -298,6 +353,7 @@ class ConnectionManager(
     private fun handleLanMessage(webSocket: WebSocket, text: String) {
         synchronized(this) {
             if (webSocket !== activeSocket) return
+            cancelLivenessProbeLocked()
         }
         try {
             val msg = lenientJson.decodeFromString<ProtocolMessage>(text)
@@ -454,13 +510,16 @@ class ConnectionManager(
             val session = relaySession ?: return
             when (val action = session.handleIncomingText(text)) {
                 is RelayIncomingAction.SendEncrypted -> {
+                    cancelLivenessProbeLocked()
                     webSocket.send(action.wireJson)
                 }
                 RelayIncomingAction.HostOffline -> {
+                    cancelLivenessProbeLocked()
                     resetHostCapabilitiesLocked()
                     _status.value = ConnectionStatus.WaitingForHost
                 }
                 is RelayIncomingAction.RelayError -> {
+                    cancelLivenessProbeLocked()
                     if (action.setWaitingForHost) {
                         resetHostCapabilitiesLocked()
                         _status.value = ConnectionStatus.WaitingForHost
@@ -468,6 +527,7 @@ class ConnectionManager(
                     emitError = action.event
                 }
                 is RelayIncomingAction.AppMessage -> {
+                    cancelLivenessProbeLocked()
                     if (action.message.type == "hello") {
                         applyHostHelloLocked(action.message)
                         _status.value = ConnectionStatus.Connected(action.connectedHost)
@@ -505,6 +565,11 @@ class ConnectionManager(
     @Synchronized
     private fun isActiveSocket(webSocket: WebSocket): Boolean = webSocket === activeSocket
 
+    private fun cancelLivenessProbeLocked() {
+        livenessProbeJob?.cancel()
+        livenessProbeJob = null
+    }
+
     private fun cancelTimersLocked() {
         reconnectJob?.cancel()
         reconnectJob = null
@@ -512,6 +577,7 @@ class ConnectionManager(
         lanFallbackJob = null
         lanProbeJob?.cancel()
         lanProbeJob = null
+        cancelLivenessProbeLocked()
     }
 
     private fun closeSocketsLocked(reason: String) {
