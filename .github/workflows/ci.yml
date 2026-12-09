@@ -188,6 +188,11 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO
 
+      - name: Shut down iOS simulators
+        if: always()
+        shell: bash
+        run: xcrun simctl shutdown all >/dev/null 2>&1 || true
+
   www-build:
     name: WWW Build
     needs: changes
