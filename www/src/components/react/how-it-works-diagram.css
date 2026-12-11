@@ -1,0 +1,137 @@
+/*
+ * How it works diagram.
+ * Default styles describe the static frame (both routes visible) used for
+ * prefers-reduced-motion. The 10s loop only runs when motion is allowed:
+ *   0–40%  LAN direct   40–50% leave Wi-Fi   50–90% relay (E2E)   90–100% back to LAN
+ */
+.hiw-svg text { font-family: inherit; }
+.hiw-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+.hiw-net-cell,
+.hiw-pill-relay,
+.hiw-lan-cut,
+.hiw-relay-hl,
+.hiw-cursor,
+.hiw-pkt { opacity: 0; }
+
+.hiw-typed {
+  display: inline-block;
+  overflow: hidden;
+  white-space: nowrap;
+  vertical-align: bottom;
+  width: var(--hiw-typed-width, 74px);
+}
+
+.hiw-bar {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.hiw-pkt {
+  stroke-dasharray: 4 200;
+  stroke-dashoffset: 10;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hiw-voice { animation: hiw-voice 10s ease-in-out infinite; }
+  .hiw-bar { animation: hiw-bar 0.9s ease-in-out infinite alternate; }
+  .hiw-bar:nth-child(2) { animation-delay: -0.3s; }
+  .hiw-bar:nth-child(3) { animation-delay: -0.6s; }
+  .hiw-bar:nth-child(4) { animation-delay: -0.15s; }
+  .hiw-bar:nth-child(5) { animation-delay: -0.45s; }
+  .hiw-phone-text { animation: hiw-phone-text 10s ease-in-out infinite; }
+  .hiw-net-wifi { animation: hiw-net-wifi 10s ease-in-out infinite; }
+  .hiw-net-cell { animation: hiw-net-cell 10s ease-in-out infinite; }
+  .hiw-lan-active { animation: hiw-lan-active 10s ease-in-out infinite; }
+  .hiw-lan-cut { animation: hiw-lan-cut 10s ease-in-out infinite; }
+  .hiw-relay-active { animation: hiw-relay-active 10s ease-in-out infinite; }
+  .hiw-relay-hl { animation: hiw-relay-hl 10s ease-in-out infinite; }
+  .hiw-pkt-lan { animation: hiw-pkt-lan 10s linear infinite; }
+  .hiw-pkt-relay { animation: hiw-pkt-relay 10s linear infinite; }
+  .hiw-pill-lan { animation: hiw-pill-lan 10s ease-in-out infinite; }
+  .hiw-pill-relay { animation: hiw-pill-relay 10s ease-in-out infinite; }
+  .hiw-typed { animation: hiw-type 10s steps(12, end) infinite; }
+  .hiw-cursor { animation: hiw-cursor 10s step-end infinite; }
+}
+
+@keyframes hiw-bar {
+  from { transform: scaleY(0.35); }
+  to { transform: scaleY(1); }
+}
+@keyframes hiw-voice {
+  0%, 11% { opacity: 1; }
+  14%, 47% { opacity: 0.25; }
+  50%, 61% { opacity: 1; }
+  64%, 100% { opacity: 0.25; }
+}
+@keyframes hiw-phone-text {
+  0%, 2% { opacity: 0; }
+  5%, 10% { opacity: 1; }
+  13%, 52% { opacity: 0; }
+  55%, 60% { opacity: 1; }
+  63%, 100% { opacity: 0; }
+}
+@keyframes hiw-net-wifi {
+  0%, 41% { opacity: 1; }
+  43%, 92% { opacity: 0; }
+  94%, 100% { opacity: 1; }
+}
+@keyframes hiw-net-cell {
+  0%, 41% { opacity: 0; }
+  43%, 92% { opacity: 1; }
+  94%, 100% { opacity: 0; }
+}
+@keyframes hiw-lan-active {
+  0%, 40% { opacity: 1; }
+  44%, 90% { opacity: 0; }
+  94%, 100% { opacity: 1; }
+}
+@keyframes hiw-lan-cut {
+  0%, 42% { opacity: 0; }
+  45%, 89% { opacity: 1; }
+  92%, 100% { opacity: 0; }
+}
+@keyframes hiw-relay-active {
+  0%, 42% { opacity: 0; }
+  47%, 90% { opacity: 1; }
+  94%, 100% { opacity: 0; }
+}
+@keyframes hiw-relay-hl {
+  0%, 66% { opacity: 0; }
+  68%, 71% { opacity: 1; }
+  75%, 100% { opacity: 0; }
+}
+@keyframes hiw-pkt-lan {
+  0%, 11% { stroke-dashoffset: 10; opacity: 0; }
+  12%, 22% { opacity: 1; }
+  23%, 100% { stroke-dashoffset: -100; opacity: 0; }
+}
+@keyframes hiw-pkt-relay {
+  0%, 61% { stroke-dashoffset: 10; opacity: 0; }
+  62%, 75% { opacity: 1; }
+  76%, 100% { stroke-dashoffset: -100; opacity: 0; }
+}
+@keyframes hiw-pill-lan {
+  0%, 45% { opacity: 1; }
+  47%, 93% { opacity: 0; }
+  95%, 100% { opacity: 1; }
+}
+@keyframes hiw-pill-relay {
+  0%, 45% { opacity: 0; }
+  47%, 93% { opacity: 1; }
+  95%, 100% { opacity: 0; }
+}
+@keyframes hiw-type {
+  0%, 22% { width: 0; }
+  32%, 40% { width: var(--hiw-typed-width, 74px); }
+  41%, 74% { width: 0; }
+  84%, 90% { width: var(--hiw-typed-width, 74px); }
+  91%, 100% { width: 0; }
+}
+@keyframes hiw-cursor {
+  0% { opacity: 0; }
+  21% { opacity: 1; }
+  41% { opacity: 0; }
+  74% { opacity: 1; }
+  91%, 100% { opacity: 0; }
+}

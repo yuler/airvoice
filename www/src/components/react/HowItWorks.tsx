@@ -3,9 +3,10 @@ import type { HowItWorksMessages } from '../../i18n/messages';
 
 interface HowItWorksProps {
   m: HowItWorksMessages;
+  relayDocsUrl: string;
 }
 
-export default function HowItWorks({ m }: HowItWorksProps) {
+export default function HowItWorks({ m, relayDocsUrl }: HowItWorksProps) {
   return (
     <section className="border-b border-av-border bg-av-bg-2">
       <div className="mx-auto max-w-6xl px-4 py-14 md:px-6 md:py-20">
@@ -16,6 +17,14 @@ export default function HowItWorks({ m }: HowItWorksProps) {
 
         <div className="av-card px-3 py-6 sm:px-4 sm:py-8 md:px-8 md:py-10">
           <HowItWorksDiagram labels={m.diagram} />
+          <div className="mt-6 flex justify-center">
+            <a
+              href={`${relayDocsUrl}#${m.selfHostAnchor}`}
+              className="text-sm font-medium text-av-text-2 transition-colors hover:text-av-text"
+            >
+              {m.selfHost} →
+            </a>
+          </div>
         </div>
 
         <ol className="mt-4 grid grid-cols-1 gap-4 md:mt-6 md:grid-cols-3 md:gap-6">
