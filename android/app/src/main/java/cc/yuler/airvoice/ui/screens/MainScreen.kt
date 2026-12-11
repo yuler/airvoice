@@ -38,7 +38,6 @@ import cc.yuler.airvoice.ui.theme.secondaryBackgroundColor
 import cc.yuler.airvoice.ui.theme.secondaryTextColor
 import cc.yuler.airvoice.ui.theme.toastBackgroundColor
 import cc.yuler.airvoice.ui.viewmodel.AirvoiceViewModel
-import cc.yuler.airvoice.ui.viewmodel.Screen
 
 @Composable
 fun MainScreen(viewModel: AirvoiceViewModel) {
@@ -50,7 +49,7 @@ fun MainScreen(viewModel: AirvoiceViewModel) {
     val isToastError by viewModel.isToastError.collectAsState()
     val pendingConfirmation by viewModel.pendingPairingConfirmation.collectAsState()
 
-    var currentScreen by rememberSaveable { mutableStateOf(Screen.HOME) }
+    var showScanner by rememberSaveable { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showShortcutEditor by remember { mutableStateOf(false) }
 
@@ -83,30 +82,31 @@ fun MainScreen(viewModel: AirvoiceViewModel) {
         LocalAppStrings provides appStrings
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            when (currentScreen) {
-                Screen.SCANNER -> QRScannerScreen(
+            HomeScreen(
+                viewModel = viewModel,
+                isOverlayOpen = showScanner || showSettings || showShortcutEditor || pendingConfirmation != null,
+                onScanQr = {
+                    showScanner = true
+                },
+                onOpenSettings = {
+                    showSettings = true
+                },
+                onOpenShortcutEditor = {
+                    showShortcutEditor = true
+                }
+            )
+
+            if (showScanner) {
+                QRScannerDialog(
                     onQrCodeScanned = { validated ->
                         viewModel.handleValidatedPairing(validated)
-                        currentScreen = Screen.HOME
+                        showScanner = false
                     },
                     onScanError = { message ->
                         viewModel.showToast(message, isError = true)
                     },
                     onCancel = {
-                        currentScreen = Screen.HOME
-                    }
-                )
-                Screen.HOME -> HomeScreen(
-                    viewModel = viewModel,
-                    isOverlayOpen = showSettings || showShortcutEditor || pendingConfirmation != null,
-                    onScanQr = {
-                        currentScreen = Screen.SCANNER
-                    },
-                    onOpenSettings = {
-                        showSettings = true
-                    },
-                    onOpenShortcutEditor = {
-                        showShortcutEditor = true
+                        showScanner = false
                     }
                 )
             }
