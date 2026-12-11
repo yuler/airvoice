@@ -75,7 +75,8 @@ struct ShortcutBarView: View {
                             .foregroundStyle(theme.primaryText)
                             .lineLimit(1)
                             .padding(.horizontal, 10)
-                            .frame(minWidth: 36, height: 32)
+                            .frame(minWidth: 36)
+                            .frame(height: 32)
                             .contentShape(Capsule())
                     }
                     .buttonStyle(ShortcutCapsuleKeyButtonStyle(highlightColor: theme.chipBackground))
