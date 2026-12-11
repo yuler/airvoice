@@ -51,6 +51,8 @@ struct AppStrings: Equatable {
     let sendToPc: String
     let autoSendShort: String
     let remoteVoiceShort: String
+    let clearInputLabel: String
+    let editShortcutsLabel: String
     let scannerTitle: String
     let scannerAlignHint: String
     let invalidQrCode: String

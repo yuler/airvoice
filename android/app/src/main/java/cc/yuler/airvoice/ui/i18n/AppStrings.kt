@@ -25,6 +25,7 @@ data class AppStrings(
     val autoSendShort: String,
     val cdSettings: String,
     val cdScanQr: String,
+    val cdClearInput: String,
     // Input method tips
     val tipsTitle: String,
     val tipsBody: String,
@@ -236,6 +237,7 @@ val ZhStrings = AppStrings(
     autoSendShort = "自动",
     cdSettings = "设置",
     cdScanQr = "扫描二维码",
+    cdClearInput = "清空输入",
     tipsTitle = "语音输入需要第三方输入法",
     tipsBody = "优先使用豆包或微信输入法，在键盘中点击麦克风说话：",
     tipsInstallHint = "安装后前往 系统设置 → 语言与输入法 启用并切换键盘",
@@ -392,6 +394,7 @@ val EnStrings = AppStrings(
     autoSendShort = "Auto",
     cdSettings = "Settings",
     cdScanQr = "Scan QR",
+    cdClearInput = "Clear input",
     tipsTitle = "Voice Input Tip",
     tipsBody = "Tap the microphone key on your keyboard (such as Gboard or system voice typing) to dictate directly into this box.",
     tipsInstallHint = "Enable voice typing in System Settings → Languages & input.",

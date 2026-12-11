@@ -60,22 +60,27 @@ struct HomeView: View {
                 // — Main content
                 VStack(spacing: 12) {
                     editorSection
-                    if settings.showShortcutBar {
-                        ShortcutBarView(
-                            keys: shortcutStore.keys(for: activeShortcutOS),
-                            os: activeShortcutOS,
-                            isConnected: connection.state == .connected,
-                            hapticEnabled: settings.hapticFeedbackEnabled,
-                            theme: theme,
-                            onTapKey: { shortcut in
-                                viewModel.sendKey(shortcut, connection: connection)
-                            },
-                            onEdit: {
-                                showShortcutEditor = true
-                            }
-                        )
-                    }
                     bottomControls
+                    ShortcutBarView(
+                        keys: shortcutStore.keys(for: activeShortcutOS),
+                        os: activeShortcutOS,
+                        showShortcuts: settings.showShortcutBar,
+                        isConnected: connection.state == .connected,
+                        canClear: !viewModel.text.isEmpty,
+                        hapticEnabled: settings.hapticFeedbackEnabled,
+                        theme: theme,
+                        strings: strings,
+                        onClear: {
+                            viewModel.clearInput(autoSend: autoSend)
+                        },
+                        onTapKey: { shortcut in
+                            viewModel.sendKey(shortcut, connection: connection)
+                        },
+                        onEdit: {
+                            showShortcutEditor = true
+                        }
+                    )
+                    .padding(.bottom, 10)
                 }
                 .padding(.top, 12)
             }
@@ -201,10 +206,6 @@ struct HomeView: View {
                 break
             }
         }
-    }
-
-    private var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
     }
 
     // MARK: - Status Bar
@@ -497,14 +498,8 @@ struct HomeView: View {
             if settings.showInputTips {
                 InputMethodTipsView(theme: theme, strings: strings)
             }
-
-            Text("v\(appVersion)")
-                .font(.system(size: 11, weight: .medium, design: .rounded))
-                .foregroundColor(theme.secondaryText.opacity(0.7))
-                .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, 20)
-        .padding(.bottom, 20)
     }
 
     // MARK: - Helpers

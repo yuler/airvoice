@@ -306,6 +306,15 @@ class AirvoiceViewModel internal constructor(
         autoSendController.textDidChange(text)
     }
 
+    fun clearInput() {
+        if (_inputText.value.isEmpty()) return
+        _inputText.value = ""
+        autoSendController.textDidChange("")
+        if (_settings.value.hapticFeedbackEnabled) {
+            vibratorHelper.triggerHapticClick()
+        }
+    }
+
     fun triggerImmediateSend() {
         autoSendController.triggerImmediateSend()
     }

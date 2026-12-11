@@ -138,14 +138,6 @@ fun HomeScreen(
             accessibilityBannerDismissed = false
         }
     }
-    val appVersion = remember(context) {
-        try {
-            @Suppress("DEPRECATION")
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.0.0"
-        } catch (_: Exception) {
-            "0.0.0"
-        }
-    }
 
     LaunchedEffect(isResumed, isOverlayOpen, isWindowFocused) {
         val transition = autoFocusTracker.onStateChanged(
@@ -239,7 +231,7 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .navigationBarsPadding()
+                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
         ) {
             // Status bar
             Row(
@@ -355,7 +347,7 @@ fun HomeScreen(
                     .fillMaxWidth()
                     .weight(1f)
                     .padding(top = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (pendingCalibration != null) {
                     Row(
@@ -412,7 +404,7 @@ fun HomeScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(180.dp)
+                        .weight(1f)
                         .padding(horizontal = 20.dp)
                         .onGloballyPositioned { coords ->
                             val bounds = coords.boundsInWindow()
@@ -456,26 +448,11 @@ fun HomeScreen(
                     )
                 }
 
-                if (settings.showShortcutBar) {
-                    ShortcutBar(
-                        keys = shortcutKeys,
-                        os = activeShortcutOS,
-                        enabled = isConnected,
-                        onKeyTap = { key -> viewModel.sendShortcutKey(key) },
-                        onEditClick = {
-                            suppressNextImeSend = true
-                            keyboardController?.hide()
-                            onOpenShortcutEditor()
-                        }
-                    )
-                }
-
                 // Bottom controls
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .padding(bottom = 20.dp),
+                        .padding(horizontal = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -533,14 +510,23 @@ fun HomeScreen(
                     if (settings.showInputTips) {
                         InputMethodTipsView()
                     }
-
-                    Text(
-                        text = "v$appVersion",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = subTextColor.copy(alpha = 0.7f)
-                    )
                 }
+
+                ShortcutBar(
+                    keys = shortcutKeys,
+                    os = activeShortcutOS,
+                    showShortcuts = settings.showShortcutBar,
+                    enabled = isConnected,
+                    canClear = text.isNotEmpty(),
+                    onClearClick = { viewModel.clearInput() },
+                    onKeyTap = { key -> viewModel.sendShortcutKey(key) },
+                    onEditClick = {
+                        suppressNextImeSend = true
+                        keyboardController?.hide()
+                        onOpenShortcutEditor()
+                    },
+                    modifier = Modifier.padding(bottom = 10.dp)
+                )
             }
         }
     }
