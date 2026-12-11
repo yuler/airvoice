@@ -62,11 +62,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 
-enum class Screen {
-    SCANNER,
-    HOME
-}
-
 class AirvoiceViewModel internal constructor(
     application: Application,
     private val storage: StorageManager,

@@ -24,7 +24,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicReference
 
 class RelayConnectionManagerTest {
     private val json = Json { ignoreUnknownKeys = true }
@@ -58,13 +57,13 @@ class RelayConnectionManagerTest {
     fun testRelayHandshakePeerStatusE2ERoundTripAndErrorEvents() = runBlocking {
         val hostGuard = SessionGuard(derived.keyC2H, E2EDirection.C2H, derived.roomId, nowEpochSeconds = { fixedNow })
         val hostSender = E2ESender(derived.keyH2C, E2EDirection.H2C, derived.roomId)
-        val serverSocket = AtomicReference<WebSocket?>(null)
+        val serverSocket = CompletableDeferred<WebSocket>()
         val receivedText = CompletableDeferred<String>()
 
         relayServer.enqueue(
             MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) {
-                    serverSocket.set(webSocket)
+                    serverSocket.complete(webSocket)
                     webSocket.send("""{"type":"peer_status","online":false}""")
                 }
 
@@ -108,7 +107,9 @@ class RelayConnectionManagerTest {
         )
         connectionManager.connect(host)
 
-        val req = relayServer.takeRequest(2, TimeUnit.SECONDS)!!
+        val req = requireNotNull(relayServer.takeRequest(5, TimeUnit.SECONDS)) {
+            "Timed out waiting for relay WebSocket upgrade request"
+        }
         assertEquals(derived.roomId, req.getHeader("X-Airvoice-Room"))
         assertEquals("client", req.getHeader("X-Airvoice-Role"))
         assertEquals(derived.clientAuth, req.getHeader("X-Airvoice-Auth"))
@@ -122,7 +123,8 @@ class RelayConnectionManagerTest {
         assertFalse(connectionManager.send(ProtocolMessage(type = "text", id = "1", content = "blocked")))
 
         // Host comes online -> phone sends encrypted hello -> host replies -> Connected
-        serverSocket.get()!!.send("""{"type":"peer_status","online":true}""")
+        val ws = withTimeout(3000L) { serverSocket.await() }
+        ws.send("""{"type":"peer_status","online":true}""")
         val connected = withTimeout(3000L) {
             connectionManager.status.first { it is ConnectionStatus.Connected }
         } as ConnectionStatus.Connected
@@ -142,7 +144,7 @@ class RelayConnectionManagerTest {
         val errDeferred = async(start = CoroutineStart.UNDISPATCHED) {
             connectionManager.relayErrorEvents.first()
         }
-        serverSocket.get()!!.send("""{"type":"error","code":"rate_limited","message":"slow down"}""")
+        ws.send("""{"type":"error","code":"rate_limited","message":"slow down"}""")
         val errEvent = withTimeout(3000L) { errDeferred.await() }
         assertEquals("rate_limited", errEvent.code)
         assertTrue(connectionManager.status.value is ConnectionStatus.Connected)
