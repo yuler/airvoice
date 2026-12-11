@@ -33,7 +33,7 @@ const path = useTranslatedPath(lang);
     client:load
   />
   <Hero m={heroMessages(t)} docsUrl={path('/docs/quick-start/')} client:load />
-  <HowItWorks m={howItWorksMessages(t)} />
+  <HowItWorks m={howItWorksMessages(t)} relayDocsUrl={path('/docs/relay-mode/')} />
   <Download m={downloadMessages(t)} iosDocsUrl={`${path('/docs/quick-start/')}#ios`} client:load />
   <Features m={featuresMessages(t)} />
   <Footer m={footerMessages(t)} paths={{
