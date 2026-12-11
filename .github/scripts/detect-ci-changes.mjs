@@ -18,6 +18,8 @@ export function matchScope(file) {
       file === ".github/scripts/resolve-release.mjs",
     desktop:
       file.startsWith("desktop/") ||
+      file.startsWith("cli/") ||
+      file.startsWith("relay/") ||
       file === "go.mod" ||
       file === "go.sum" ||
       file === "scripts/resolve-version.sh" ||
