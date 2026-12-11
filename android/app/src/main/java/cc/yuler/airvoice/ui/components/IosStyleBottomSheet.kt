@@ -69,6 +69,9 @@ fun IosStyleBottomSheet(
     title: String,
     doneLabel: String,
     onDismiss: () -> Unit,
+    actionAtStart: Boolean = false,
+    fullBleedBody: Boolean = false,
+    backHandlerEnabled: Boolean = true,
     overlay: @Composable BoxScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -129,7 +132,7 @@ fun IosStyleBottomSheet(
         }
     }
 
-    BackHandler(enabled = !isDismissing) {
+    BackHandler(enabled = backHandlerEnabled && !isDismissing) {
         dismissWithAnimation()
     }
 
@@ -278,39 +281,48 @@ fun IosStyleBottomSheet(
                         TextButton(
                             onClick = { dismissWithAnimation() },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                            modifier = Modifier.align(Alignment.CenterEnd)
+                            modifier = Modifier.align(
+                                if (actionAtStart) Alignment.CenterStart else Alignment.CenterEnd
+                            )
                         ) {
                             Text(
                                 text = doneLabel,
                                 fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = if (actionAtStart) FontWeight.Medium else FontWeight.SemiBold,
                                 color = AppColors.accent
                             )
                         }
                     }
 
                     HorizontalDivider(
-                        color = dividerClr.copy(alpha = if (scrollState.value > 0) 0.9f else 0.45f),
+                        color = dividerClr.copy(alpha = if (!fullBleedBody && scrollState.value > 0) 0.9f else 0.45f),
                         thickness = 1.dp
                     )
                 }
 
-                // Scrollable body + optional overlay (e.g. sheet-local toast).
+                // Body (scrollable padded form or full-bleed content) + optional overlay.
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(scrollState)
-                            .navigationBarsPadding()
-                            .padding(horizontal = 20.dp)
-                            .padding(top = 16.dp, bottom = 28.dp),
-                        verticalArrangement = Arrangement.spacedBy(20.dp),
-                        content = content
-                    )
+                    if (fullBleedBody) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            content = content
+                        )
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(scrollState)
+                                .navigationBarsPadding()
+                                .padding(horizontal = 20.dp)
+                                .padding(top = 16.dp, bottom = 28.dp),
+                            verticalArrangement = Arrangement.spacedBy(20.dp),
+                            content = content
+                        )
+                    }
 
                     overlay()
                 }

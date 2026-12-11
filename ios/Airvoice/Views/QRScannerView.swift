@@ -12,27 +12,46 @@ struct QRScannerView: View {
     @State private var pastedInput = ""
 
     var body: some View {
-        ZStack(alignment: .bottom) {
+        ZStack {
             QRScannerCameraView(onScan: onScan, onError: onError)
                 .ignoresSafeArea(edges: .bottom)
 
-            Button {
-                handlePasteButtonTap()
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "doc.on.clipboard")
-                        .font(.system(size: 14, weight: .semibold))
-                    Text(strings.pastePairingLink)
-                        .font(.subheadline.weight(.semibold))
+            VStack {
+                Spacer()
+
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(.white.opacity(0.9), lineWidth: 2.5)
+                    .frame(width: 240, height: 240)
+                    .allowsHitTesting(false)
+
+                Text(strings.scannerAlignHint)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 28)
+                    .padding(.top, 20)
+                    .allowsHitTesting(false)
+
+                Spacer()
+
+                Button {
+                    handlePasteButtonTap()
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "doc.on.clipboard")
+                            .font(.system(size: 14, weight: .semibold))
+                        Text(strings.pastePairingLink)
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 20)
+                    .frame(height: 44)
+                    .background(theme.accent)
+                    .clipShape(Capsule())
+                    .shadow(color: Color.black.opacity(0.3), radius: 8, y: 4)
                 }
-                .foregroundColor(.white)
-                .padding(.horizontal, 20)
-                .frame(height: 44)
-                .background(theme.accent)
-                .clipShape(Capsule())
-                .shadow(color: Color.black.opacity(0.3), radius: 8, y: 4)
+                .padding(.bottom, 36)
             }
-            .padding(.bottom, 36)
         }
         .alert(strings.pasteLinkAlertTitle, isPresented: $showPasteAlert) {
             TextField(strings.pasteLinkPlaceholder, text: $pastedInput)
@@ -97,7 +116,7 @@ private struct QRScannerCameraView: UIViewControllerRepresentable {
             qualityLevel: .balanced,
             recognizesMultipleItems: false,
             isHighFrameRateTrackingEnabled: false,
-            isHighlightingEnabled: true
+            isHighlightingEnabled: false
         )
         scanner.delegate = context.coordinator
         return scanner
