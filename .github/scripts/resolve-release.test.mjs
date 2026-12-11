@@ -59,6 +59,7 @@ test("auto release bumps patch on app change and skips iOS when ios/ untouched",
     assert.equal(plan.tag, "v0.4.6");
     assert.equal(plan.createTag, true);
     assert.equal(plan.iosChanged, false);
+    assert.equal(plan.appChanged, true);
     assert.equal(plan.bump, "patch");
   } finally {
     repo.cleanup();
@@ -81,6 +82,7 @@ test("auto release sets iosChanged=true when ios/ changes", () => {
     assert.equal(plan.skip, false);
     assert.equal(plan.version, "0.4.6");
     assert.equal(plan.iosChanged, true);
+    assert.equal(plan.appChanged, false);
   } finally {
     repo.cleanup();
   }
@@ -234,6 +236,21 @@ test("detectCiChanges checks all unreleased commits since latest tag on push to 
   }
 });
 
+test("detectCiChanges tests desktop when only shared cli/ code changes", () => {
+  const repo = createRepo();
+  try {
+    repo.commitFile("cli/server/s.go", "package server\n", "init");
+    repo.run("tag", "v0.4.5");
+    repo.commitFile("cli/server/s.go", "package server // v2\n", "cli server change");
+
+    const scopes = detectCiChanges({ cwd: repo.dir, eventName: "push" });
+    assert.equal(scopes.cli, true);
+    assert.equal(scopes.desktop, true);
+  } finally {
+    repo.cleanup();
+  }
+});
+
 test("detectCiChanges enables ios scope when ios/ files change", () => {
   const repo = createRepo();
   try {
@@ -267,5 +284,143 @@ test("detectCiChanges enables cli scope when relay/ or cmd/ files change", () =>
     assert.equal(scopes.www, false);
   } finally {
     repo.cleanup();
+  }
+});
+
+const push = { eventName: "push", refType: "branch", refName: "main" };
+
+test("pure iOS change plans a tag but no CLI/Desktop/Android rebuild", () => {
+  const repo = createRepo();
+  try {
+    repo.commitFile("cli/main.go", "v1\n", "init");
+    repo.run("tag", "v0.4.5");
+    repo.commitFile("ios/App.swift", "// v2\n", "✨ [ios]: tweak");
+
+    const plan = resolveReleasePlan({ cwd: repo.dir, ...push });
+    assert.equal(plan.skip, false);
+    assert.equal(plan.iosChanged, true);
+    assert.equal(plan.appChanged, false);
+  } finally {
+    repo.cleanup();
+  }
+});
+
+test("shared scripts count as app change even with iOS files", () => {
+  const repo = createRepo();
+  try {
+    repo.commitFile("cli/main.go", "v1\n", "init");
+    repo.run("tag", "v0.4.5");
+    repo.commitFile("ios/App.swift", "// v2\n", "ios");
+    repo.commitFile("scripts/lib.sh", "# v2\n", "lib");
+
+    const plan = resolveReleasePlan({ cwd: repo.dir, ...push });
+    assert.equal(plan.iosChanged, true);
+    assert.equal(plan.appChanged, true);
+  } finally {
+    repo.cleanup();
+  }
+});
+
+test("run behind origin/main tip is skipped even when no tag covers it", () => {
+  const repo = createRepo();
+  try {
+    repo.commitFile("cli/main.go", "v1\n", "init");
+    repo.run("tag", "v0.4.5");
+    const old = repo.commitFile("cli/main.go", "v2\n", "fix cli");
+    const tip = repo.commitFile("README.md", "docs\n", "docs");
+    repo.run("update-ref", "refs/remotes/origin/main", tip);
+
+    const stale = resolveReleasePlan({ cwd: repo.dir, ...push, targetSha: old });
+    assert.equal(stale.skip, true);
+    assert.match(stale.reason, /behind origin\/main/);
+
+    const current = resolveReleasePlan({ cwd: repo.dir, ...push, targetSha: tip });
+    assert.equal(current.skip, false);
+  } finally {
+    repo.cleanup();
+  }
+});
+
+test("run behind a [skip release] tip is not stale", () => {
+  const repo = createRepo();
+  try {
+    repo.commitFile("cli/main.go", "v1\n", "init");
+    repo.run("tag", "v0.4.5");
+    const release = repo.commitFile("cli/main.go", "v2\n", "fix cli");
+    const tip = repo.commitFile("README.md", "bot\n", "🔧 bump formula [skip release]");
+    repo.run("update-ref", "refs/remotes/origin/main", tip);
+
+    const plan = resolveReleasePlan({ cwd: repo.dir, ...push, targetSha: release });
+    assert.equal(plan.skip, false);
+  } finally {
+    repo.cleanup();
+  }
+});
+
+test("unreleased pre-claimed tags burn a version but do not move the range base", () => {
+  const repo = createRepo();
+  try {
+    repo.commitFile("cli/main.go", "v1\n", "init");
+    repo.run("tag", "v0.4.5");
+    repo.commitFile("desktop/app.go", "v2\n", "desktop change");
+    repo.run("tag", "v0.4.6"); // claimed by a run that failed before publishing
+    repo.commitFile("ios/App.swift", "// v2\n", "ios change");
+
+    const plan = resolveReleasePlan({
+      cwd: repo.dir,
+      ...push,
+      releasedTags: new Set(["v0.4.5"]),
+    });
+    assert.equal(plan.skip, false);
+    assert.equal(plan.version, "0.4.7");
+    assert.equal(plan.appChanged, true); // desktop change is still in range
+  } finally {
+    repo.cleanup();
+  }
+});
+
+test("re-running a failed run whose tag has no Release is not treated as already tagged", () => {
+  const repo = createRepo();
+  try {
+    repo.commitFile("cli/main.go", "v1\n", "init");
+    repo.run("tag", "v0.4.5");
+    repo.commitFile("cli/main.go", "v2\n", "fix cli");
+    repo.run("tag", "v0.4.6");
+
+    const plan = resolveReleasePlan({
+      cwd: repo.dir,
+      ...push,
+      releasedTags: new Set(["v0.4.5"]),
+    });
+    assert.equal(plan.skip, false);
+    assert.equal(plan.version, "0.4.7");
+  } finally {
+    repo.cleanup();
+  }
+});
+
+test("claiming a tag bumps past one already taken on the remote", () => {
+  const repo = createRepo();
+  const remote = mkdtempSync(join(tmpdir(), "airvoice-remote-"));
+  try {
+    execFileSync("git", ["init", "--bare", "-b", "main", remote]);
+    repo.commitFile("cli/main.go", "v1\n", "init");
+    repo.run("tag", "v0.4.5");
+    repo.commitFile("cli/main.go", "v2\n", "fix cli");
+    repo.run("remote", "add", "origin", remote);
+    repo.run("push", "origin", "main", "v0.4.5");
+
+    // Another run claims v0.4.6 after our checkout but before our push.
+    const other = repo.commitFile("cli/other.go", "x\n", "other");
+    repo.run("push", "origin", `${other}:refs/tags/v0.4.6`);
+    repo.run("reset", "--hard", "HEAD~1");
+
+    const plan = resolveReleasePlan({ cwd: repo.dir, ...push, claim: true });
+    assert.equal(plan.version, "0.4.7");
+    assert.equal(plan.tag, "v0.4.7");
+    assert.match(repo.run("ls-remote", "--tags", "origin", "v0.4.7"), /refs\/tags\/v0\.4\.7/);
+  } finally {
+    repo.cleanup();
+    rmSync(remote, { recursive: true, force: true });
   }
 });

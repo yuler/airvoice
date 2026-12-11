@@ -65,6 +65,20 @@ export function isReleasePath(file) {
   );
 }
 
+// Paths that only affect the iOS channel. Anything else matched by
+// isReleasePath (including shared scripts) also rebuilds CLI/Desktop/Android.
+export function isIosOnlyPath(file) {
+  return (
+    file.startsWith("ios/") ||
+    file === "scripts/ios-xcodegen.sh" ||
+    file === ".github/workflows/ios-release.yml"
+  );
+}
+
+export function isAppPath(file) {
+  return isReleasePath(file) && !isIosOnlyPath(file);
+}
+
 export function hasSkipRelease(subject) {
   return /\[skip release\]/i.test(String(subject || ""));
 }
@@ -114,6 +128,56 @@ export function listSemverTags(cwd, { mergedRef = null } = {}) {
   }
   tags.sort((a, b) => cmpSemver(b.semver, a.semver));
   return tags;
+}
+
+// Newest first-parent commit on the main ref that a run would not skip via
+// [skip release]. Runs for older commits are covered by that tip's range.
+function releasableTip(cwd, ref) {
+  if (!gitOk(["rev-parse", "--verify", ref], cwd)) return null;
+  const out = git(["log", "--first-parent", "--format=%H%x1f%s", ref], cwd);
+  for (const line of out.split(/\r?\n/)) {
+    const [hash, subject = ""] = line.split("\x1f");
+    if (hash && !hasSkipRelease(subject)) return hash;
+  }
+  return null;
+}
+
+// RELEASED_TAGS (newline separated) lists tags that have a GitHub Release.
+// Tags pre-claimed by a failed run have no Release; they only burn a version
+// number and must not become a range base or a stale marker.
+export function parseReleasedTags(raw) {
+  if (raw === undefined || raw === null) return null;
+  return new Set(
+    String(raw)
+      .split(/\r?\n/)
+      .map((t) => t.trim())
+      .filter(Boolean)
+  );
+}
+
+function onlyReleased(tags, released) {
+  return released ? tags.filter((t) => released.has(t.tag)) : tags;
+}
+
+// Atomically reserve a version by pushing its tag. A rejected push means
+// another run claimed it first, so bump past the new highest tag and retry.
+export function claimTag({ cwd, sha, version, bump, fixed = false, remote = "origin", attempts = 5 }) {
+  let current = version;
+  for (let i = 0; i < attempts; i++) {
+    const tag = `v${current}`;
+    if (!gitOk(["rev-parse", "--verify", `refs/tags/${tag}`], cwd)) {
+      git(["tag", tag, sha], cwd);
+    }
+    if (gitOk(["push", remote, `refs/tags/${tag}:refs/tags/${tag}`], cwd)) {
+      return { version: current, tag };
+    }
+    git(["tag", "-d", tag], cwd);
+    if (fixed) throw new Error(`Tag ${tag} was claimed by another run`);
+    gitOk(["fetch", "--tags", "--force", remote], cwd);
+    const highest = listSemverTags(cwd)[0];
+    current = fmtSemver(bumpSemver(highest ? highest.semver : [0, 0, 0], bump));
+  }
+  throw new Error(`Could not claim a release tag after ${attempts} attempts`);
 }
 
 function getCommitChangedFiles(hash, cwd) {
@@ -173,7 +237,7 @@ export function collectUnreleasedChanges(cwd, baseTag, targetSha) {
   };
 }
 
-export function resolveReleasePlan({
+function planRelease({
   cwd = process.cwd(),
   eventName = process.env.GITHUB_EVENT_NAME || "push",
   refType = process.env.GITHUB_REF_TYPE || "",
@@ -183,11 +247,14 @@ export function resolveReleasePlan({
   inputBump = process.env.INPUT_BUMP || "patch",
   inputVersion = process.env.INPUT_VERSION || "",
   inputIos = process.env.INPUT_IOS || "always",
+  releasedTags = parseReleasedTags(process.env.RELEASED_TAGS),
+  originMainRef = "refs/remotes/origin/main",
 } = {}) {
   const sha = targetSha ? git(["rev-parse", targetSha], cwd) : git(["rev-parse", "HEAD"], cwd);
   const allTags = listSemverTags(cwd);
   const highestTag = allTags[0] || null;
-  const mergedTags = listSemverTags(cwd, { mergedRef: sha });
+  const mergedTags = onlyReleased(listSemverTags(cwd, { mergedRef: sha }), releasedTags);
+  const releasedHighest = onlyReleased(allTags, releasedTags)[0] || null;
   const baseTag = mergedTags[0] || null;
 
   // 1. Manual git push of a v* tag
@@ -207,6 +274,7 @@ export function resolveReleasePlan({
       tag: `v${cleaned}`,
       createTag: false,
       iosChanged: true,
+      appChanged: true,
       sha,
       bump: "manual-tag",
       reason: `manual tag push v${cleaned}`,
@@ -249,6 +317,7 @@ export function resolveReleasePlan({
       tag: `v${version}`,
       createTag: true,
       iosChanged,
+      appChanged: true,
       sha,
       bump,
       reason: `manual workflow_dispatch (${bump})`,
@@ -273,7 +342,7 @@ export function resolveReleasePlan({
   const headTags = git(["tag", "--points-at", sha], cwd)
     .split(/\r?\n/)
     .map((t) => t.trim())
-    .filter((t) => parseSemver(t) !== null);
+    .filter((t) => parseSemver(t) !== null && (!releasedTags || releasedTags.has(t)));
   if (headTags.length > 0) {
     return {
       skip: true,
@@ -287,8 +356,10 @@ export function resolveReleasePlan({
     };
   }
 
-  // Prevent out-of-order/stale CI runs from releasing an older commit
-  if (highestTag && gitOk(["merge-base", "--is-ancestor", sha, highestTag.tag], cwd)) {
+  // Stale run behind the current origin/main tip: a newer run covers its
+  // changes through the latestTag..HEAD range, so never rebuild or re-release.
+  const tip = releasableTip(cwd, originMainRef);
+  if (tip && tip !== sha && gitOk(["merge-base", "--is-ancestor", sha, tip], cwd)) {
     return {
       skip: true,
       version: "",
@@ -297,7 +368,24 @@ export function resolveReleasePlan({
       iosChanged: false,
       sha,
       bump: "patch",
-      reason: `commit ${sha.slice(0, 7)} is already an ancestor of ${highestTag.tag}`,
+      reason: `commit ${sha.slice(0, 7)} is behind origin/main (${tip.slice(0, 7)})`,
+    };
+  }
+
+  // Prevent out-of-order/stale CI runs from releasing an older commit
+  if (
+    releasedHighest &&
+    gitOk(["merge-base", "--is-ancestor", sha, releasedHighest.tag], cwd)
+  ) {
+    return {
+      skip: true,
+      version: "",
+      tag: "",
+      createTag: false,
+      iosChanged: false,
+      sha,
+      bump: "patch",
+      reason: `commit ${sha.slice(0, 7)} is already an ancestor of ${releasedHighest.tag}`,
     };
   }
 
@@ -330,6 +418,7 @@ export function resolveReleasePlan({
   }
 
   const iosChanged = changes.changedFiles.some(isIosPath);
+  const appChanged = changes.changedFiles.some(isAppPath);
   const base = highestTag ? highestTag.semver : [0, 0, 0];
   const nextVersion = fmtSemver(bumpSemver(base, changes.bump));
 
@@ -339,10 +428,30 @@ export function resolveReleasePlan({
     tag: `v${nextVersion}`,
     createTag: true,
     iosChanged,
+    appChanged,
     sha,
     bump: changes.bump,
-    reason: `matched ${matchedReleaseFiles.slice(0, 5).join(", ")} since ${baseTag?.tag || "root"} (bump=${changes.bump}, ios=${iosChanged})`,
+    reason: `matched ${matchedReleaseFiles.slice(0, 5).join(", ")} since ${baseTag?.tag || "root"} (bump=${changes.bump}, ios=${iosChanged}, app=${appChanged})`,
   };
+}
+
+export function resolveReleasePlan(options = {}) {
+  const claim = options.claim ?? process.env.CLAIM_TAG === "true";
+  const plan = { appChanged: false, ...planRelease(options) };
+  if (claim && !plan.skip && plan.createTag) {
+    const cwd = options.cwd ?? process.cwd();
+    const fixed = plan.bump === "explicit";
+    const claimed = claimTag({
+      cwd,
+      sha: plan.sha,
+      version: plan.version,
+      bump: fixed ? "patch" : plan.bump,
+      fixed,
+    });
+    plan.version = claimed.version;
+    plan.tag = claimed.tag;
+  }
+  return plan;
 }
 
 function writeGitHubOutput(plan) {
@@ -353,6 +462,7 @@ function writeGitHubOutput(plan) {
     `tag=${plan.tag}`,
     `create_tag=${plan.createTag}`,
     `ios_changed=${plan.iosChanged}`,
+    `app_changed=${plan.appChanged}`,
     `sha=${plan.sha}`,
     `bump=${plan.bump}`,
   ];

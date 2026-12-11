@@ -33,20 +33,23 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: release-main
-  cancel-in-progress: false
+# No workflow-level concurrency: iOS TestFlight must not block Desktop/CLI
+# publishing. Tags are claimed atomically in `plan`; `publish` and `ios` each
+# serialize in their own job-level group.
 
 jobs:
   plan:
     name: Plan Release
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     outputs:
       skip: ${{ steps.resolve.outputs.skip }}
       version: ${{ steps.resolve.outputs.version }}
       tag: ${{ steps.resolve.outputs.tag }}
       create_tag: ${{ steps.resolve.outputs.create_tag }}
       ios_changed: ${{ steps.resolve.outputs.ios_changed }}
+      app_changed: ${{ steps.resolve.outputs.app_changed }}
       sha: ${{ steps.resolve.outputs.sha }}
       bump: ${{ steps.resolve.outputs.bump }}
     steps:
@@ -60,9 +63,23 @@ jobs:
         with:
           node-version: 24
 
+      - name: List published releases
+        id: released
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          {
+            echo "tags<<EOF"
+            gh release list --limit 200 --json tagName --jq '.[].tagName'
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Resolve release plan
         id: resolve
         env:
+          RELEASED_TAGS: ${{ steps.released.outputs.tags }}
+          CLAIM_TAG: 'true'
           INPUT_BUMP: ${{ inputs.bump || 'patch' }}
           INPUT_VERSION: ${{ inputs.version || '' }}
           INPUT_IOS: ${{ inputs.ios || 'always' }}
@@ -71,7 +88,7 @@ jobs:
   cli:
     name: Build CLI
     needs: plan
-    if: needs.plan.outputs.skip != 'true'
+    if: needs.plan.outputs.skip != 'true' && needs.plan.outputs.app_changed == 'true'
     uses: ./.github/workflows/cli-release.yml
     with:
       version: ${{ needs.plan.outputs.version }}
@@ -80,7 +97,7 @@ jobs:
   relay:
     name: Build Relay
     needs: plan
-    if: needs.plan.outputs.skip != 'true'
+    if: needs.plan.outputs.skip != 'true' && needs.plan.outputs.app_changed == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -148,7 +165,7 @@ jobs:
   desktop:
     name: Build Desktop
     needs: plan
-    if: needs.plan.outputs.skip != 'true'
+    if: needs.plan.outputs.skip != 'true' && needs.plan.outputs.app_changed == 'true'
     uses: ./.github/workflows/desktop-release.yml
     with:
       version: ${{ needs.plan.outputs.version }}
@@ -158,7 +175,7 @@ jobs:
   android:
     name: Build Android
     needs: plan
-    if: needs.plan.outputs.skip != 'true'
+    if: needs.plan.outputs.skip != 'true' && needs.plan.outputs.app_changed == 'true'
     uses: ./.github/workflows/android-release.yml
     with:
       version: ${{ needs.plan.outputs.version }}
@@ -172,12 +189,17 @@ jobs:
       always() &&
       needs.plan.result == 'success' &&
       needs.plan.outputs.skip != 'true' &&
-      needs.cli.result == 'success' &&
-      needs.relay.result == 'success' &&
-      needs.desktop.result == 'success' &&
-      needs.android.result == 'success'
+      (needs.plan.outputs.app_changed != 'true' || (
+        needs.cli.result == 'success' &&
+        needs.relay.result == 'success' &&
+        needs.desktop.result == 'success' &&
+        needs.android.result == 'success'
+      ))
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    concurrency:
+      group: release-publish
+      cancel-in-progress: false
     permissions:
       contents: write
       actions: write
@@ -189,12 +211,14 @@ jobs:
           ref: ${{ needs.plan.outputs.sha }}
 
       - name: Download all release artifacts
+        if: needs.plan.outputs.app_changed == 'true'
         uses: actions/download-artifact@v5
         with:
           path: artifacts
           merge-multiple: true
 
       - name: Merge desktop checksums
+        if: needs.plan.outputs.app_changed == 'true'
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -205,6 +229,7 @@ jobs:
           fi
 
       - name: Verify required release assets
+        if: needs.plan.outputs.app_changed == 'true'
         env:
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
@@ -246,38 +271,55 @@ jobs:
           done
           [ "$MISSING" -eq 0 ] || exit 1
 
-      - name: Create Git Tag and GitHub Release
+      - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.plan.outputs.tag }}
           TARGET_SHA: ${{ needs.plan.outputs.sha }}
           CREATE_TAG: ${{ needs.plan.outputs.create_tag }}
+          APP_CHANGED: ${{ needs.plan.outputs.app_changed }}
         run: |
+          set -euo pipefail
+          # `latest` must never move backwards: only the highest published
+          # semver may take it. iOS-only releases carry no assets and never do.
+          LATEST=false
+          if [ "$APP_CHANGED" = "true" ]; then
+            HIGHEST="$(gh release list --limit 200 --json tagName --jq '.[].tagName' | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -n 1)"
+            if [ -z "$HIGHEST" ] || [ "$(printf '%s\n%s\n' "$HIGHEST" "$TAG" | sort -V | tail -n 1)" = "$TAG" ]; then
+              LATEST=true
+            fi
+          fi
+
+          ASSETS=()
+          [ "$APP_CHANGED" = "true" ] && ASSETS=(artifacts/*)
+
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "GitHub Release $TAG already exists; uploading assets with --clobber."
-            gh release upload "$TAG" artifacts/* --clobber
-          elif [ "$CREATE_TAG" = "true" ]; then
-            gh release create "$TAG" \
-              --target "$TARGET_SHA" \
-              --title "$TAG" \
-              --generate-notes \
-              artifacts/*
+            [ "${#ASSETS[@]}" -eq 0 ] || gh release upload "$TAG" "${ASSETS[@]}" --clobber
           else
-            gh release create "$TAG" \
+            # The tag was pre-claimed by `plan`; only tag-less (legacy) plans need --target.
+            TARGET=()
+            git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1 || TARGET=(--target "$TARGET_SHA")
+            gh release create "$TAG" "${TARGET[@]}" \
               --title "$TAG" \
               --generate-notes \
-              artifacts/*
+              --latest="$LATEST" \
+              "${ASSETS[@]}"
           fi
 
       - name: Trigger WWW Deploy
+        if: needs.plan.outputs.app_changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh workflow run www-deploy.yml --ref main
 
   ios:
     name: Upload iOS TestFlight
-    needs: [plan, publish]
+    needs: plan
     if: needs.plan.outputs.skip != 'true' && needs.plan.outputs.ios_changed == 'true'
+    concurrency:
+      group: ios-testflight
+      cancel-in-progress: false
     uses: ./.github/workflows/ios-release.yml
     with:
       version: ${{ needs.plan.outputs.version }}
