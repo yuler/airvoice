@@ -224,4 +224,16 @@ class AirvoiceViewModelTest {
         viewModel.awaitPendingPersistence()
         assertTrue(storageManager.settingsFlow.first().autoSendEnabled)
     }
+
+    @Test
+    fun testClearInputEmptiesTextAndCancelsCountdown() = runBlocking {
+        viewModel.updateInputText("hello world")
+        assertEquals("hello world", viewModel.inputText.value)
+        assertTrue(viewModel.autoSendController.countdownActive.value)
+
+        viewModel.clearInput()
+
+        assertEquals("", viewModel.inputText.value)
+        assertFalse(viewModel.autoSendController.countdownActive.value)
+    }
 }

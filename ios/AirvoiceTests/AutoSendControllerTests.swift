@@ -174,4 +174,20 @@ final class AutoSendControllerTests: XCTestCase {
         await sleep(1.5)
         XCTAssertTrue(sentTexts.isEmpty)
     }
+
+    func testClearInputEmptiesTextAndCancelsCountdown() async {
+        controller.autoSendDelay = 0.2
+        let viewModel = HomeViewModel()
+        viewModel.text = "hello world"
+        controller.textDidChange(viewModel.text)
+        XCTAssertTrue(controller.countdownActive)
+
+        viewModel.clearInput(autoSend: controller)
+
+        XCTAssertEqual(viewModel.text, "")
+        XCTAssertFalse(controller.countdownActive)
+
+        await sleep(1.5)
+        XCTAssertTrue(sentTexts.isEmpty)
+    }
 }

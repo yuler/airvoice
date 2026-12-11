@@ -110,6 +110,14 @@ final class HomeViewModel: ObservableObject {
         toastMessage = message
     }
 
+    func clearInput(autoSend: AutoSendController) {
+        guard !text.isEmpty else { return }
+        pendingAutoSendText = nil
+        dictationBaseText = ""
+        text = ""
+        autoSend.textDidChange("")
+    }
+
     func manualSend(connection: ConnectionManager, autoSend: AutoSendController) {
         let strings = settings.strings
         guard connection.state == .connected else {
