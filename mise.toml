@@ -21,6 +21,10 @@ run = "./scripts/setup.sh"
 description = "Create and push a release git tag (patch | minor | major | X.Y.Z)"
 run = "bash scripts/bump.sh"
 
+[tasks.prototypes]
+description = "Select a prototype under prototypes/ and open it in the browser (accepts optional name)"
+run = "./scripts/prototypes.sh"
+
 # -- CLI (Go) --
 
 [tasks."cli:dev"]
