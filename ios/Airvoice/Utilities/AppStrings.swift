@@ -49,6 +49,8 @@ struct AppStrings: Equatable {
     let promptWaitingForHost: String
     let promptScanQr: String
     let sendToPc: String
+    let sendShort: String
+    let sendAndEnter: String
     let autoSendShort: String
     let remoteVoiceShort: String
     let clearInputLabel: String
@@ -94,6 +96,7 @@ struct AppStrings: Equatable {
     let toastSendInFlight: String
     let toastSendCancelled: String
     let toastSentToPc: String
+    let toastSentWithEnter: String
     let toastSendFailedNotConnected: String
     let toastSendTimeout: String
     let toastSendFailedCheckConnection: String

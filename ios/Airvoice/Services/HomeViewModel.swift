@@ -17,6 +17,8 @@ final class HomeViewModel: ObservableObject {
     private var retryTask: Task<Void, Never>?
     /// Maps in-flight message IDs to the content actually sent (for dedup after ack).
     private var pendingSendContent: [String: String] = [:]
+    /// Message IDs that should automatically send an Enter key after a successful ACK.
+    private var pendingEnterAfterAckIds: Set<String> = []
     private var pendingSendMsgId: String?
     /// Tracks in-flight key event IDs separately from text sends so rapid taps never
     /// block on or interfere with AutoSendController.
@@ -118,21 +120,40 @@ final class HomeViewModel: ObservableObject {
         autoSend.textDidChange("")
     }
 
-    func manualSend(connection: ConnectionManager, autoSend: AutoSendController) {
+    func manualSend(
+        connection: ConnectionManager,
+        autoSend: AutoSendController,
+        appendEnter: Bool = false
+    ) {
         let strings = settings.strings
         guard connection.state == .connected else {
             showToast(strings.toastConnectFirst, isError: true)
             return
         }
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            showToast(strings.toastEnterText, isError: true)
+        if appendEnter && !connection.hostSupportsKey {
+            showToast(strings.toastHostKeyUnsupported, isError: true)
             return
         }
         if autoSend.inFlight {
             showToast(strings.toastSendInFlight, isError: true)
             return
         }
-        autoSend.sendNow(text, force: true)
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if appendEnter {
+                sendKey(ShortcutKey(key: "enter"), connection: connection)
+            } else {
+                showToast(strings.toastEnterText, isError: true)
+            }
+            return
+        }
+        autoSend.cancelCountdown()
+        _ = handleSend(
+            content: text,
+            trigger: .manual,
+            appendEnter: appendEnter,
+            connection: connection,
+            autoSend: autoSend
+        )
     }
 
     func sendKey(_ shortcut: ShortcutKey, connection: ConnectionManager) {
@@ -188,6 +209,7 @@ final class HomeViewModel: ObservableObject {
             clearPendingSend(msgId: msgId)
         }
         pendingKeyIds.removeAll()
+        pendingEnterAfterAckIds.removeAll()
         pendingAutoSendText = nil
         inFlightContent = nil
         inFlightIsRetry = false
@@ -224,6 +246,7 @@ final class HomeViewModel: ObservableObject {
             clearPendingSend(msgId: msgId)
         }
         pendingKeyIds.removeAll()
+        pendingEnterAfterAckIds.removeAll()
         pendingAutoSendText = nil
         inFlightContent = nil
         inFlightIsRetry = false
@@ -242,6 +265,7 @@ final class HomeViewModel: ObservableObject {
     private func handleSend(
         content: String,
         trigger: SendTrigger,
+        appendEnter: Bool = false,
         connection: ConnectionManager,
         autoSend: AutoSendController,
         isRetry: Bool = false
@@ -282,6 +306,9 @@ final class HomeViewModel: ObservableObject {
         let msgId = UUID().uuidString
         pendingSendMsgId = msgId
         pendingSendContent[msgId] = content
+        if appendEnter {
+            pendingEnterAfterAckIds.insert(msgId)
+        }
         guard connection.sendText(id: msgId, content: content) else {
             clearPendingSend(msgId: msgId)
             inFlightContent = nil
@@ -349,6 +376,7 @@ final class HomeViewModel: ObservableObject {
             clearPendingSend(msgId: msgId)
         }
         pendingKeyIds.removeAll()
+        pendingEnterAfterAckIds.removeAll()
         pendingAutoSendText = nil
         autoSend.clearInFlight()
         inFlightContent = nil
@@ -377,9 +405,26 @@ final class HomeViewModel: ObservableObject {
 
     private func clearPendingSend(msgId: String) {
         pendingSendContent.removeValue(forKey: msgId)
+        pendingEnterAfterAckIds.remove(msgId)
         if pendingSendMsgId == msgId {
             pendingSendMsgId = nil
         }
+    }
+
+    private func sendEnterKeyAfterAck(connection: ConnectionManager) -> Bool {
+        guard connection.state == .connected, connection.hostSupportsKey else {
+            return false
+        }
+        if pendingKeyIds.count >= 128 {
+            pendingKeyIds.removeAll()
+        }
+        let msgId = UUID().uuidString
+        pendingKeyIds.insert(msgId)
+        guard connection.sendKey(id: msgId, key: "enter", modifiers: []) else {
+            pendingKeyIds.remove(msgId)
+            return false
+        }
+        return true
     }
 
     private func handleAck(
@@ -404,6 +449,7 @@ final class HomeViewModel: ObservableObject {
         guard let sentContent = pendingSendContent.removeValue(forKey: id) else {
             return
         }
+        let shouldAppendEnter = pendingEnterAfterAckIds.remove(id) != nil
         if pendingSendMsgId == id {
             pendingSendMsgId = nil
         }
@@ -415,7 +461,6 @@ final class HomeViewModel: ObservableObject {
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             }
             sendTimedOut = false
-            showToast(settings.strings.toastSentToPc, isError: false)
             autoSend.markAcked(sentContent)
             let remaining: String
             if text.hasPrefix(sentContent) {
@@ -427,6 +472,15 @@ final class HomeViewModel: ObservableObject {
             autoSend.textDidChange(remaining)
             inFlightContent = nil
             inFlightIsRetry = false
+            if shouldAppendEnter {
+                let enterSent = sendEnterKeyAfterAck(connection: connection)
+                showToast(
+                    enterSent ? settings.strings.toastSentWithEnter : settings.strings.toastSentToPc,
+                    isError: false
+                )
+            } else {
+                showToast(settings.strings.toastSentToPc, isError: false)
+            }
         } else {
             autoSend.clearInFlight()
 

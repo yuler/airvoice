@@ -131,6 +131,7 @@ class AirvoiceViewModel internal constructor(
     val autoSendController: AutoSendController
     val remoteVoiceController: RemoteVoiceController
     private val pendingKeyIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val appendEnterOnNextAck = AtomicBoolean(false)
     private var wifiMonitor: WifiNetworkMonitor? = null
 
     @Volatile private var isAppInForeground = false
@@ -264,6 +265,7 @@ class AirvoiceViewModel internal constructor(
             connectionManager.status.collect { status ->
                 if (status !is ConnectionStatus.Connected) {
                     pendingKeyIds.clear()
+                    appendEnterOnNextAck.set(false)
                     remoteVoiceController.resetToIdle()
                 }
             }
@@ -547,23 +549,32 @@ class AirvoiceViewModel internal constructor(
         }
     }
 
-    fun manualSend() {
+    fun manualSend(appendEnter: Boolean = false) {
         val strings = currentStrings()
-        val currentText = _inputText.value
-        if (currentText.trim().isEmpty()) {
-            showToast(strings.toastEnterText, isError = true)
-            return
-        }
         if (connectionManager.status.value !is ConnectionStatus.Connected) {
             showToast(strings.toastConnectFirst, isError = true)
+            return
+        }
+        if (appendEnter && !connectionManager.hostSupportsKey.value) {
+            showToast(strings.toastUpdatePcForShortcuts, isError = true)
             return
         }
         if (autoSendController.inFlight.value) {
             showToast(strings.toastSendInFlight, isError = true)
             return
         }
+        val currentText = _inputText.value
+        if (currentText.trim().isEmpty()) {
+            if (appendEnter) {
+                sendShortcutKey(ShortcutKey(key = "enter"))
+            } else {
+                showToast(strings.toastEnterText, isError = true)
+            }
+            return
+        }
         cancelPendingRetry()
         _sendTimedOut.value = false
+        appendEnterOnNextAck.set(appendEnter)
         viewModelScope.launch {
             autoSendController.attemptSend(currentText, SendTrigger.MANUAL)
         }
@@ -572,10 +583,30 @@ class AirvoiceViewModel internal constructor(
     fun cancelSend() {
         val hadPendingRetry = retryJob?.isActive == true
         cancelPendingRetry()
+        appendEnterOnNextAck.set(false)
         if (autoSendController.inFlight.value || hadPendingRetry) {
             autoSendController.clearInFlight()
             showToast(currentStrings().toastSendCancelled, isError = false)
         }
+    }
+
+    private fun sendEnterKeyAfterAck(): Boolean {
+        if (connectionManager.status.value !is ConnectionStatus.Connected) return false
+        if (!connectionManager.hostSupportsKey.value) return false
+        val msgId = UUID.randomUUID().toString()
+        pendingKeyIds.add(msgId)
+        val sent = connectionManager.send(
+            ProtocolMessage.key(id = msgId, key = "enter", modifiers = emptyList())
+        )
+        if (!sent) {
+            pendingKeyIds.remove(msgId)
+            return false
+        }
+        viewModelScope.launch {
+            delay(10_000L)
+            pendingKeyIds.remove(msgId)
+        }
+        return true
     }
 
     private fun cancelPendingRetry() {
@@ -590,6 +621,7 @@ class AirvoiceViewModel internal constructor(
             "handleSentAck: result=$result, sentLen=${sentText.length}, currentLen=${_inputText.value.length}, trigger=$trigger"
         )
         val strings = currentStrings()
+        val shouldAppendEnter = appendEnterOnNextAck.getAndSet(false) && trigger == SendTrigger.MANUAL
         when (result) {
             SendResult.SUCCESS -> {
                 val currentText = _inputText.value
@@ -606,7 +638,15 @@ class AirvoiceViewModel internal constructor(
                 if (_settings.value.hapticFeedbackEnabled) {
                     vibratorHelper.triggerHapticClick()
                 }
-                showToast(strings.toastSentToPc, isError = false)
+                if (shouldAppendEnter) {
+                    val enterSent = sendEnterKeyAfterAck()
+                    showToast(
+                        if (enterSent) strings.toastSentWithEnter else strings.toastSentToPc,
+                        isError = false
+                    )
+                } else {
+                    showToast(strings.toastSentToPc, isError = false)
+                }
             }
             SendResult.CANCELLED -> {
                 cancelPendingRetry()

@@ -6,6 +6,7 @@ struct SendActionBarView: View {
     let autoSendEnabled: Bool
     let remoteVoiceEnabled: Bool
     let isConnected: Bool
+    let supportsKey: Bool
     let inFlight: Bool
     let isVoiceListening: Bool
     let hapticEnabled: Bool
@@ -14,6 +15,7 @@ struct SendActionBarView: View {
     let onToggleAutoSend: () -> Void
     let onToggleRemoteVoice: () -> Void
     let onManualSend: () -> Void
+    let onSendWithEnter: () -> Void
     let onStopVoice: () -> Void
 
     private var primaryEnabled: Bool {
@@ -39,6 +41,13 @@ struct SendActionBarView: View {
             return theme.primaryText
         }
         return Color.white.opacity(primaryEnabled ? 1 : 0.7)
+    }
+
+    private var sendDividerColor: Color {
+        if autoSendEnabled {
+            return theme.border
+        }
+        return Color.white.opacity(primaryEnabled ? 0.28 : 0.18)
     }
 
     var body: some View {
@@ -99,28 +108,73 @@ struct SendActionBarView: View {
             .accessibilityLabel(strings.remoteVoiceLabel)
             .accessibilityAddTraits(remoteVoiceEnabled ? [.isSelected] : [])
 
-            Button {
-                if isVoiceListening {
-                    onStopVoice()
-                } else {
-                    onManualSend()
+            if isVoiceListening || !supportsKey {
+                Button {
+                    if isVoiceListening {
+                        onStopVoice()
+                    } else {
+                        onManualSend()
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: isVoiceListening ? "stop.fill" : "paperplane.fill")
+                        Text(isVoiceListening ? strings.voiceStop : strings.sendToPc)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(sendForeground)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 44)
+                    .background(sendBackground)
+                    .clipShape(Capsule())
                 }
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: isVoiceListening ? "stop.fill" : "paperplane.fill")
-                    Text(isVoiceListening ? strings.voiceStop : strings.sendToPc)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
+                .disabled(!primaryEnabled)
+                .accessibilityLabel(isVoiceListening ? strings.voiceStop : strings.sendToPc)
+            } else {
+                HStack(spacing: 0) {
+                    Button {
+                        onManualSend()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "paperplane.fill")
+                            Text(strings.sendShort)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(sendForeground)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!primaryEnabled)
+                    .accessibilityLabel(strings.sendToPc)
+
+                    Rectangle()
+                        .fill(sendDividerColor)
+                        .frame(width: 1, height: 22)
+
+                    Button {
+                        if hapticEnabled {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        }
+                        onSendWithEnter()
+                    } label: {
+                        Image(systemName: "return")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundColor(sendForeground)
+                            .frame(width: 46, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!primaryEnabled)
+                    .accessibilityLabel(strings.sendAndEnter)
                 }
-                .font(.subheadline.weight(.semibold))
-                .foregroundColor(sendForeground)
-                .frame(maxWidth: .infinity)
-                .frame(height: 44)
                 .background(sendBackground)
                 .clipShape(Capsule())
             }
-            .disabled(!primaryEnabled)
-            .accessibilityLabel(isVoiceListening ? strings.voiceStop : strings.sendToPc)
         }
         .animation(.easeInOut(duration: 0.18), value: autoSendEnabled)
         .animation(.easeInOut(duration: 0.18), value: remoteVoiceEnabled)
