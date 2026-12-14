@@ -66,7 +66,7 @@ export const en: UiDict = {
   'howItWorks.diagram.lan': 'Direct LAN',
   'howItWorks.diagram.lanDesc': 'On the same Wi-Fi, text goes straight to your computer and stays on your network.',
   'howItWorks.diagram.relay': 'Encrypted relay',
-  'howItWorks.diagram.relayDesc': 'On different networks, enable Relay Mode on your computer. Text is encrypted end to end.',
+  'howItWorks.diagram.relayDesc': 'On different networks, enable Relay Mode (prefer self-hosting; official is demo-only). Text is encrypted end to end.',
   'howItWorks.diagram.sampleText': 'Hello, world',
   'howItWorks.step1.title': 'Install on your PC',
   'howItWorks.step2.title': 'Install on your phone',

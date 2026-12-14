@@ -66,7 +66,7 @@ export const ja: UiDict = {
   'howItWorks.diagram.lan': 'LAN 直結',
   'howItWorks.diagram.lanDesc': '同じ Wi-Fi なら、外部を経由せずに PC に直接テキストを送ります。',
   'howItWorks.diagram.relay': '暗号化リレー',
-  'howItWorks.diagram.relayDesc': '別のネットワークでは PC でリレーモードを有効にします。テキストはエンドツーエンドで暗号化されます。',
+  'howItWorks.diagram.relayDesc': '別のネットワークでは PC でリレーを有効にします（セルフホスト推奨・公式はデモのみ）。テキストはエンドツーエンドで暗号化されます。',
   'howItWorks.diagram.sampleText': 'こんにちは',
   'howItWorks.step1.title': 'PC にインストール',
   'howItWorks.step2.title': 'スマホにインストール',

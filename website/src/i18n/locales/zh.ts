@@ -64,7 +64,7 @@ export const zh = {
   'howItWorks.diagram.lan': '局域网直连',
   'howItWorks.diagram.lanDesc': '同一 Wi-Fi 下，文字直接传到电脑，不经过外网。',
   'howItWorks.diagram.relay': '加密中继',
-  'howItWorks.diagram.relayDesc': '跨网络时，在电脑端开启中继模式。文字全程端到端加密。',
+  'howItWorks.diagram.relayDesc': '跨网络时，在电脑端开启中继（推荐自建；官方仅演示）。文字全程端到端加密。',
   'howItWorks.diagram.sampleText': '你好，世界',
   'howItWorks.step1.title': '安装电脑端',
   'howItWorks.step2.title': '安装手机端',
