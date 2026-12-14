@@ -1,5 +1,6 @@
-import HowItWorksDiagram from './HowItWorksDiagram';
+import HowItWorksDiagram, { Signal } from './HowItWorksDiagram';
 import type { HowItWorksMessages } from '../../i18n/messages';
+import './how-it-works-diagram.css';
 
 interface HowItWorksProps {
   m: HowItWorksMessages;
@@ -7,36 +8,39 @@ interface HowItWorksProps {
 }
 
 export default function HowItWorks({ m, relayDocsUrl }: HowItWorksProps) {
+  const { diagram } = m;
   return (
-    <section className="border-b border-av-border bg-av-bg-2">
+    <section className="hiw border-b border-av-border bg-av-bg-2 text-center">
       <div className="mx-auto max-w-6xl px-4 py-14 md:px-6 md:py-20">
-        <div className="mx-auto mb-8 max-w-2xl text-center md:mb-12">
-          <h2 className="av-h2">{m.title}</h2>
-          <p className="mt-3 text-base leading-relaxed text-av-text-2">{m.subtitle}</p>
+        <h2 className="av-h2" id="hiw-title">{m.title}</h2>
+        <p className="mt-3 text-balance text-av-text-2">{m.subtitle}</p>
+
+        <fieldset className="hiw-switch" aria-labelledby="hiw-title">
+          {(['lan', 'relay'] as const).map(mode => (
+            <label key={mode}>
+              <input className="sr-only" type="radio" name="connection" value={mode}
+                defaultChecked={mode === 'lan'} aria-describedby={`hiw-${mode}`} />
+              <Signal relay={mode === 'relay'} />
+              {diagram[mode]}
+            </label>
+          ))}
+        </fieldset>
+
+        <HowItWorksDiagram sampleText={diagram.sampleText} />
+        <div className="mx-auto min-h-20 max-w-xl text-balance text-sm leading-6 text-av-text-2 sm:min-h-16">
+          <p id="hiw-lan">{diagram.lanDesc}</p>
+          <p id="hiw-relay" className="hiw-relay">
+            {diagram.relayDesc}{' '}
+            <a className="inline-block font-medium text-av-text hover:underline"
+              href={`${relayDocsUrl}#${m.selfHostAnchor}`}>{m.selfHost} →</a>
+          </p>
         </div>
 
-        <div className="av-card px-3 py-6 sm:px-4 sm:py-8 md:px-8 md:py-10">
-          <HowItWorksDiagram labels={m.diagram} />
-          <div className="mt-6 flex justify-center">
-            <a
-              href={`${relayDocsUrl}#${m.selfHostAnchor}`}
-              className="text-sm font-medium text-av-text-2 transition-colors hover:text-av-text"
-            >
-              {m.selfHost} →
-            </a>
-          </div>
-        </div>
-
-        <ol className="mt-4 grid grid-cols-1 gap-4 md:mt-6 md:grid-cols-3 md:gap-6">
+        <ol className="hiw-steps">
           {m.steps.map((step, index) => (
-            <li key={step.title} className="av-card flex gap-4 p-5">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-av-border font-mono text-sm font-semibold text-av-text">
-                {index + 1}
-              </span>
-              <div>
-                <h3 className="text-base font-semibold text-av-text">{step.title}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-av-text-2">{step.desc}</p>
-              </div>
+            <li key={step}>
+              <span className="mr-2 font-mono text-xs text-av-text-2">0{index + 1}</span>
+              {step}
             </li>
           ))}
         </ol>
