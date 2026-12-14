@@ -476,6 +476,7 @@ struct HomeView: View {
                 autoSendEnabled: settings.autoSendEnabled,
                 remoteVoiceEnabled: settings.remoteVoiceTriggerEnabled,
                 isConnected: connection.state == .connected,
+                supportsKey: connection.hostSupportsKey,
                 inFlight: autoSend.inFlight,
                 isVoiceListening: viewModel.isVoiceListening,
                 hapticEnabled: settings.hapticFeedbackEnabled,
@@ -489,6 +490,9 @@ struct HomeView: View {
                 },
                 onManualSend: {
                     viewModel.manualSend(connection: connection, autoSend: autoSend)
+                },
+                onSendWithEnter: {
+                    viewModel.manualSend(connection: connection, autoSend: autoSend, appendEnter: true)
                 },
                 onStopVoice: {
                     viewModel.stopVoiceDictationLocally(autoSend: autoSend)

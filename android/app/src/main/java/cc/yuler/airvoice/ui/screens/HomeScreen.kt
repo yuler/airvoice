@@ -88,6 +88,7 @@ fun HomeScreen(
     val remoteVoiceState by viewModel.remoteVoiceController.state.collectAsState()
     val pendingCalibration by viewModel.pendingCalibration.collectAsState()
     val accessibilityConnected by AirvoiceAccessibilityService.isConnected.collectAsState()
+    val hostSupportsKey by viewModel.connectionManager.hostSupportsKey.collectAsState()
     val allShortcuts by viewModel.shortcutStore.shortcuts.collectAsState()
     val shortcutKeys = allShortcuts[activeShortcutOS] ?: ShortcutPresets.defaultsFor(activeShortcutOS)
 
@@ -501,10 +502,12 @@ fun HomeScreen(
                         autoSendEnabled = settings.autoSendEnabled,
                         remoteVoiceEnabled = settings.remoteVoiceTriggerEnabled,
                         isConnected = isConnected,
+                        supportsKey = hostSupportsKey,
                         inFlight = inFlight,
                         onToggleAutoSend = { viewModel.toggleAutoSend() },
                         onToggleRemoteVoice = { viewModel.toggleRemoteVoiceTrigger() },
-                        onManualSend = { viewModel.manualSend() }
+                        onManualSend = { viewModel.manualSend() },
+                        onSendWithEnter = { viewModel.manualSend(appendEnter = true) }
                     )
 
                     if (settings.showInputTips) {

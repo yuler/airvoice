@@ -1,6 +1,7 @@
 package cc.yuler.airvoice.ui.viewmodel
 
 import android.app.Application
+import android.os.Looper
 import androidx.datastore.preferences.core.edit
 import androidx.test.core.app.ApplicationProvider
 import cc.yuler.airvoice.models.AppLanguage
@@ -34,6 +35,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import javax.crypto.KeyGenerator
@@ -235,5 +237,194 @@ class AirvoiceViewModelTest {
 
         assertEquals("", viewModel.inputText.value)
         assertFalse(viewModel.autoSendController.countdownActive.value)
+    }
+
+    @Test
+    fun testManualSendWithEnterSendsEnterAfterSuccessfulAck() = runBlocking {
+        val server = MockWebServer()
+        val connected = CompletableDeferred<Unit>()
+        val textIdReceived = CompletableDeferred<String>()
+        val enterKeyReceived = CompletableDeferred<String>()
+        val keyFrameCount = AtomicInteger(0)
+        val serverWebSocket = AtomicReference<WebSocket?>(null)
+
+        server.enqueue(
+            MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) {
+                    serverWebSocket.set(webSocket)
+                    webSocket.send("""{"type":"hello","host":"test-pc","version":"0.2.0","capabilities":["key"]}""")
+                    connected.complete(Unit)
+                }
+
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    if (text.contains(""""type":"text"""")) {
+                        val idMatch = Regex(""""id":"([^"]+)"""").find(text)
+                        textIdReceived.complete(idMatch?.groupValues?.get(1) ?: "")
+                    } else if (text.contains(""""type":"key"""")) {
+                        keyFrameCount.incrementAndGet()
+                        enterKeyReceived.complete(text)
+                    }
+                }
+
+                override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                    webSocket.close(1000, null)
+                }
+            })
+        )
+        server.start()
+        try {
+            val wsUrl = server.url("/ws").toString().replaceFirst("http://", "ws://")
+            connectionManager.connect(wsUrl, "tok-enter-1")
+            withTimeout(3000L) {
+                connected.await()
+                connectionManager.status.first { it is ConnectionStatus.Connected }
+                connectionManager.hostSupportsKey.first { it }
+            }
+
+            viewModel.setAutoSendEnabled(false)
+            viewModel.updateInputText("hello enter")
+            viewModel.manualSend(appendEnter = true)
+            shadowOf(Looper.getMainLooper()).idle()
+
+            val msgId = withTimeout(3000L) { textIdReceived.await() }
+            assertTrue(msgId.isNotEmpty())
+            assertEquals(0, keyFrameCount.get())
+
+            serverWebSocket.get()?.send("""{"type":"ack","id":"$msgId","ok":true}""")
+            val keyFrame = withTimeout(3000L) {
+                while (!enterKeyReceived.isCompleted) {
+                    shadowOf(Looper.getMainLooper()).idle()
+                    delay(10L)
+                }
+                enterKeyReceived.await()
+            }
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(keyFrame.contains(""""key":"enter""""))
+            assertEquals(1, keyFrameCount.get())
+            assertEquals("", viewModel.inputText.value)
+            assertEquals(viewModel.currentStrings().toastSentWithEnter, viewModel.toastMessage.value)
+        } finally {
+            connectionManager.disconnect()
+            serverWebSocket.get()?.close(1000, null)
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun testManualSendWithEnterDoesNotSendEnterOnFailedAck() = runBlocking {
+        val server = MockWebServer()
+        val connected = CompletableDeferred<Unit>()
+        val textIdReceived = CompletableDeferred<String>()
+        val keyFrameCount = AtomicInteger(0)
+        val serverWebSocket = AtomicReference<WebSocket?>(null)
+
+        server.enqueue(
+            MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) {
+                    serverWebSocket.set(webSocket)
+                    webSocket.send("""{"type":"hello","host":"test-pc","version":"0.2.0","capabilities":["key"]}""")
+                    connected.complete(Unit)
+                }
+
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    if (text.contains(""""type":"text"""")) {
+                        val idMatch = Regex(""""id":"([^"]+)"""").find(text)
+                        textIdReceived.complete(idMatch?.groupValues?.get(1) ?: "")
+                    } else if (text.contains(""""type":"key"""")) {
+                        keyFrameCount.incrementAndGet()
+                    }
+                }
+
+                override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                    webSocket.close(1000, null)
+                }
+            })
+        )
+        server.start()
+        try {
+            val wsUrl = server.url("/ws").toString().replaceFirst("http://", "ws://")
+            connectionManager.connect(wsUrl, "tok-enter-2")
+            withTimeout(3000L) {
+                connected.await()
+                connectionManager.status.first { it is ConnectionStatus.Connected }
+                connectionManager.hostSupportsKey.first { it }
+            }
+
+            viewModel.setAutoSendEnabled(false)
+            viewModel.updateInputText("will fail")
+            viewModel.manualSend(appendEnter = true)
+            shadowOf(Looper.getMainLooper()).idle()
+
+            val msgId = withTimeout(3000L) { textIdReceived.await() }
+            serverWebSocket.get()?.send("""{"type":"ack","id":"$msgId","ok":false,"message":"paste failed"}""")
+
+            withTimeout(3000L) {
+                while (!viewModel.isToastError.value) {
+                    shadowOf(Looper.getMainLooper()).idle()
+                    delay(10L)
+                }
+            }
+            delay(150L)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(0, keyFrameCount.get())
+            assertEquals("will fail", viewModel.inputText.value)
+            assertTrue(viewModel.isToastError.value)
+        } finally {
+            connectionManager.disconnect()
+            serverWebSocket.get()?.close(1000, null)
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun testManualSendWithEnterOnEmptyInputSendsEnterDirectly() = runBlocking {
+        val server = MockWebServer()
+        val connected = CompletableDeferred<Unit>()
+        val enterKeyReceived = CompletableDeferred<String>()
+        val textFrameCount = AtomicInteger(0)
+        val serverWebSocket = AtomicReference<WebSocket?>(null)
+
+        server.enqueue(
+            MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) {
+                    serverWebSocket.set(webSocket)
+                    webSocket.send("""{"type":"hello","host":"test-pc","version":"0.2.0","capabilities":["key"]}""")
+                    connected.complete(Unit)
+                }
+
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    if (text.contains(""""type":"text"""")) {
+                        textFrameCount.incrementAndGet()
+                    } else if (text.contains(""""type":"key"""")) {
+                        enterKeyReceived.complete(text)
+                    }
+                }
+
+                override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                    webSocket.close(1000, null)
+                }
+            })
+        )
+        server.start()
+        try {
+            val wsUrl = server.url("/ws").toString().replaceFirst("http://", "ws://")
+            connectionManager.connect(wsUrl, "tok-enter-3")
+            withTimeout(3000L) {
+                connected.await()
+                connectionManager.status.first { it is ConnectionStatus.Connected }
+                connectionManager.hostSupportsKey.first { it }
+            }
+
+            viewModel.updateInputText("   ")
+            viewModel.manualSend(appendEnter = true)
+
+            val keyFrame = withTimeout(3000L) { enterKeyReceived.await() }
+            assertTrue(keyFrame.contains(""""key":"enter""""))
+            assertEquals(0, textFrameCount.get())
+        } finally {
+            connectionManager.disconnect()
+            serverWebSocket.get()?.close(1000, null)
+            server.shutdown()
+        }
     }
 }

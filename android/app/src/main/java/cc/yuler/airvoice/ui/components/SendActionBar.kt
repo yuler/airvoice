@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardReturn
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.FlashOff
@@ -53,10 +55,12 @@ fun SendActionBar(
     autoSendEnabled: Boolean,
     remoteVoiceEnabled: Boolean,
     isConnected: Boolean,
+    supportsKey: Boolean,
     inFlight: Boolean,
     onToggleAutoSend: () -> Unit,
     onToggleRemoteVoice: () -> Unit,
     onManualSend: () -> Unit,
+    onSendWithEnter: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -113,6 +117,11 @@ fun SendActionBar(
         animationSpec = tween(180),
         label = "sendBtnFg"
     )
+    val sendDividerColor = if (autoSendEnabled) {
+        borderColor()
+    } else {
+        Color.White.copy(alpha = if (btnEnabled) 0.28f else 0.18f)
+    }
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -191,34 +200,98 @@ fun SendActionBar(
             }
         }
 
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .height(44.dp)
-                .clip(PillShape)
-                .background(sendBg)
-                .clickable(enabled = btnEnabled) { onManualSend() },
-            contentAlignment = Alignment.Center
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
+        if (!supportsKey) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .clip(PillShape)
+                    .background(sendBg)
+                    .clickable(enabled = btnEnabled) { onManualSend() },
+                contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.Send,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = sendFg
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Send,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = sendFg
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = strings.sendToPc,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = sendFg,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .clip(PillShape)
+                    .background(sendBg),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .semantics { contentDescription = strings.sendToPc }
+                        .clickable(enabled = btnEnabled) { onManualSend() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Send,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = sendFg
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = strings.sendShort,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = sendFg,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(22.dp)
+                        .background(sendDividerColor)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = strings.sendToPc,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = sendFg,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+
+                Box(
+                    modifier = Modifier
+                        .width(46.dp)
+                        .fillMaxHeight()
+                        .semantics { contentDescription = strings.sendAndEnter }
+                        .clickable(enabled = btnEnabled) { onSendWithEnter() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardReturn,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = sendFg
+                    )
+                }
             }
         }
     }

@@ -29,6 +29,7 @@
 		64A6475FEAD3ECA04C02F43F /* ConnectionManager+Transport.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7942BC3852BF3BECBF877F /* ConnectionManager+Transport.swift */; };
 		747FC4806D7D0033E92DBD95 /* RelayConnectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E691DBE59FBE4600AAE52CDD /* RelayConnectionTests.swift */; };
 		765A1E3A3433F8204B3A5AF6 /* ConnectionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B13F4D18F23A1D46E83C066 /* ConnectionManager.swift */; };
+		76FD27A629804411935A9E80 /* SendWithEnterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28F05C02B081EFB0A3760AEF /* SendWithEnterTests.swift */; };
 		8DCA813CAC193A8348BEF4A0 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 668B6023156A450CBA8B8CCD /* AppSettings.swift */; };
 		8FC087D6D5C660DA65F9E431 /* RemoteVoiceTriggerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B95D523967A5B40A92817BBB /* RemoteVoiceTriggerTests.swift */; };
 		90E2D6410B57143A810A4795 /* ProtocolMessageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 158A2C02AF8F8C9857E49BF1 /* ProtocolMessageTests.swift */; };
@@ -65,6 +66,7 @@
 		08B303BC14A3BDE29867F39A /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		0B716EA62597689463AEA9A2 /* PairedHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairedHost.swift; sourceTree = "<group>"; };
 		158A2C02AF8F8C9857E49BF1 /* ProtocolMessageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtocolMessageTests.swift; sourceTree = "<group>"; };
+		28F05C02B081EFB0A3760AEF /* SendWithEnterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SendWithEnterTests.swift; sourceTree = "<group>"; };
 		34F5BBC270F127ECD3B6668F /* ShortcutStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutStoreTests.swift; sourceTree = "<group>"; };
 		385B9808F8B2C23F4373B8E7 /* Airvoice.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Airvoice.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		45A1372289A0CBDBEFEFA56D /* SendActionBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SendActionBarView.swift; sourceTree = "<group>"; };
@@ -108,7 +110,7 @@
 		EEB2C3ABFB2275E616CE1BF6 /* HomeViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeViewModel.swift; sourceTree = "<group>"; };
 		FC00C5EBB20C533AAEB997FC /* AirvoiceApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirvoiceApp.swift; sourceTree = "<group>"; };
 		FF0E616B4EC39333A167E446 /* ConnectionManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionManagerTests.swift; sourceTree = "<group>"; };
-		"TEMP_20893B1B-94BB-460B-865D-B653CA94158F" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		"TEMP_9D0A8A53-FB38-47D7-B7F3-0BB8BDE2CF5E" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -122,6 +124,7 @@
 				E691DBE59FBE4600AAE52CDD /* RelayConnectionTests.swift */,
 				604F28E299AC324191CD345F /* RelayCryptoTests.swift */,
 				B95D523967A5B40A92817BBB /* RemoteVoiceTriggerTests.swift */,
+				28F05C02B081EFB0A3760AEF /* SendWithEnterTests.swift */,
 				34F5BBC270F127ECD3B6668F /* ShortcutStoreTests.swift */,
 			);
 			path = AirvoiceTests;
@@ -219,10 +222,10 @@
 			path = Services;
 			sourceTree = "<group>";
 		};
-		"TEMP_8C780F17-4C32-47DF-81BE-E1D30CFCE535" /* ios */ = {
+		"TEMP_8340F2F9-DEFB-4B87-A132-FB0AE867597A" /* ios */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_20893B1B-94BB-460B-865D-B653CA94158F" /* Signing.xcconfig */,
+				"TEMP_9D0A8A53-FB38-47D7-B7F3-0BB8BDE2CF5E" /* Signing.xcconfig */,
 			);
 			path = ios;
 			sourceTree = "<group>";
@@ -331,6 +334,7 @@
 				747FC4806D7D0033E92DBD95 /* RelayConnectionTests.swift in Sources */,
 				DEB95230AFDB1B44D40BA6CF /* RelayCryptoTests.swift in Sources */,
 				8FC087D6D5C660DA65F9E431 /* RemoteVoiceTriggerTests.swift in Sources */,
+				76FD27A629804411935A9E80 /* SendWithEnterTests.swift in Sources */,
 				E653AE9C5AE1659AB97B0687 /* ShortcutStoreTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -398,7 +402,7 @@
 /* Begin XCBuildConfiguration section */
 		14F2D5F38A53A84EBF29DA05 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_20893B1B-94BB-460B-865D-B653CA94158F" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_9D0A8A53-FB38-47D7-B7F3-0BB8BDE2CF5E" /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -466,7 +470,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 6013;
+				CURRENT_PROJECT_VERSION = 6030;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Airvoice/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -474,7 +478,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.6.13;
+				MARKETING_VERSION = 0.6.30;
 				PRODUCT_BUNDLE_IDENTIFIER = cc.yuler.airvoice;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -522,7 +526,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 6013;
+				CURRENT_PROJECT_VERSION = 6030;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Airvoice/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -530,7 +534,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.6.13;
+				MARKETING_VERSION = 0.6.30;
 				PRODUCT_BUNDLE_IDENTIFIER = cc.yuler.airvoice;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -539,7 +543,7 @@
 		};
 		EF238D827CFF3BD6BCB532DC /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_20893B1B-94BB-460B-865D-B653CA94158F" /* Signing.xcconfig */;
+			baseConfigurationReference = "TEMP_9D0A8A53-FB38-47D7-B7F3-0BB8BDE2CF5E" /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
