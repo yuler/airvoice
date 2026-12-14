@@ -428,8 +428,9 @@ func (s *Server) readLoop(p *peer) {
 			continue
 		}
 
-		s.stats.RecordForward(p.roomID, int64(len(data)))
-		opp.enqueue(data)
+		if opp.enqueue(data) {
+			s.stats.RecordForward(p.roomID, int64(len(data)), p.role)
+		}
 	}
 }
 

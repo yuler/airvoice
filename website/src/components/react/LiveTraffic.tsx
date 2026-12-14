@@ -7,15 +7,27 @@ interface PublicRelayStats {
   online_rooms: number;
   messages_24h: number;
   per_minute: number[];
-  active: number[];
+  to_host?: number;
+  to_client?: number;
 }
 
 function useRelayStats(url: string) {
   const [stats, setStats] = useState<PublicRelayStats | null>();
+  const [burst, setBurst] = useState({ sent: 0, returned: 0 });
   useEffect(() => {
+    let previous: PublicRelayStats | undefined;
+    let expiry: number | undefined;
+    function clearBurst() {
+      window.clearTimeout(expiry);
+      setBurst({ sent: 0, returned: 0 });
+    }
+    function reset() {
+      previous = undefined;
+      clearBurst();
+    }
     let pending: AbortController | undefined;
     async function poll() {
-      if (pending) return;
+      if (pending || document.hidden) return;
       const controller = new AbortController();
       pending = controller;
       const timeout = window.setTimeout(() => controller.abort(), 4000);
@@ -24,27 +36,45 @@ function useRelayStats(url: string) {
         if (!response.ok) throw new Error();
         const data: PublicRelayStats = await response.json();
         if (!Array.isArray(data.per_minute) || !data.per_minute.length ||
-            !data.per_minute.every(Number.isFinite) || !Array.isArray(data.active) ||
+            !data.per_minute.every(Number.isFinite) ||
             !Number.isFinite(data.messages_24h) || !Number.isFinite(data.online_rooms)) {
           throw new Error();
         }
-        if (pending) setStats(data);
+        if (!pending || document.hidden) return;
+        setStats(data);
+        // Only animate fresh forwards. Initial loads, reconnects, older relays
+        // and counter resets establish a baseline without replaying traffic.
+        const sent = (data.to_host ?? NaN) - (previous?.to_host ?? NaN);
+        const returned = (data.to_client ?? NaN) - (previous?.to_client ?? NaN);
+        previous = data;
+        clearBurst();
+        if (Number.isSafeInteger(sent) && Number.isSafeInteger(returned) &&
+            sent >= 0 && returned >= 0 && sent + returned > 0) {
+          setBurst({ sent, returned });
+          expiry = window.setTimeout(clearBurst, 2200);
+        }
       } catch {
-        if (pending) setStats(null);
+        if (pending) {
+          reset();
+          setStats(null);
+        }
       } finally {
         window.clearTimeout(timeout);
         pending = undefined;
       }
     }
+    document.addEventListener("visibilitychange", reset);
     poll();
     const timer = window.setInterval(poll, 2500);
     return () => {
+      document.removeEventListener("visibilitychange", reset);
+      window.clearTimeout(expiry);
       window.clearInterval(timer);
       pending?.abort();
       pending = undefined;
     };
   }, [url]);
-  return stats;
+  return { stats, burst };
 }
 
 // Each bucket spans one minute. Advance the history between polls while
@@ -85,8 +115,7 @@ interface Props {
 }
 
 export default function LiveTraffic({ statsUrl, labels: m }: Props) {
-  const stats = useRelayStats(statsUrl);
-  const activity = stats?.active.reduce((sum, n) => sum + n, 0) ?? 0;
+  const { stats, burst } = useRelayStats(statsUrl);
   return (
     <div className="av-live pt-14 md:pt-20">
       <div className="mx-auto max-w-6xl px-4 md:px-6">
@@ -110,7 +139,7 @@ export default function LiveTraffic({ statsUrl, labels: m }: Props) {
           )}
         </dl>
       </div>
-      <RelayFlow activity={activity} labels={m} />
+      <RelayFlow {...burst} labels={m} />
       <figure className="av-history">
         <figcaption className="mx-auto flex max-w-6xl justify-between gap-3 px-4 text-xs text-av-text-2 md:px-6">
           <span>{m.history}</span>

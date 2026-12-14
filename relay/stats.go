@@ -31,6 +31,9 @@ type recentRoomWindow struct {
 
 // PublicStats is the coarse, zero-knowledge payload returned by GET /stats.
 type PublicStats struct {
+	// Process-wide counters of encrypted frames, without room or payload details.
+	ToHost        int64 `json:"to_host"`
+	ToClient      int64 `json:"to_client"`
 	OnlineRooms   int   `json:"online_rooms"`
 	Messages24h   int64 `json:"messages_24h"`
 	PerMinute     []int `json:"per_minute"`
@@ -76,9 +79,10 @@ type Stats struct {
 	messageTooLarge   atomic.Int64
 	authFailures      atomic.Int64
 
-	mu           sync.Mutex
-	ring         [statsRingMinutes]minuteBucket
-	roomActivity map[string]*recentRoomWindow
+	mu               sync.Mutex
+	toHost, toClient int64
+	ring             [statsRingMinutes]minuteBucket
+	roomActivity     map[string]*recentRoomWindow
 }
 
 func newStats(now func() time.Time) *Stats {
@@ -102,7 +106,7 @@ func (s *Stats) RecordMessageTooLarge() { s.messageTooLarge.Add(1) }
 func (s *Stats) RecordAuthFailure()     { s.authFailures.Add(1) }
 
 // RecordForward records a successfully forwarded encrypted frame.
-func (s *Stats) RecordForward(roomID string, nBytes int64) {
+func (s *Stats) RecordForward(roomID string, nBytes int64, sender Role) {
 	s.messagesForwarded.Add(1)
 	s.bytesForwarded.Add(nBytes)
 
@@ -110,6 +114,12 @@ func (s *Stats) RecordForward(roomID string, nBytes int64) {
 	nowMin := nowSec / 60
 
 	s.mu.Lock()
+	switch sender {
+	case RoleClient:
+		s.toHost++
+	case RoleHost:
+		s.toClient++
+	}
 	idx := int(nowMin % statsRingMinutes)
 	if idx < 0 {
 		idx += statsRingMinutes
@@ -161,6 +171,7 @@ func (s *Stats) PublicSnapshot(onlineRooms int) PublicStats {
 	activeCutoff := nowSec - activeWindowSeconds
 
 	s.mu.Lock()
+	toHost, toClient := s.toHost, s.toClient
 	var msgs24h int64
 	for i := range s.ring {
 		b := s.ring[i]
@@ -212,6 +223,7 @@ func (s *Stats) PublicSnapshot(onlineRooms int) PublicStats {
 	}
 
 	return PublicStats{
+		ToHost: toHost, ToClient: toClient,
 		OnlineRooms:   onlineRooms,
 		Messages24h:   msgs24h,
 		PerMinute:     perMin,

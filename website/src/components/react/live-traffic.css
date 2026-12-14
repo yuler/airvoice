@@ -53,7 +53,7 @@
   stroke-dasharray: 3 5;
 }
 
-.av-node, .av-hub {
+.av-node {
   position: absolute;
   top: 50%;
   transform: translate(-50%, -50%);
@@ -76,19 +76,28 @@
 
 .av-hub {
   left: 50%;
-  gap: 3px;
-  font-size: 12px;
-  color: var(--secondary-text);
+  color: var(--accent-blue);
 }
 
-.av-receipt {
+.av-hub span {
   position: absolute;
-  right: -6px;
-  top: -6px;
-  background: var(--background-primary);
-  border-radius: 50%;
-  color: var(--status-success);
-  animation: av-confirm 8s infinite;
+  top: calc(100% + 5px);
+  font-size: 12px;
+  color: var(--secondary-text);
+  white-space: nowrap;
+}
+
+.av-hop {
+  position: absolute;
+  inset: -1px;
+  border: 2px solid currentColor;
+  border-radius: inherit;
+  animation: av-hop 950ms both;
+}
+
+@keyframes av-hop {
+  0%, 34%, 72%, 100% { opacity: 0; }
+  50% { opacity: 1; box-shadow: 0 0 16px color-mix(in srgb, currentColor 30%, transparent); }
 }
 
 .av-packet, .av-particle {
@@ -96,7 +105,8 @@
   top: 0;
   left: 0;
   offset-rotate: 0deg;
-  animation: av-out 8s linear infinite;
+  animation: av-forward 950ms linear both;
+  animation-delay: inherit;
 }
 
 .av-particle {
@@ -118,31 +128,10 @@
   font: 600 12px/16px ui-monospace, monospace;
 }
 
-.av-return > * { animation-name: av-back; }
-.av-payload { display: grid; }
-.av-payload span { grid-area: 1 / 1; animation: av-type 16s steps(1) infinite; }
-.av-payload span + span { animation-delay: -8s; }
-
-@keyframes av-type {
-  0% { opacity: 1; }
-  50% { opacity: 0; }
-}
-
-@keyframes av-out {
-  0% { offset-distance: 0%; opacity: 0; }
-  13%, 27% { opacity: 1; }
-  40%, 100% { offset-distance: 100%; opacity: 0; }
-}
-
-@keyframes av-confirm {
-  0%, 39%, 88%, 100% { opacity: 0; }
-  42%, 80% { opacity: 1; }
-}
-
-@keyframes av-back {
-  0%, 46% { offset-distance: 0%; opacity: 0; }
-  59%, 73% { opacity: 1; }
-  86%, 100% { offset-distance: 100%; opacity: 0; }
+@keyframes av-forward {
+  from { offset-distance: 0%; visibility: hidden; }
+  1%, 99% { visibility: visible; }
+  to { offset-distance: 100%; visibility: hidden; }
 }
 
 .av-history {
@@ -167,8 +156,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .av-flow *, .av-history-scroll { animation: none; }
+  .av-history-scroll { animation: none; }
   .av-history-scroll { transform: none !important; }
-  .av-packet { offset-distance: 50%; }
-  .av-particle, .av-payload span + span { display: none; }
+  .av-packet { animation-name: av-static; offset-distance: 25%; }
+  .av-particle, .av-hop { display: none; }
+}
+
+
+@keyframes av-static {
+  from, to { visibility: hidden; }
+  1%, 99% { visibility: visible; }
 }

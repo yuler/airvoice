@@ -19,8 +19,8 @@ func TestStatsAtomicCounters(t *testing.T) {
 
 	st.RecordRoomCreated()
 	st.RecordRoomCreated()
-	st.RecordForward("room-a", 128)
-	st.RecordForward("room-b", 256)
+	st.RecordForward("room-a", 128, RoleClient)
+	st.RecordForward("room-b", 256, RoleClient)
 	st.RecordRateLimited()
 	st.RecordQuotaExceeded()
 	st.RecordMessageTooLarge()
@@ -54,12 +54,12 @@ func TestStatsRingBufferRolloverAnd24hExpiry(t *testing.T) {
 	now := time.Unix(1700000040, 0).UTC() // aligned to some minute
 	st := newStats(func() time.Time { return now })
 
-	st.RecordForward("room-1", 100)
-	st.RecordForward("room-1", 50)
+	st.RecordForward("room-1", 100, RoleClient)
+	st.RecordForward("room-1", 50, RoleClient)
 
 	// Advance 5 minutes and record another message.
 	now = now.Add(5 * time.Minute)
-	st.RecordForward("room-2", 200)
+	st.RecordForward("room-2", 200, RoleClient)
 
 	pub := st.PublicSnapshot(2)
 	if pub.Messages24h != 3 {
@@ -99,10 +99,10 @@ func TestStatsActiveWindowDecay(t *testing.T) {
 	now := time.Unix(1700000000, 0).UTC()
 	st := newStats(func() time.Time { return now })
 
-	st.RecordForward("room-secret-a", 64)
-	st.RecordForward("room-secret-a", 64)
+	st.RecordForward("room-secret-a", 64, RoleClient)
+	st.RecordForward("room-secret-a", 64, RoleClient)
 	now = now.Add(4 * time.Second)
-	st.RecordForward("room-secret-b", 64)
+	st.RecordForward("room-secret-b", 64, RoleClient)
 
 	pub := st.PublicSnapshot(2)
 	if len(pub.Active) != 2 {
@@ -256,7 +256,7 @@ func TestPublicStatsEndpoint(t *testing.T) {
 	cfg.Now = nowFn
 	cfg.StatsRateLimit = 60
 	cfg.StatsRateBurst = 5
-	srv, baseURL := newTestServer(t, cfg)
+	_, baseURL := newTestServer(t, cfg)
 	keys := newDerivedPair(t)
 
 	host := mustDialPeer(t, baseURL, keys.RoomID, RoleHost, keys.HostAuth, "", nil)
@@ -313,7 +313,13 @@ func TestPublicStatsEndpoint(t *testing.T) {
 	}
 
 	// 3. Within 1s cache TTL, new message does not immediately appear.
-	srv.Stats().RecordForward(keys.RoomID, 50)
+	if pub.ToHost != 1 || pub.ToClient != 0 {
+		t.Fatalf("unexpected client forward counters: %+v", pub)
+	}
+	if err := host.WriteMessage(websocket.TextMessage, frame); err != nil {
+		t.Fatal(err)
+	}
+	_ = readJSON(t, client)
 	resp, err = http.Get(baseURL + "/stats")
 	if err != nil {
 		t.Fatal(err)
@@ -336,6 +342,9 @@ func TestPublicStatsEndpoint(t *testing.T) {
 	_ = resp.Body.Close()
 	var fresh PublicStats
 	_ = json.Unmarshal(rawBody, &fresh)
+	if fresh.ToHost != 1 || fresh.ToClient != 1 {
+		t.Fatalf("unexpected return counters: %+v", fresh)
+	}
 	if fresh.Messages24h != 2 {
 		t.Fatalf("expected refreshed Messages24h=2, got %d", fresh.Messages24h)
 	}
@@ -399,7 +408,7 @@ func TestAdminEndpoints(t *testing.T) {
 	cfgOn := DefaultConfig()
 	cfgOn.AdminToken = "super-secret-admin"
 	srv, baseOn := newTestServer(t, cfgOn)
-	srv.Stats().RecordForward("room-x", 512)
+	srv.Stats().RecordForward("room-x", 512, RoleClient)
 
 	resp, err := http.Get(baseOn + "/admin")
 	if err != nil {
