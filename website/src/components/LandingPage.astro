@@ -32,7 +32,7 @@ const path = useTranslatedPath(lang);
     localePaths={getLocalePaths(Astro.url.pathname)}
     client:load
   />
-  <Hero m={heroMessages(t)} docsUrl={path('/docs/quick-start/')} client:load />
+  <Hero m={heroMessages(t)} docsUrl={path('/docs/quick-start/')} lang={lang} client:load />
   <HowItWorks m={howItWorksMessages(t)} relayDocsUrl={path('/docs/relay-mode/')} />
   <Download m={downloadMessages(t)} iosDocsUrl={`${path('/docs/quick-start/')}#ios`} client:load />
   <Features m={featuresMessages(t)} />

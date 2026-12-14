@@ -53,7 +53,7 @@ airvoice/
 ├── deploy/relay/             # Dockerfile, docker-compose.yml, Caddyfile for self-hosting
 ├── ios/                      # SwiftUI iOS client (CryptoKit E2E, NWPathMonitor, VisionKit QR)
 ├── android/                  # Kotlin + Jetpack Compose Android client (JCA E2E, ConnectivityManager)
-├── www/                      # Astro + React documentation & download site (zh / en / ja)
+├── website/                      # Astro + React documentation & download site (zh / en / ja)
 └── docs/                     # Architecture, background, specs, and implementation plans
 ```
 

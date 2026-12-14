@@ -1,8 +1,9 @@
 import { useCurrentFrame } from 'remotion';
-import { copy } from '../strings';
+import { useCopy } from '../lang';
 import { color, sans } from '../theme';
 
 export const EditorPane: React.FC<{ text: string; flash: number }> = ({ text, flash }) => {
+  const copy = useCopy();
   const frame = useCurrentFrame();
   const caretOn = Math.floor(frame / 30) % 2 === 0;
   return (

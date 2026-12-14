@@ -21,7 +21,7 @@ jobs:
       desktop: ${{ steps.scope.outputs.desktop }}
       android: ${{ steps.scope.outputs.android }}
       ios: ${{ steps.scope.outputs.ios }}
-      www: ${{ steps.scope.outputs.www }}
+      website: ${{ steps.scope.outputs.website }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -193,10 +193,10 @@ jobs:
         shell: bash
         run: xcrun simctl shutdown all >/dev/null 2>&1 || true
 
-  www-build:
-    name: WWW Build
+  website-build:
+    name: Website Build
     needs: changes
-    if: needs.changes.outputs.www == 'true'
+    if: needs.changes.outputs.website == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -208,19 +208,19 @@ jobs:
         with:
           node-version: 24
           cache: 'npm'
-          cache-dependency-path: www/package-lock.json
+          cache-dependency-path: website/package-lock.json
 
       - name: Install dependencies
-        working-directory: www
+        working-directory: website
         run: npm ci
 
       - name: Build
-        working-directory: www
+        working-directory: website
         run: npm run build
 
   ci-gate:
     name: CI Gate
-    needs: [changes, cli-test, desktop, android-test, ios-test, www-build]
+    needs: [changes, cli-test, desktop, android-test, ios-test, website-build]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -231,7 +231,7 @@ jobs:
           DESKTOP_RESULT: ${{ needs.desktop.result }}
           ANDROID_RESULT: ${{ needs.android-test.result }}
           IOS_RESULT: ${{ needs.ios-test.result }}
-          WWW_RESULT: ${{ needs.www-build.result }}
+          WEBSITE_RESULT: ${{ needs.website-build.result }}
         run: |
           set -euo pipefail
           for pair in \
@@ -240,7 +240,7 @@ jobs:
             "desktop:$DESKTOP_RESULT" \
             "android-test:$ANDROID_RESULT" \
             "ios-test:$IOS_RESULT" \
-            "www-build:$WWW_RESULT"; do
+            "website-build:$WEBSITE_RESULT"; do
             name="${pair%%:*}"
             result="${pair#*:}"
             echo "${name}: ${result}"

@@ -1,7 +1,7 @@
 import { AbsoluteFill, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import { Words, fadeOut } from '../components';
 import { Sfx } from '../sound';
-import { copy } from '../strings';
+import { useCopy } from '../lang';
 import { color, mono, sec } from '../theme';
 
 export const INSTALL_FRAMES = sec(3.5);
@@ -16,6 +16,7 @@ const TYPE_START = 14;
 const TYPE_FRAMES = LINES.flat().reduce((n, [text]) => n + text.length, 0) / CHARS_PER_FRAME;
 
 export const Install = () => {
+  const copy = useCopy();
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const enter = spring({ frame, fps, config: { damping: 18 } });
@@ -25,7 +26,7 @@ export const Install = () => {
     <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center', gap: 64, opacity: fadeOut(frame, INSTALL_FRAMES) }}>
       <Sfx name="whoosh" at={0} />
       <Sfx name="typing" at={TYPE_START} frames={TYPE_FRAMES} />
-      <Words text={copy.install} size={88} delay={4} accent={['Run']} />
+      <Words text={copy.install} size={88} delay={4} accent={copy.accent.install} />
       <div
         style={{
           width: 1240, padding: '32px 44px 40px', borderRadius: 24, background: color.terminal,

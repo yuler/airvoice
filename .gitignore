@@ -57,12 +57,11 @@ desktop/frontend/dist
 desktop/frontend/wailsjs/
 desktop/frontend/package.json.md5
 
-# WWW
-www/.astro
-www/dist
+# Website
+website/.astro
+website/dist
 
 # Intro video
-intro-video/public/audio/
 
 # Worktree
 .worktree

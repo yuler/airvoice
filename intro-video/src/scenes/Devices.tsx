@@ -5,19 +5,14 @@ import { MacWindow } from '../devices/MacWindow';
 import { Phone } from '../devices/Phone';
 import { TerminalPane } from '../devices/TerminalPane';
 import { Sfx, Voice } from '../sound';
-import { copy } from '../strings';
+import { splitText, useCopy, useLang } from '../lang';
+import { voiceSeconds } from '../voice';
 import { color, sans, sec } from '../theme';
-
-// Length of public/voice.wav, printed by `npm run voice`. Keep <= 5.5 so the paste lands before LOCAL.
-export const VOICE_SECONDS = 2.5;
 
 const SCAN = sec(0.8);
 const LINKED = sec(1.9);
 const DICTATE = sec(3);
 export const VOICE_AT = DICTATE + sec(0.5);
-const LISTEN_END = VOICE_AT + sec(VOICE_SECONDS + 0.2);
-const TAP = LISTEN_END + sec(0.4);
-const PASTE = TAP + sec(0.4);
 const LOCAL = sec(10);
 export const DEVICES_FRAMES = sec(13);
 
@@ -43,8 +38,18 @@ const CloudOff: React.FC = () => (
 );
 
 export const Devices = () => {
+  const copy = useCopy();
+  const lang = useLang();
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  // Each language's clip has its own length: typing, the tap and the paste follow it.
+  const voiceFrames = sec(voiceSeconds[lang]);
+  const LISTEN_END = VOICE_AT + voiceFrames + sec(0.2);
+  const TAP = LISTEN_END + sec(0.4);
+  const PASTE = TAP + sec(0.4);
+
+  const [words, sep] = splitText(copy.spoken, lang);
+  const heard = Math.floor(progress(frame, VOICE_AT, voiceFrames) * words.length);
 
   const winIn = spring({ frame, fps, config: { damping: 18 } });
   const phoneIn = spring({ frame: frame - 8, fps, config: { damping: 18 } });
@@ -52,8 +57,6 @@ export const Devices = () => {
   const scanning = Math.min(progress(frame, SCAN - 8, 8), 1 - progress(frame, LINKED - 6, 10));
   const toEditor = progress(frame, DICTATE, 14);
 
-  const words = copy.spoken.split(' ');
-  const heard = Math.floor(progress(frame, VOICE_AT, sec(VOICE_SECONDS)) * words.length);
   const listening = Math.min(progress(frame, VOICE_AT - 18, 18), 1 - progress(frame, LISTEN_END, 18));
   const pressed = interpolate(frame, [TAP - 4, TAP, TAP + 10, TAP + 22], [0, 1, 1, 0], clamp);
   const packet = progress(frame, TAP + 4, PASTE - TAP - 4);
@@ -134,7 +137,7 @@ export const Devices = () => {
       <div style={{ position: 'absolute', left: PHONE.left, top: PHONE.top, opacity: phoneIn, transform: `translateY(${(1 - phoneIn) * 160}px)` }}>
         <Phone
           connected={connected}
-          text={words.slice(0, heard).join(' ')}
+          text={words.slice(0, heard).join(sep)}
           listening={listening}
           pressed={pressed}
           scanning={scanning}

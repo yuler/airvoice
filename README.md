@@ -5,7 +5,7 @@ Speak on your phone, type on your Mac, Linux, or Windows PC — via LAN by defau
 **Airvoice is a bridge, not a speech engine.** Use dictation on your iOS or Android device; the desktop app or CLI receives and types the recognized text at your cursor.
 
 <p align="center">
-  <video src="https://github.com/user-attachments/assets/2c580fe6-aea6-4b26-8b63-633846a8432b" width="800" controls autoplay muted loop playsinline poster="www/public/intro-poster.jpg"></video>
+  <a href="https://airvoice.yuler.cc">▶ Watch the intro on airvoice.yuler.cc</a>
 </p>
 
 ---
