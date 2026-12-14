@@ -1,63 +1,91 @@
-import { lazy, Suspense, useRef, useState } from 'react';
-import { Play, X } from '@phosphor-icons/react';
+import { lazy, Suspense, useEffect, useId, useRef } from 'react';
+import { X } from '@phosphor-icons/react';
 import type { Lang } from '../../../../intro-video/src/strings';
+import { IntroLoadingShell } from './IntroLoadingShell';
 
 // Remotion stays out of the main bundle until the visitor opens the video.
 const IntroPlayer = lazy(() => import('./IntroPlayer'));
 
-interface IntroVideoProps {
-  label: string;
-  closeLabel: string;
+export interface VideoModalProps {
   lang: Lang;
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  closeLabel: string;
+  loadingLabel: string;
 }
 
-/** Poster that opens the Remotion intro in a modal dialog. */
-export default function IntroVideo({ label, closeLabel, lang }: IntroVideoProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const [open, setOpen] = useState(false);
+/**
+ * DustLight-style modal shell for the narrated Remotion intro video.
+ * Mounts IntroPlayer only while open so Remotion stays out of the initial bundle;
+ * unmount on close restarts from the beginning next time.
+ */
+export default function IntroVideo({
+  lang,
+  open,
+  onClose,
+  title,
+  closeLabel,
+  loadingLabel,
+}: VideoModalProps) {
+  const titleId = useId();
+  const closeRef = useRef<HTMLButtonElement>(null);
 
-  const show = () => {
-    setOpen(true);
-    dialogRef.current?.showModal();
-  };
-  const close = () => dialogRef.current?.close();
+  useEffect(() => {
+    if (!open) return;
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    closeRef.current?.focus();
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
 
   return (
-    <>
+    <div className="av-video-modal" role="presentation">
       <button
         type="button"
-        onClick={show}
-        aria-label={label}
-        className="group relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-xl border border-av-border bg-gradient-to-br from-av-accent/15 to-av-accent/5 cursor-pointer sm:rounded-2xl"
+        className="av-video-modal-backdrop"
+        aria-label={closeLabel}
+        onClick={onClose}
+      />
+      <div
+        className="av-video-modal-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
       >
-        <span className="absolute inset-0 bg-black/5 transition-colors group-hover:bg-black/15" />
-        <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-av-accent text-white transition-transform duration-200 group-hover:scale-110 sm:h-20 sm:w-20">
-          <Play weight="fill" className="h-6 w-6 sm:h-8 sm:w-8" />
-        </span>
-      </button>
-
-      <dialog
-        ref={dialogRef}
-        className="lightbox-dialog max-h-[90vh] w-[94vw] max-w-[1280px] overflow-visible rounded-xl border-none bg-transparent p-0 outline-none"
-        onClick={(e) => e.target === dialogRef.current && close()}
-        onClose={() => setOpen(false)}
-      >
-        <div className="relative">
+        <header className="av-video-modal-chrome">
+          <h2 id={titleId} className="av-video-modal-title">
+            {title}
+          </h2>
           <button
+            ref={closeRef}
             type="button"
-            className="absolute -top-11 right-0 flex h-9 w-9 items-center justify-center rounded-full text-white/80 transition-colors hover:text-white cursor-pointer"
-            onClick={close}
+            className="av-video-modal-close"
+            onClick={onClose}
             aria-label={closeLabel}
           >
-            <X size={22} />
+            <X size={18} weight="bold" />
           </button>
-          {open && (
-            <Suspense fallback={<div className="aspect-video w-full rounded-xl bg-black" />}>
-              <IntroPlayer lang={lang} />
+        </header>
+        <div className="av-video-modal-body">
+          <div className="av-promo-frame">
+            <Suspense fallback={<IntroLoadingShell label={loadingLabel} />}>
+              <IntroPlayer lang={lang} autoPlay />
             </Suspense>
-          )}
+          </div>
         </div>
-      </dialog>
-    </>
+      </div>
+    </div>
   );
 }
