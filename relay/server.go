@@ -35,6 +35,7 @@ type Server struct {
 	cfg        Config
 	hub        *Hub
 	limiter    *Limiter
+	stats      *Stats
 	upgrader   websocket.Upgrader
 	mux        *http.ServeMux
 	httpServer *http.Server
@@ -53,10 +54,12 @@ func NewServer(cfg Config) (*Server, error) {
 		return nil, err
 	}
 
+	stats := newStats(cfg.Now)
 	s := &Server{
 		cfg:     cfg,
-		hub:     newHub(cfg),
+		hub:     newHub(cfg, stats),
 		limiter: newLimiter(cfg),
+		stats:   stats,
 		upgrader: websocket.Upgrader{
 			CheckOrigin: checkOrigin,
 		},
@@ -81,6 +84,11 @@ func (s *Server) Handler() http.Handler {
 // Hub returns the underlying room Hub (useful for diagnostics and tests).
 func (s *Server) Hub() *Hub {
 	return s.hub
+}
+
+// Stats returns the underlying traffic Stats collector.
+func (s *Server) Stats() *Stats {
+	return s.stats
 }
 
 // ListenAndServe binds cfg.Addr and serves HTTP/WebSocket traffic.
@@ -128,6 +136,7 @@ func (s *Server) evictLoop() {
 		case <-ticker.C:
 			s.hub.EvictIdle()
 			s.limiter.Sweep()
+			s.stats.Sweep()
 		}
 	}
 }
@@ -154,7 +163,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	// Optional private relay access control (header-only, never query string).
 	if s.cfg.AuthKey != "" {
 		if !validBearer(r.Header.Get("Authorization"), s.cfg.AuthKey) {
-			s.limiter.RecordAuthFailure(ip)
+			s.recordAuthFailure(ip)
 			http.Error(w, "Unauthorized", http.StatusUnauthorized)
 			return
 		}
@@ -174,7 +183,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !validBase64URLBytes(authToken, e2e.AuthSize) {
-		s.limiter.RecordAuthFailure(ip)
+		s.recordAuthFailure(ip)
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
@@ -197,7 +206,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		// Rare concurrent race between PreCheckJoin and Upgrade.
 		code := websocket.CloseTryAgainLater
 		if errors.Is(err, ErrAuthMismatch) {
-			s.limiter.RecordAuthFailure(ip)
+			s.recordAuthFailure(ip)
 			code = websocket.ClosePolicyViolation
 		}
 		_ = conn.WriteControl(
@@ -222,10 +231,15 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	wg.Wait()
 }
 
+func (s *Server) recordAuthFailure(ip string) {
+	s.limiter.RecordAuthFailure(ip)
+	s.stats.RecordAuthFailure()
+}
+
 func (s *Server) writeJoinError(w http.ResponseWriter, ip string, err error) {
 	switch {
 	case errors.Is(err, ErrAuthMismatch):
-		s.limiter.RecordAuthFailure(ip)
+		s.recordAuthFailure(ip)
 		http.Error(w, "Forbidden", http.StatusForbidden)
 	case errors.Is(err, ErrIPRoomLimit):
 		w.Header().Set("Content-Type", "application/json")
@@ -263,6 +277,7 @@ func (s *Server) readLoop(p *peer) {
 			continue
 		}
 		if int64(len(data)) > s.cfg.MaxMessageBytes {
+			s.stats.RecordMessageTooLarge()
 			p.enqueue(marshalErrorFrame("message_too_large", "frame exceeds maximum allowed size"))
 			continue
 		}
@@ -275,6 +290,7 @@ func (s *Server) readLoop(p *peer) {
 		opp := s.hub.ForwardTarget(p)
 		if opp == nil {
 			if !s.limiter.AllowRate(p.roomID) {
+				s.stats.RecordRateLimited()
 				p.enqueue(marshalErrorFrame("rate_limited", "too many messages; try again shortly"))
 				continue
 			}
@@ -285,13 +301,16 @@ func (s *Server) readLoop(p *peer) {
 		if err := s.limiter.AllowForward(p.roomID, p.ip); err != nil {
 			switch {
 			case errors.Is(err, ErrQuotaExceeded):
+				s.stats.RecordQuotaExceeded()
 				p.enqueue(marshalErrorFrame("quota_exceeded", "daily message quota exceeded"))
 			case errors.Is(err, ErrRateLimited):
+				s.stats.RecordRateLimited()
 				p.enqueue(marshalErrorFrame("rate_limited", "too many messages; try again shortly"))
 			}
 			continue
 		}
 
+		s.stats.RecordForward(p.roomID, int64(len(data)))
 		opp.enqueue(data)
 	}
 }

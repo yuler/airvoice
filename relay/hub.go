@@ -161,9 +161,10 @@ type Hub struct {
 	orphanIdleTimeout  time.Duration
 	sessionIdleTimeout time.Duration
 	now                func() time.Time
+	stats              *Stats
 }
 
-func newHub(cfg Config) *Hub {
+func newHub(cfg Config, stats *Stats) *Hub {
 	return &Hub{
 		rooms:              make(map[string]*room),
 		ipRooms:            make(map[string]int),
@@ -172,6 +173,7 @@ func newHub(cfg Config) *Hub {
 		orphanIdleTimeout:  cfg.OrphanIdleTimeout,
 		sessionIdleTimeout: cfg.SessionIdleTimeout,
 		now:                cfg.Now,
+		stats:              stats,
 	}
 }
 
@@ -247,12 +249,14 @@ func (h *Hub) Register(p *peer) error {
 
 	now := h.now()
 	r := h.rooms[p.roomID]
+	created := false
 	if r == nil {
 		r = &room{
 			id:           p.roomID,
 			lastActivity: now,
 		}
 		h.rooms[p.roomID] = r
+		created = true
 	}
 
 	beforeHost, beforeClient := r.ips()
@@ -283,6 +287,10 @@ func (h *Hub) Register(p *peer) error {
 		r.orphanSince = now
 	}
 	h.mu.Unlock()
+
+	if created && h.stats != nil {
+		h.stats.RecordRoomCreated()
+	}
 
 	if replaced != nil {
 		replaced.closeWith(CloseCodeReplaced, "Replaced")
