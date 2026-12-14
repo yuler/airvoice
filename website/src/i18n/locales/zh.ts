@@ -144,11 +144,14 @@ export const zh = {
   'live.title': '实时中继流量',
   'live.subtitle': '端到端加密的一对一会话 — 零内容、零身份记录。',
   'live.liveBadge': '实时',
-  'live.demoBadge': '演示',
   'live.messages24h': '近 24 小时消息',
   'live.conversationsOnline': '当前在线对话',
   'live.relayHub': '中继',
-  'live.idleCaption': '等待加密会话连接…',
+  'live.unavailable': '数据暂不可用',
+  'live.illustration': '加密传输示意',
+  'live.exchange': '手机发送加密的 text 或 key，电脑粘贴或按键成功后回传加密的 ack。',
+  'live.history': '近 30 分钟',
+  'live.minute': '本分钟消息',
 } as const;
 
 export type UiKey = keyof typeof zh;
