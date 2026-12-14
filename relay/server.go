@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
+	_ "embed"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -28,16 +29,26 @@ const (
 	// relay can return a structured message_too_large error without disconnecting,
 	// while still aborting abusive multi-megabyte frames early.
 	hardReadSlack = 64 * 1024
+
+	publicStatsCacheTTL = time.Second
 )
+
+//go:embed admin.html
+var adminDashboardHTML []byte
 
 // Server is the zero-knowledge Airvoice WebSocket relay HTTP server.
 type Server struct {
 	cfg        Config
 	hub        *Hub
 	limiter    *Limiter
+	stats      *Stats
 	upgrader   websocket.Upgrader
 	mux        *http.ServeMux
 	httpServer *http.Server
+
+	statsCacheMu   sync.Mutex
+	statsCacheBody []byte
+	statsCacheAt   time.Time
 
 	mu        sync.Mutex
 	stopEvict chan struct{}
@@ -53,10 +64,12 @@ func NewServer(cfg Config) (*Server, error) {
 		return nil, err
 	}
 
+	stats := newStats(cfg.Now)
 	s := &Server{
 		cfg:     cfg,
-		hub:     newHub(cfg),
+		hub:     newHub(cfg, stats),
 		limiter: newLimiter(cfg),
+		stats:   stats,
 		upgrader: websocket.Upgrader{
 			CheckOrigin: checkOrigin,
 		},
@@ -66,6 +79,9 @@ func NewServer(cfg Config) (*Server, error) {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", s.handleHealth)
+	mux.HandleFunc("/stats", s.handlePublicStats)
+	mux.HandleFunc("/admin", s.handleAdminPage)
+	mux.HandleFunc("/admin/stats", s.handleAdminStats)
 	mux.HandleFunc("/ws", s.handleWS)
 	s.mux = mux
 
@@ -81,6 +97,11 @@ func (s *Server) Handler() http.Handler {
 // Hub returns the underlying room Hub (useful for diagnostics and tests).
 func (s *Server) Hub() *Hub {
 	return s.hub
+}
+
+// Stats returns the underlying traffic Stats collector.
+func (s *Server) Stats() *Stats {
+	return s.stats
 }
 
 // ListenAndServe binds cfg.Addr and serves HTTP/WebSocket traffic.
@@ -128,6 +149,7 @@ func (s *Server) evictLoop() {
 		case <-ticker.C:
 			s.hub.EvictIdle()
 			s.limiter.Sweep()
+			s.stats.Sweep()
 		}
 	}
 }
@@ -144,6 +166,111 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (s *Server) handlePublicStats(w http.ResponseWriter, r *http.Request) {
+	if !s.cfg.PublicStats {
+		http.NotFound(w, r)
+		return
+	}
+
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	ip := extractClientIP(r, s.cfg.TrustProxy)
+	if !s.limiter.AllowStatsRequest(ip) {
+		http.Error(w, "Too Many Requests", http.StatusTooManyRequests)
+		return
+	}
+
+	body := s.cachedPublicStatsJSON()
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=1")
+	w.WriteHeader(http.StatusOK)
+	if r.Method == http.MethodGet {
+		_, _ = w.Write(body)
+	}
+}
+
+func (s *Server) cachedPublicStatsJSON() []byte {
+	now := s.cfg.Now()
+	s.statsCacheMu.Lock()
+	defer s.statsCacheMu.Unlock()
+
+	if len(s.statsCacheBody) > 0 && now.Sub(s.statsCacheAt) < publicStatsCacheTTL {
+		return s.statsCacheBody
+	}
+	snap := s.stats.PublicSnapshot(s.hub.RoomCount())
+	body, err := json.Marshal(snap)
+	if err != nil {
+		return []byte(`{}`)
+	}
+	s.statsCacheBody = body
+	s.statsCacheAt = now
+	return body
+}
+
+func (s *Server) handleAdminPage(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.AdminToken == "" {
+		http.NotFound(w, r)
+		return
+	}
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	if r.Method == http.MethodGet {
+		_, _ = w.Write(adminDashboardHTML)
+	}
+}
+
+func (s *Server) handleAdminStats(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.AdminToken == "" {
+		http.NotFound(w, r)
+		return
+	}
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	ip := extractClientIP(r, s.cfg.TrustProxy)
+	if !s.limiter.AllowAuthAttempt(ip) {
+		http.Error(w, "Too Many Requests", http.StatusTooManyRequests)
+		return
+	}
+	if !validBearer(r.Header.Get("Authorization"), s.cfg.AdminToken) {
+		s.recordAuthFailure(ip)
+		w.Header().Set("WWW-Authenticate", `Bearer realm="airvoice-relay-admin"`)
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	snap := s.stats.AdminSnapshot(s.hub.RoomCount())
+	body, err := json.Marshal(snap)
+	if err != nil {
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	if r.Method == http.MethodGet {
+		_, _ = w.Write(body)
+	}
+}
+
 func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	ip := extractClientIP(r, s.cfg.TrustProxy)
 	if !s.limiter.AllowAuthAttempt(ip) {
@@ -154,7 +281,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	// Optional private relay access control (header-only, never query string).
 	if s.cfg.AuthKey != "" {
 		if !validBearer(r.Header.Get("Authorization"), s.cfg.AuthKey) {
-			s.limiter.RecordAuthFailure(ip)
+			s.recordAuthFailure(ip)
 			http.Error(w, "Unauthorized", http.StatusUnauthorized)
 			return
 		}
@@ -174,7 +301,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !validBase64URLBytes(authToken, e2e.AuthSize) {
-		s.limiter.RecordAuthFailure(ip)
+		s.recordAuthFailure(ip)
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
@@ -197,7 +324,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		// Rare concurrent race between PreCheckJoin and Upgrade.
 		code := websocket.CloseTryAgainLater
 		if errors.Is(err, ErrAuthMismatch) {
-			s.limiter.RecordAuthFailure(ip)
+			s.recordAuthFailure(ip)
 			code = websocket.ClosePolicyViolation
 		}
 		_ = conn.WriteControl(
@@ -222,10 +349,15 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	wg.Wait()
 }
 
+func (s *Server) recordAuthFailure(ip string) {
+	s.limiter.RecordAuthFailure(ip)
+	s.stats.RecordAuthFailure()
+}
+
 func (s *Server) writeJoinError(w http.ResponseWriter, ip string, err error) {
 	switch {
 	case errors.Is(err, ErrAuthMismatch):
-		s.limiter.RecordAuthFailure(ip)
+		s.recordAuthFailure(ip)
 		http.Error(w, "Forbidden", http.StatusForbidden)
 	case errors.Is(err, ErrIPRoomLimit):
 		w.Header().Set("Content-Type", "application/json")
@@ -263,6 +395,7 @@ func (s *Server) readLoop(p *peer) {
 			continue
 		}
 		if int64(len(data)) > s.cfg.MaxMessageBytes {
+			s.stats.RecordMessageTooLarge()
 			p.enqueue(marshalErrorFrame("message_too_large", "frame exceeds maximum allowed size"))
 			continue
 		}
@@ -275,6 +408,7 @@ func (s *Server) readLoop(p *peer) {
 		opp := s.hub.ForwardTarget(p)
 		if opp == nil {
 			if !s.limiter.AllowRate(p.roomID) {
+				s.stats.RecordRateLimited()
 				p.enqueue(marshalErrorFrame("rate_limited", "too many messages; try again shortly"))
 				continue
 			}
@@ -285,13 +419,16 @@ func (s *Server) readLoop(p *peer) {
 		if err := s.limiter.AllowForward(p.roomID, p.ip); err != nil {
 			switch {
 			case errors.Is(err, ErrQuotaExceeded):
+				s.stats.RecordQuotaExceeded()
 				p.enqueue(marshalErrorFrame("quota_exceeded", "daily message quota exceeded"))
 			case errors.Is(err, ErrRateLimited):
+				s.stats.RecordRateLimited()
 				p.enqueue(marshalErrorFrame("rate_limited", "too many messages; try again shortly"))
 			}
 			continue
 		}
 
+		s.stats.RecordForward(p.roomID, int64(len(data)))
 		opp.enqueue(data)
 	}
 }

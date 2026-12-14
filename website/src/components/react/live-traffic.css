@@ -1,0 +1,142 @@
+.av-live {
+  --av-bg: var(--background-primary, #ffffff);
+  --av-surface: var(--background-secondary, #fafafa);
+  --av-border: var(--border-default, #eaeaea);
+  --av-text: var(--primary-text, #171717);
+  --av-secondary: var(--secondary-text, #666666);
+  --av-muted: var(--muted-text, #888888);
+  --av-blue: var(--accent-blue, #006efe);
+  --av-green: #28a948;
+  --av-neutral: #8f8f8f;
+
+  background: var(--av-surface);
+  border: 1px solid var(--av-border);
+  border-radius: 16px;
+  padding: 20px;
+  color: var(--av-text);
+}
+
+[data-mode="dark"] .av-live,
+.dark .av-live,
+[data-theme="dark"] .av-live {
+  --av-green: #00ac3a;
+}
+
+.av-live-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.av-live-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.av-live-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+
+.av-live-subtitle {
+  margin: 0;
+  font-size: 12px;
+  color: var(--av-secondary);
+}
+
+.av-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  border: 1px solid var(--av-border);
+  background: var(--av-bg);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--av-secondary);
+}
+
+.av-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--av-neutral);
+}
+
+.av-live-dot.is-live {
+  background: var(--av-green);
+}
+
+.av-live-stage {
+  position: relative;
+  background: var(--av-bg);
+  border: 1px solid var(--av-border);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+.av-live-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 640 / 240;
+}
+
+.av-live-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 18px;
+  pointer-events: none;
+  font-size: 12px;
+  color: var(--av-muted);
+}
+
+.av-live-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.av-live-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.av-live-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.av-live-metric-label {
+  font-size: 12px;
+  color: var(--av-secondary);
+}
+
+.av-live-metric-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.4px;
+  line-height: 1.2;
+}
+
+.av-live-spark {
+  width: 140px;
+  height: 32px;
+  display: block;
+}

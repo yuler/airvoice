@@ -119,4 +119,13 @@ export const ja: UiDict = {
   'docs.sidebar.development': '開発',
   'docs.sidebar.architecture': 'アーキテクチャ',
   'docs.sidebar.platformDeps': 'プラットフォーム依存',
+
+  'live.title': 'リレー通信のリアルタイム状況',
+  'live.subtitle': 'エンドツーエンド暗号化された 1 対 1 セッション — 内容も身元も記録しません。',
+  'live.liveBadge': 'ライブ',
+  'live.demoBadge': 'デモ',
+  'live.messages24h': 'メッセージ数（24時間）',
+  'live.conversationsOnline': 'オンライン中のセッション',
+  'live.relayHub': 'リレー',
+  'live.idleCaption': '暗号化セッションを待機中…',
 };

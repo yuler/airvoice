@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Airvoice Relay — Admin</title>
+<style>
+  :root {
+    --bg: #000000;
+    --surface: #0d0e15;
+    --border: #2e2e2e;
+    --text: #ededed;
+    --secondary: #a0a0a0;
+    --muted: #666666;
+    --blue: #006efe;
+    --green: #00ac3a;
+    --yellow: #ffae00;
+    --red: #e2162a;
+    --neutral: #8f8f8f;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #ffffff;
+      --surface: #fafafa;
+      --border: #eaeaea;
+      --text: #171717;
+      --secondary: #666666;
+      --muted: #888888;
+      --green: #28a948;
+      --red: #fc0035;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 24px 16px 48px; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
+  }
+  .title-row { display: flex; align-items: center; gap: 10px; }
+  h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.4px; }
+  .dot { width: 8px; height: 8px; border-radius: 9999px; background: var(--neutral); display: inline-block; }
+  .dot.live { background: var(--green); }
+  .dot.err { background: var(--red); }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    background: transparent; color: var(--text); border: 1px solid var(--border);
+    border-radius: 9999px; padding: 6px 14px; font-size: 12px; cursor: pointer;
+  }
+  .btn:hover { border-color: var(--secondary); }
+  .btn.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .btn-primary {
+    background: var(--blue); border-color: var(--blue); color: #fff;
+    padding: 10px 20px; font-size: 14px; font-weight: 500;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px;
+  }
+  .label { font-size: 12px; color: var(--secondary); margin-bottom: 6px; }
+  .val { font-size: 28px; font-weight: 600; letter-spacing: -0.6px; line-height: 1.15; }
+  .sub { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .chart-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .chart-title { font-size: 13px; font-weight: 600; }
+  .chart-meta { font-size: 12px; color: var(--secondary); }
+  svg.chart { width: 100%; height: 150px; display: block; }
+  .warn { color: var(--yellow); }
+  .err-text { color: var(--red); }
+  .auth-box {
+    max-width: 400px; margin: 12vh auto 0; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 16px; padding: 24px;
+  }
+  .auth-box h2 { margin: 0 0 8px; font-size: 18px; }
+  .auth-box p { margin: 0 0 16px; color: var(--secondary); font-size: 13px; }
+  .auth-box input {
+    width: 100%; padding: 10px 12px; margin-bottom: 12px;
+    background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 10px; font-size: 14px;
+  }
+  .auth-err { color: var(--red); font-size: 12px; min-height: 18px; margin-bottom: 8px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="authView" class="wrap">
+  <form id="authForm" class="auth-box">
+    <h2>Airvoice Relay Admin</h2>
+    <p>Enter the relay admin token (<span class="mono">AIRVOICE_RELAY_ADMIN_TOKEN</span>). Stored in <span class="mono">sessionStorage</span> only.</p>
+    <input id="tokenInput" class="mono" type="password" placeholder="Admin token" autocomplete="off" required>
+    <div id="authErr" class="auth-err"></div>
+    <button type="submit" class="btn btn-primary" style="width:100%">Connect</button>
+  </form>
+</div>
+
+<div id="dashView" class="wrap hidden">
+  <header>
+    <div class="title-row">
+      <span id="statusDot" class="dot"></span>
+      <h1>Airvoice Relay</h1>
+      <span id="uptime" class="mono" style="font-size:12px;color:var(--secondary)"></span>
+    </div>
+    <div class="controls">
+      <button class="btn win-btn active" data-mins="60">1h</button>
+      <button class="btn win-btn" data-mins="360">6h</button>
+      <button class="btn win-btn" data-mins="1440">24h</button>
+      <button id="signOutBtn" class="btn">Sign out</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <div class="label">Online Rooms</div>
+      <div id="vOnline" class="val mono">0</div>
+      <div id="vTotalRooms" class="sub mono">0 total since start</div>
+    </div>
+    <div class="card">
+      <div class="label">Messages (24h)</div>
+      <div id="vMsg24h" class="val mono">0</div>
+      <div id="vMsgAll" class="sub mono">0 lifetime</div>
+    </div>
+    <div class="card">
+      <div class="label">Bytes Forwarded (24h)</div>
+      <div id="vBytes24h" class="val mono">0 B</div>
+      <div id="vBytesAll" class="sub mono">0 B lifetime</div>
+    </div>
+  </div>
+
+  <div class="charts">
+    <div class="card">
+      <div class="chart-head">
+        <span class="chart-title">Messages / min</span>
+        <span id="msgPeak" class="chart-meta mono">peak 0</span>
+      </div>
+      <svg id="msgChart" class="chart" viewBox="0 0 480 150" preserveAspectRatio="none"></svg>
+    </div>
+    <div class="card">
+      <div class="chart-head">
+        <span class="chart-title">Bytes / min</span>
+        <span id="bytesPeak" class="chart-meta mono">peak 0 B</span>
+      </div>
+      <svg id="bytesChart" class="chart" viewBox="0 0 480 150" preserveAspectRatio="none"></svg>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="label">rate_limited</div>
+      <div id="vRate" class="val mono">0</div>
+    </div>
+    <div class="card">
+      <div class="label">quota_exceeded</div>
+      <div id="vQuota" class="val mono">0</div>
+    </div>
+    <div class="card">
+      <div class="label">message_too_large</div>
+      <div id="vLarge" class="val mono">0</div>
+    </div>
+    <div class="card">
+      <div class="label">auth_failures</div>
+      <div id="vAuth" class="val mono">0</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const STORAGE_KEY = 'airvoice_relay_admin_token';
+  const authView = document.getElementById('authView');
+  const dashView = document.getElementById('dashView');
+  const authForm = document.getElementById('authForm');
+  const tokenInput = document.getElementById('tokenInput');
+  const authErr = document.getElementById('authErr');
+  const statusDot = document.getElementById('statusDot');
+
+  let token = sessionStorage.getItem(STORAGE_KEY) || '';
+  let windowMins = 60;
+  let timer = null;
+  let lastData = null;
+
+  const fmtNum = (n) => Number(n || 0).toLocaleString();
+  const fmtBytes = (b) => {
+    b = Number(b || 0);
+    const units = ['B', 'KiB', 'MiB', 'GiB'];
+    let i = 0;
+    while (b >= 1024 && i < units.length - 1) { b /= 1024; i++; }
+    return (i === 0 ? b : b.toFixed(1)) + ' ' + units[i];
+  };
+  const fmtUptime = (s) => {
+    s = Math.max(0, Math.floor(s || 0));
+    const d = Math.floor(s / 86400);
+    const h = Math.floor((s % 86400) / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    return d > 0 ? `up ${d}d ${h}h ${m}m` : h > 0 ? `up ${h}h ${m}m` : `up ${m}m ${s % 60}s`;
+  };
+
+  function renderChart(svgId, values, color) {
+    const svg = document.getElementById(svgId);
+    const w = 480, h = 150, padY = 10;
+    const n = values.length;
+    if (n === 0) { svg.innerHTML = ''; return; }
+    let maxVal = 0;
+    for (let i = 0; i < n; i++) if (values[i] > maxVal) maxVal = values[i];
+    const scaleMax = maxVal > 0 ? maxVal : 1;
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      const x = n === 1 ? w : (i / (n - 1)) * w;
+      const y = h - padY - (values[i] / scaleMax) * (h - padY * 2);
+      pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+    }
+    const line = pts.join(' ');
+    const area = `0,${h - padY} ${line} ${w},${h - padY}`;
+    svg.innerHTML =
+      `<line x1="0" y1="${h - padY}" x2="${w}" y2="${h - padY}" stroke="var(--border)" stroke-width="1"/>` +
+      `<polygon points="${area}" fill="${color}" fill-opacity="0.14"/>` +
+      `<polyline points="${line}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`;
+  }
+
+  function render(d) {
+    lastData = d;
+    document.getElementById('uptime').textContent = fmtUptime(d.uptime_seconds);
+    document.getElementById('vOnline').textContent = fmtNum(d.online_rooms);
+    document.getElementById('vTotalRooms').textContent = `${fmtNum(d.total_rooms)} total since start`;
+    document.getElementById('vMsg24h').textContent = fmtNum(d.messages_24h);
+    document.getElementById('vMsgAll').textContent = `${fmtNum(d.messages_forwarded)} lifetime`;
+    document.getElementById('vBytes24h').textContent = fmtBytes(d.bytes_24h);
+    document.getElementById('vBytesAll').textContent = `${fmtBytes(d.bytes_forwarded)} lifetime`;
+
+    const setCounter = (id, val, cls) => {
+      const el = document.getElementById(id);
+      el.textContent = fmtNum(val);
+      el.className = 'val mono' + (val > 0 ? ' ' + cls : '');
+    };
+    setCounter('vRate', d.rate_limited, 'warn');
+    setCounter('vQuota', d.quota_exceeded, 'warn');
+    setCounter('vLarge', d.message_too_large, 'err-text');
+    setCounter('vAuth', d.auth_failures, 'err-text');
+
+    const series = (d.per_minute || []).slice(-windowMins);
+    const msgs = series.map((p) => p.messages || 0);
+    const bytes = series.map((p) => p.bytes || 0);
+    document.getElementById('msgPeak').textContent = `peak ${fmtNum(Math.max(0, ...msgs))}`;
+    document.getElementById('bytesPeak').textContent = `peak ${fmtBytes(Math.max(0, ...bytes))}`;
+    renderChart('msgChart', msgs, 'var(--blue)');
+    renderChart('bytesChart', bytes, 'var(--green)');
+  }
+
+  async function poll() {
+    if (!token) return;
+    try {
+      const res = await fetch('/admin/stats', {
+        headers: { Authorization: 'Bearer ' + token },
+        cache: 'no-store',
+      });
+      if (res.status === 401 || res.status === 403) {
+        stopPolling();
+        sessionStorage.removeItem(STORAGE_KEY);
+        token = '';
+        showAuth('Invalid token.');
+        return;
+      }
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      statusDot.className = 'dot live';
+      authView.classList.add('hidden');
+      dashView.classList.remove('hidden');
+      render(data);
+    } catch {
+      statusDot.className = 'dot err';
+    }
+  }
+
+  function showAuth(msg) {
+    dashView.classList.add('hidden');
+    authView.classList.remove('hidden');
+    authErr.textContent = msg || '';
+    tokenInput.focus();
+  }
+
+  function startPolling() {
+    stopPolling();
+    poll();
+    timer = setInterval(poll, 2000);
+  }
+
+  function stopPolling() {
+    if (timer) { clearInterval(timer); timer = null; }
+  }
+
+  authForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const val = tokenInput.value.trim();
+    if (!val) return;
+    token = val;
+    sessionStorage.setItem(STORAGE_KEY, token);
+    authErr.textContent = '';
+    startPolling();
+  });
+
+  document.getElementById('signOutBtn').addEventListener('click', () => {
+    stopPolling();
+    sessionStorage.removeItem(STORAGE_KEY);
+    token = '';
+    tokenInput.value = '';
+    showAuth('');
+  });
+
+  document.querySelectorAll('.win-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      windowMins = Number(btn.dataset.mins) || 60;
+      document.querySelectorAll('.win-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      if (lastData) render(lastData);
+    });
+  });
+
+  if (token) startPolling();
+  else showAuth('');
+})();
+</script>
+</body>
+</html>

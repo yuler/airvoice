@@ -117,6 +117,15 @@ export const zh = {
   'docs.sidebar.development': '开发指南',
   'docs.sidebar.architecture': '架构',
   'docs.sidebar.platformDeps': '平台依赖',
+
+  'live.title': '实时中继流量',
+  'live.subtitle': '端到端加密的一对一会话 — 零内容、零身份记录。',
+  'live.liveBadge': '实时',
+  'live.demoBadge': '演示',
+  'live.messages24h': '近 24 小时消息',
+  'live.conversationsOnline': '当前在线对话',
+  'live.relayHub': '中继',
+  'live.idleCaption': '等待加密会话连接…',
 } as const;
 
 export type UiKey = keyof typeof zh;
