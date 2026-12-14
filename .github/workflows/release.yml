@@ -307,11 +307,11 @@ jobs:
               "${ASSETS[@]}"
           fi
 
-      - name: Trigger WWW Deploy
+      - name: Trigger Website Deploy
         if: needs.plan.outputs.app_changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh workflow run www-deploy.yml --ref main
+        run: gh workflow run website-deploy.yml --ref main
 
   ios:
     name: Upload iOS TestFlight

@@ -1,6 +1,6 @@
 import { interpolateColors, useCurrentFrame } from 'remotion';
 import { StatusDot } from '../components';
-import { copy } from '../strings';
+import { useCopy } from '../lang';
 import { color, sans } from '../theme';
 
 export const PHONE_WIDTH = 360;
@@ -34,6 +34,7 @@ const Waveform: React.FC = () => {
 };
 
 const Viewfinder: React.FC<{ opacity: number }> = ({ opacity }) => {
+  const copy = useCopy();
   const frame = useCurrentFrame();
   const corner = (rotate: number) => (
     <div
@@ -58,12 +59,14 @@ const Viewfinder: React.FC<{ opacity: number }> = ({ opacity }) => {
         {[0, 90, 180, 270].map(corner)}
         <div style={{ position: 'absolute', left: 16, right: 16, top: 20 + ((frame * 4) % 180), height: 3, background: color.blue, boxShadow: `0 0 16px ${color.blue}` }} />
       </div>
-      <div style={{ fontFamily: sans, fontSize: 17, color: '#ededed' }}>Scan the QR code</div>
+      <div style={{ fontFamily: sans, fontSize: 17, color: '#ededed' }}>{copy.scan}</div>
     </div>
   );
 };
 
-export const Phone: React.FC<PhoneProps> = ({ connected, text, listening, pressed, scanning }) => (
+export const Phone: React.FC<PhoneProps> = ({ connected, text, listening, pressed, scanning }) => {
+  const copy = useCopy();
+  return (
   <div
     style={{
       width: PHONE_WIDTH, height: PHONE_HEIGHT, borderRadius: 58, padding: 10, background: '#111114',
@@ -81,7 +84,7 @@ export const Phone: React.FC<PhoneProps> = ({ connected, text, listening, presse
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 22px 0', fontSize: 15, color: color.secondary }}>
         <StatusDot on={connected} size={9} />
-        <span>{connected ? `Connected: ${copy.host}` : copy.connecting}</span>
+        <span>{connected ? `${copy.connected}: ${copy.host}` : copy.connecting}</span>
       </div>
 
       <div
@@ -120,3 +123,4 @@ export const Phone: React.FC<PhoneProps> = ({ connected, text, listening, presse
     </div>
   </div>
 );
+};

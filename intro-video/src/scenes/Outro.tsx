@@ -1,7 +1,7 @@
 import { AbsoluteFill, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import { Soundwave, Words } from '../components';
 import { Sfx } from '../sound';
-import { copy } from '../strings';
+import { useCopy } from '../lang';
 import { color, mono, sans, sec } from '../theme';
 
 export const OUTRO_FRAMES = sec(3);
@@ -18,6 +18,7 @@ const Pill: React.FC<{ children: string }> = ({ children }) => (
 );
 
 export const Outro = () => {
+  const copy = useCopy();
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const pop = spring({ frame, fps, config: { damping: 12, stiffness: 150 } });

@@ -2,7 +2,7 @@ import { AbsoluteFill, spring, useCurrentFrame, useVideoConfig } from 'remotion'
 import { Words, fadeOut } from '../components';
 import { AndroidIcon, AppleIcon, FinderIcon, LinuxIcon, WindowsIcon } from '../icons';
 import { Sfx } from '../sound';
-import { copy } from '../strings';
+import { useCopy } from '../lang';
 import { color, sans, sec } from '../theme';
 
 export const PLATFORMS_FRAMES = sec(2.5);
@@ -17,6 +17,7 @@ const PLATFORMS = [
 const CARD_AT = (i: number) => 10 + i * 5;
 
 export const Platforms = () => {
+  const copy = useCopy();
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   return (
@@ -24,7 +25,7 @@ export const Platforms = () => {
       {PLATFORMS.map(([label], i) => (
         <Sfx key={label} name="click" at={CARD_AT(i)} volume={0.35} />
       ))}
-      <Words text={copy.platforms} size={88} delay={2} accent={['everywhere']} />
+      <Words text={copy.platforms} size={88} delay={2} accent={copy.accent.platforms} />
       <div style={{ display: 'flex', gap: 28 }}>
         {PLATFORMS.map(([label, Icon], i) => {
           const p = spring({ frame: frame - CARD_AT(i), fps, config: { damping: 14, stiffness: 150 } });

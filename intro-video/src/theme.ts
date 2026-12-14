@@ -1,7 +1,8 @@
 import { loadFont as loadInter } from '@remotion/google-fonts/Inter';
 import { loadFont as loadMono } from '@remotion/google-fonts/JetBrainsMono';
 
-export const { fontFamily: sans } = loadInter('normal', { weights: ['400', '500', '600', '700', '800'], subsets: ['latin'] });
+const { fontFamily: inter } = loadInter('normal', { weights: ['400', '500', '600', '700', '800'], subsets: ['latin'] });
+export const sans = `${inter}, 'PingFang SC', 'Hiragino Sans', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif`;
 export const { fontFamily: mono } = loadMono('normal', { weights: ['400', '600'], subsets: ['latin'] });
 
 export const FPS = 60;

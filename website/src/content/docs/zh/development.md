@@ -28,7 +28,7 @@ airvoice/
 ├── desktop/      # 桌面应用（MyGo Native UI）
 ├── android/      # Android Kotlin/Compose 应用
 ├── ios/          # iOS SwiftUI 应用
-├── www/          # 文档站点（Astro）
+├── website/          # 文档站点（Astro）
 ├── scripts/      # 构建和开发脚本
 ├── mise.toml     # 任务运行器 + 工具版本
 └── go.mod
@@ -45,8 +45,8 @@ airvoice/
 | 安装 Android（USB） | `mise run android:install` |
 | 构建 iOS（模拟器） | `mise run ios:dev` |
 | 构建 iOS（真机） | `mise run ios:build` |
-| 文档开发服务器 | `mise run www:dev` |
-| 构建文档 | `mise run www:build` |
+| 文档开发服务器 | `mise run website:dev` |
+| 构建文档 | `mise run website:build` |
 | 升版本 | `mise bump` |
 
 ## Android 开发

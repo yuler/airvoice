@@ -9,10 +9,12 @@ import {
   desktopDownloadUrl,
 } from '../../lib/downloads';
 import type { HeroMessages } from '../../i18n/messages';
+import type { Lang } from '../../../../intro-video/src/strings';
 
 interface HeroProps {
   m: HeroMessages;
   docsUrl: string;
+  lang: Lang;
 }
 
 interface Cta {
@@ -44,7 +46,7 @@ function secondaryCta(device: Device, m: HeroMessages, docsUrl: string): Cta {
   return { label: isPhone(device) ? m.pcAlsoNeeded : m.allPlatforms, href: '#download' };
 }
 
-export default function Hero({ m, docsUrl }: HeroProps) {
+export default function Hero({ m, docsUrl, lang }: HeroProps) {
   const device = useDevice();
   const primary = primaryCta(device, m);
   const secondary = secondaryCta(device, m, docsUrl);
@@ -89,7 +91,7 @@ export default function Hero({ m, docsUrl }: HeroProps) {
         </ul>
 
         <div className="mx-auto mt-10 max-w-4xl md:mt-14">
-          <IntroVideo label={m.watch} closeLabel={m.closeVideo} />
+          <IntroVideo label={m.watch} closeLabel={m.closeVideo} lang={lang} />
         </div>
       </div>
     </section>

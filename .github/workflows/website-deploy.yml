@@ -1,12 +1,13 @@
-name: WWW Deploy
+name: Website Deploy
 
 on:
   push:
     branches: [main]
     paths:
-      - 'www/**'
+      - 'website/**'
+      - 'intro-video/**'
       - 'scripts/resolve-version.sh'
-      - '.github/workflows/www-deploy.yml'
+      - '.github/workflows/website-deploy.yml'
   workflow_dispatch:
 
 permissions:
@@ -29,14 +30,14 @@ jobs:
         with:
           node-version: 24
           cache: 'npm'
-          cache-dependency-path: www/package-lock.json
+          cache-dependency-path: website/package-lock.json
       - run: npm ci
-        working-directory: www
+        working-directory: website
       - run: npm run build
-        working-directory: www
+        working-directory: website
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: www/dist
+          path: website/dist
 
   deploy:
     needs: build

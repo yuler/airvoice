@@ -16,9 +16,9 @@ mkdir -p bin
 gum spin --spinner dot --title "Building CLI…" -- \
   go build -ldflags="-s -w -X main.version=$(./scripts/resolve-version.sh)" -o bin/airvoice ./cli
 
-# ── WWW (Astro) ──
-if [[ -d "$ROOT/www" ]]; then
-  gum spin --spinner dot --title "Installing www dependencies…" -- bash -c "cd www && npm install"
+# ── Website (Astro) ──
+if [[ -d "$ROOT/website" ]]; then
+  gum spin --spinner dot --title "Installing website dependencies…" -- bash -c "cd website && npm install"
 fi
 
 # ── Desktop (MyGo Native UI, pure Go / no CGO) ──
@@ -97,4 +97,4 @@ case "$(uname -s)" in
 esac
 
 gum style --margin "1 0 0 0" --foreground 10 "Setup complete."
-gum_info "Next: mise run cli:dev | mise run www:dev | mise run desktop:dev"
+gum_info "Next: mise run cli:dev | mise run website:dev | mise run desktop:dev"

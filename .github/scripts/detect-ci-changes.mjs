@@ -42,8 +42,9 @@ export function matchScope(file) {
       file === ".github/workflows/ci.yml" ||
       file === ".github/scripts/detect-ci-changes.mjs" ||
       file === ".github/scripts/resolve-release.mjs",
-    www:
-      file.startsWith("www/") ||
+    website:
+      file.startsWith("website/") ||
+      file.startsWith("intro-video/") ||
       file === "scripts/resolve-version.sh" ||
       file === ".github/workflows/ci.yml" ||
       file === ".github/scripts/detect-ci-changes.mjs" ||
@@ -71,7 +72,7 @@ export function detectCiChanges({
       desktop: true,
       android: true,
       ios: true,
-      www: true,
+      website: true,
       reason: "manual workflow_dispatch runs all checks",
     };
   }
@@ -95,7 +96,7 @@ export function detectCiChanges({
     reason = `unreleased diff since ${baseTag || "root"} (${files.length} files)`;
   }
 
-  const scopes = { cli: false, desktop: false, android: false, ios: false, www: false };
+  const scopes = { cli: false, desktop: false, android: false, ios: false, website: false };
   for (const file of files) {
     const matched = matchScope(file);
     for (const key of Object.keys(scopes)) {
@@ -113,7 +114,7 @@ function writeGitHubOutput(scopes) {
     `desktop=${scopes.desktop}`,
     `android=${scopes.android}`,
     `ios=${scopes.ios}`,
-    `www=${scopes.www}`,
+    `website=${scopes.website}`,
   ];
   appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join("\n")}\n`);
 }
@@ -121,7 +122,7 @@ function writeGitHubOutput(scopes) {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const scopes = detectCiChanges();
   console.log(
-    `Detected CI scopes (${scopes.reason}): cli=${scopes.cli} desktop=${scopes.desktop} android=${scopes.android} ios=${scopes.ios} www=${scopes.www}`
+    `Detected CI scopes (${scopes.reason}): cli=${scopes.cli} desktop=${scopes.desktop} android=${scopes.android} ios=${scopes.ios} website=${scopes.website}`
   );
   writeGitHubOutput(scopes);
 }

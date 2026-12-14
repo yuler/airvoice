@@ -1,8 +1,9 @@
 # /// script
 # dependencies = ["numpy", "scipy"]
 # ///
-"""Synthesize the intro soundtrack and UI sound effects into intro-video/public/audio/."""
+"""Synthesize the intro soundtrack and UI sound effects into website/public/audio/ (mp3, committed; shared by Remotion Studio and the website Player)."""
 
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -14,7 +15,7 @@ BPM = 104
 BEAT = 60 / BPM
 BAR = 4 * BEAT
 LENGTH = 25.0
-OUT = Path(__file__).resolve().parent.parent / "public" / "audio"
+OUT = Path(__file__).resolve().parents[2] / "website" / "public" / "audio"
 rng = np.random.default_rng(7)
 
 
@@ -166,7 +167,10 @@ def typing(seconds=4.0):
 
 def write(name, x):
     OUT.mkdir(parents=True, exist_ok=True)
-    wavfile.write(OUT / f"{name}.wav", SR, (np.clip(x, -1, 1) * 32767).astype(np.int16))
+    wav = OUT / f"{name}.wav"
+    wavfile.write(wav, SR, (np.clip(x, -1, 1) * 32767).astype(np.int16))
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-b:a", "128k", wav.with_suffix(".mp3")], check=True)
+    wav.unlink()
 
 
 if __name__ == "__main__":
@@ -175,4 +179,4 @@ if __name__ == "__main__":
     write("whoosh", whoosh())
     write("pop", pop())
     write("typing", typing())
-    print(f"wrote {sorted(p.name for p in OUT.glob('*.wav'))}")
+    print(f"wrote {sorted(p.name for p in OUT.glob('*.mp3'))}")

@@ -28,7 +28,7 @@ airvoice/
 ├── desktop/      # Desktop app (MyGo Native UI)
 ├── android/      # Android Kotlin/Compose app
 ├── ios/          # iOS SwiftUI app
-├── www/          # Documentation site (Astro)
+├── website/          # Documentation site (Astro)
 ├── scripts/      # Build and dev scripts
 ├── mise.toml     # Task runner + tool versions
 └── go.mod
@@ -45,8 +45,8 @@ airvoice/
 | Install Android (USB) | `mise run android:install` |
 | Build iOS (simulator) | `mise run ios:dev` |
 | Build iOS (device) | `mise run ios:build` |
-| Docs dev server | `mise run www:dev` |
-| Build docs | `mise run www:build` |
+| Docs dev server | `mise run website:dev` |
+| Build docs | `mise run website:build` |
 | Bump version | `mise bump` |
 
 ## Android Development

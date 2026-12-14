@@ -1,6 +1,5 @@
 import React from 'react';
-import { Img } from 'remotion';
-import qr from '../../../www/public/qrcode.svg';
+import { Img, staticFile } from 'remotion';
 import { color, mono } from '../theme';
 
 const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
@@ -18,7 +17,7 @@ export const TerminalPane: React.FC<{ connected: boolean }> = ({ connected }) =>
     }}
   >
     <div style={{ width: 300, height: 300, padding: 14, borderRadius: 16, background: '#ffffff', flexShrink: 0 }}>
-      <Img src={qr} style={{ width: '100%', height: '100%' }} />
+      <Img src={staticFile('qrcode.svg')} style={{ width: '100%', height: '100%' }} />
     </div>
     <div>
       <Row label="Token:">277129e4-35ea-40af-a122</Row>

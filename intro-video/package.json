@@ -6,9 +6,7 @@
     "audio": "uv run --quiet --script audio/generate.py",
     "voice": "bash audio/voice.sh",
     "typecheck": "tsc",
-    "studio": "remotion studio src/index.ts",
-    "render": "remotion render src/index.ts Intro ../www/public/intro.mp4 --codec h264 --crf 23 --audio-bitrate 128k",
-    "poster": "remotion still src/index.ts Intro ../www/public/intro-poster.jpg --frame 950 --jpeg-quality 90"
+    "studio": "remotion studio src/index.ts"
   },
   "dependencies": {
     "@remotion/cli": "4.0.532",

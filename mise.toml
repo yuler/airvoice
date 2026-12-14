@@ -49,27 +49,27 @@ description = "Check macOS paste permissions"
 depends = ["cli:build"]
 run = "./bin/airvoice doctor"
 
-# -- WWW (Astro) --
+# -- Website (Astro) --
 
-[tasks."www:dev"]
-description = "Start www dev server (Astro)"
+[tasks."website:dev"]
+description = "Start website dev server (Astro)"
 run = "npm run dev"
-dir = "./www"
+dir = "./website"
 
-[tasks."www:build"]
-description = "Build www static site"
+[tasks."website:build"]
+description = "Build website static site"
 run = "npm run build"
-dir = "./www"
+dir = "./website"
 
-[tasks."www:clean"]
-description = "Clean www build output"
+[tasks."website:clean"]
+description = "Clean website build output"
 run = "rm -rf .astro dist"
-dir = "./www"
+dir = "./website"
 
 # -- Intro video (Remotion) --
 
 [tasks."intro:voice"]
-description = "Clone the spoken line into intro-video/public/voice.wav (needs ~/Explore/explore-tts)"
+description = "Clone the zh/ja/en spoken lines into website/public/voice/ (needs ~/macmini-local/tts)"
 run = "npm run voice"
 dir = "./intro-video"
 
@@ -77,18 +77,15 @@ dir = "./intro-video"
 description = "Preview the intro in Remotion Studio"
 run = """
 npm install
-npm run audio
 npm run studio
 """
 dir = "./intro-video"
 
-[tasks."intro:render"]
-description = "Synthesize music + SFX, render www/public/intro.mp4 and www/public/intro-poster.jpg"
+[tasks."intro:audio"]
+description = "Synthesize music + SFX into website/public/audio/"
 run = """
 npm install
 npm run audio
-npm run render
-npm run poster
 """
 dir = "./intro-video"
 

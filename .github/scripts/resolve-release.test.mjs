@@ -88,13 +88,13 @@ test("auto release sets iosChanged=true when ios/ changes", () => {
   }
 });
 
-test("auto release skips docs and www-only commits", () => {
+test("auto release skips docs and website-only commits", () => {
   const repo = createRepo();
   try {
     repo.commitFile("cli/main.go", "package main\n", "init");
     repo.run("tag", "v0.4.5");
     repo.commitFile("README.md", "# Airvoice\n", "📝 Update README");
-    repo.commitFile("www/src/index.astro", "<div/>\n", "🎨 Update www");
+    repo.commitFile("website/src/index.astro", "<div/>\n", "🎨 Update website");
     repo.commitFile("docs/notes.md", "# notes\n", "📝 Add docs note");
 
     const plan = resolveReleasePlan({
@@ -230,7 +230,7 @@ test("detectCiChanges checks all unreleased commits since latest tag on push to 
     assert.equal(scopes.desktop, true);
     assert.equal(scopes.android, false);
     assert.equal(scopes.ios, false);
-    assert.equal(scopes.www, false);
+    assert.equal(scopes.website, false);
   } finally {
     repo.cleanup();
   }
@@ -263,7 +263,7 @@ test("detectCiChanges enables ios scope when ios/ files change", () => {
     assert.equal(scopes.desktop, false);
     assert.equal(scopes.android, false);
     assert.equal(scopes.ios, true);
-    assert.equal(scopes.www, false);
+    assert.equal(scopes.website, false);
   } finally {
     repo.cleanup();
   }
@@ -281,7 +281,7 @@ test("detectCiChanges enables cli scope when relay/ or cmd/ files change", () =>
     assert.equal(scopes.desktop, false);
     assert.equal(scopes.android, false);
     assert.equal(scopes.ios, false);
-    assert.equal(scopes.www, false);
+    assert.equal(scopes.website, false);
   } finally {
     repo.cleanup();
   }

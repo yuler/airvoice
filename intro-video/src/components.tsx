@@ -1,6 +1,7 @@
 import React from 'react';
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import { color, sans } from './theme';
+import { splitText, useLang } from './lang';
 
 export const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 
@@ -52,17 +53,25 @@ type WordsProps = {
 export const Words: React.FC<WordsProps> = ({ text, delay = 0, stagger = 4, size = 72, weight = 700, accent = [], style }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const words = text.split(' ');
+  const lang = useLang();
+  const spaced = text.includes(' ');
+  const [words] = splitText(text, lang);
+  const marks = spaced ? [] : accent.flatMap((a) => (text.indexOf(a) >= 0 ? [[text.indexOf(a), text.indexOf(a) + a.length]] : []));
+  let offset = 0;
   return (
     <div style={{ fontFamily: sans, fontSize: size, fontWeight: weight, letterSpacing: '-0.035em', color: color.text, lineHeight: 1.1, ...style }}>
       {words.map((word, i) => {
         const p = spring({ frame: frame - delay - i * stagger, fps, config: { damping: 18, stiffness: 140 } });
-        const highlighted = accent.includes(word.replace(/[.,]/g, ''));
+        const start = offset;
+        offset += word.length;
+        const highlighted = spaced
+          ? accent.includes(word.replace(/[.,]/g, ''))
+          : marks.some(([from, to]) => start < to && offset > from);
         return (
           <span
             key={i}
             style={{
-              display: 'inline-block', marginRight: i < words.length - 1 ? '0.24em' : 0, opacity: p,
+              display: 'inline-block', marginRight: spaced && i < words.length - 1 ? '0.24em' : 0, opacity: p,
               transform: `translateY(${(1 - p) * 0.5}em)`, filter: `blur(${(1 - p) * 10}px)`,
               color: highlighted ? color.blue : undefined
             }}

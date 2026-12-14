@@ -59,6 +59,8 @@ export default defineConfig({
       __APP_VERSION__: JSON.stringify(appVersion),
     },
     plugins: [tailwind()],
+    // The intro lives in ../intro-video; resolve its imports to this package's copies.
+    resolve: { dedupe: ['react', 'react-dom', 'remotion', '@remotion/google-fonts'] },
     server: {
       fs: {
         allow: ['..'],
