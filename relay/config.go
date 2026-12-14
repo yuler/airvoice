@@ -22,9 +22,11 @@ const (
 
 	defaultPingInterval  = 30 * time.Second
 	defaultPongWait      = 90 * time.Second
-	defaultWriteTimeout  = 10 * time.Second
-	defaultEvictInterval = 30 * time.Second
-	defaultAuthFailLimit = 60
+	defaultWriteTimeout   = 10 * time.Second
+	defaultEvictInterval  = 30 * time.Second
+	defaultAuthFailLimit  = 60
+	defaultStatsRateLimit = 60
+	defaultStatsRateBurst = 15
 )
 
 // Config configures the Airvoice zero-knowledge WebSocket relay server.
@@ -40,6 +42,7 @@ type Config struct {
 	OrphanIdleTimeout  time.Duration
 	SessionIdleTimeout time.Duration
 	TrustProxy         bool
+	PublicStats        bool
 
 	// Transport & testing tuning knobs (zero uses defaults).
 	PingInterval   time.Duration
@@ -48,6 +51,8 @@ type Config struct {
 	EvictInterval  time.Duration
 	AuthFailLimit  int
 	AuthFailWindow time.Duration
+	StatsRateLimit int
+	StatsRateBurst int
 	Now            func() time.Time
 }
 
@@ -64,6 +69,7 @@ func DefaultConfig() Config {
 		OrphanIdleTimeout:  DefaultOrphanIdleTimeout,
 		SessionIdleTimeout: DefaultSessionIdleTimeout,
 		TrustProxy:         false,
+		PublicStats:        true,
 	}
 }
 
@@ -105,6 +111,9 @@ func ConfigFromEnv() (Config, error) {
 	if err := envBool("AIRVOICE_RELAY_TRUST_PROXY", &cfg.TrustProxy); err != nil {
 		return cfg, err
 	}
+	if err := envBool("AIRVOICE_RELAY_PUBLIC_STATS", &cfg.PublicStats); err != nil {
+		return cfg, err
+	}
 
 	return cfg, nil
 }
@@ -122,6 +131,7 @@ func BindFlags(fs *flag.FlagSet, cfg *Config) {
 	fs.DurationVar(&cfg.OrphanIdleTimeout, "orphan-idle-timeout", cfg.OrphanIdleTimeout, "Evict single-peer orphan rooms after this duration (env AIRVOICE_RELAY_ORPHAN_IDLE_TIMEOUT)")
 	fs.DurationVar(&cfg.SessionIdleTimeout, "session-idle-timeout", cfg.SessionIdleTimeout, "Evict inactive paired rooms after this duration (env AIRVOICE_RELAY_SESSION_IDLE_TIMEOUT)")
 	fs.BoolVar(&cfg.TrustProxy, "trust-proxy", cfg.TrustProxy, "Trust X-Forwarded-For / X-Real-IP from reverse proxy (env AIRVOICE_RELAY_TRUST_PROXY)")
+	fs.BoolVar(&cfg.PublicStats, "public-stats", cfg.PublicStats, "Expose coarse public GET /stats endpoint (env AIRVOICE_RELAY_PUBLIC_STATS)")
 }
 
 // Validate checks that all configured limits and durations are valid.
@@ -174,6 +184,12 @@ func (c Config) normalized() Config {
 	}
 	if c.AuthFailWindow <= 0 {
 		c.AuthFailWindow = time.Minute
+	}
+	if c.StatsRateLimit == 0 {
+		c.StatsRateLimit = defaultStatsRateLimit
+	}
+	if c.StatsRateBurst == 0 {
+		c.StatsRateBurst = defaultStatsRateBurst
 	}
 	if c.Now == nil {
 		c.Now = time.Now

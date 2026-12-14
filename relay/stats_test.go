@@ -2,8 +2,10 @@ package relay
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -233,5 +235,147 @@ func TestServerStatsHooks(t *testing.T) {
 	snap2 := srv2.Stats().AdminSnapshot(srv2.Hub().RoomCount())
 	if snap2.QuotaExceeded != 1 {
 		t.Fatalf("QuotaExceeded = %d, want 1", snap2.QuotaExceeded)
+	}
+}
+
+func TestPublicStatsEndpoint(t *testing.T) {
+	var mu sync.Mutex
+	now := time.Unix(1700000000, 0).UTC()
+	nowFn := func() time.Time {
+		mu.Lock()
+		defer mu.Unlock()
+		return now
+	}
+	advance := func(d time.Duration) {
+		mu.Lock()
+		now = now.Add(d)
+		mu.Unlock()
+	}
+
+	cfg := DefaultConfig()
+	cfg.Now = nowFn
+	cfg.StatsRateLimit = 60
+	cfg.StatsRateBurst = 5
+	srv, baseURL := newTestServer(t, cfg)
+	keys := newDerivedPair(t)
+
+	host := mustDialPeer(t, baseURL, keys.RoomID, RoleHost, keys.HostAuth, "", nil)
+	_ = readJSON(t, host)
+	client := mustDialPeer(t, baseURL, keys.RoomID, RoleClient, keys.ClientAuth, "", nil)
+	_ = readJSON(t, host)
+	_ = readJSON(t, client)
+
+	frame, _ := json.Marshal(map[string]any{"type": e2e.EnvelopeType, "v": 1, "n": "aa", "c": "bb"})
+	if err := client.WriteMessage(websocket.TextMessage, frame); err != nil {
+		t.Fatal(err)
+	}
+	_ = readJSON(t, host)
+
+	// 1. CORS preflight OPTIONS.
+	req, _ := http.NewRequest(http.MethodOptions, baseURL+"/stats", nil)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("OPTIONS /stats = %d, want 204", resp.StatusCode)
+	}
+	if resp.Header.Get("Access-Control-Allow-Origin") != "*" {
+		t.Fatalf("missing CORS header on OPTIONS")
+	}
+
+	// 2. GET /stats returns coarse data with CORS and no sensitive fields.
+	resp, err = http.Get(baseURL + "/stats")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawBody, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /stats = %d, want 200", resp.StatusCode)
+	}
+	if resp.Header.Get("Access-Control-Allow-Origin") != "*" {
+		t.Fatalf("missing CORS header on GET")
+	}
+	bodyStr := string(rawBody)
+	for _, forbidden := range []string{keys.RoomID, "127.0.0.1", "bytes", "rate_limited", "quota_exceeded", "message_too_large", "auth_failures"} {
+		if strings.Contains(bodyStr, forbidden) {
+			t.Fatalf("/stats body leaked forbidden token %q: %s", forbidden, bodyStr)
+		}
+	}
+	var pub PublicStats
+	if err := json.Unmarshal(rawBody, &pub); err != nil {
+		t.Fatalf("unmarshal /stats: %v", err)
+	}
+	if pub.OnlineRooms != 1 || pub.Messages24h != 1 || len(pub.Active) != 1 || pub.Active[0] != 1 {
+		t.Fatalf("unexpected /stats payload: %+v", pub)
+	}
+
+	// 3. Within 1s cache TTL, new message does not immediately appear.
+	srv.Stats().RecordForward(keys.RoomID, 50)
+	resp, err = http.Get(baseURL + "/stats")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawBody, _ = io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	var cached PublicStats
+	_ = json.Unmarshal(rawBody, &cached)
+	if cached.Messages24h != 1 {
+		t.Fatalf("expected cached Messages24h=1, got %d", cached.Messages24h)
+	}
+
+	// 4. After 1s cache TTL expires, new message appears.
+	advance(1100 * time.Millisecond)
+	resp, err = http.Get(baseURL + "/stats")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawBody, _ = io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	var fresh PublicStats
+	_ = json.Unmarshal(rawBody, &fresh)
+	if fresh.Messages24h != 2 {
+		t.Fatalf("expected refreshed Messages24h=2, got %d", fresh.Messages24h)
+	}
+}
+
+func TestPublicStatsDisabledAndRateLimited(t *testing.T) {
+	// Disabled returns 404.
+	cfg := DefaultConfig()
+	cfg.PublicStats = false
+	_, baseURL := newTestServer(t, cfg)
+	resp, err := http.Get(baseURL + "/stats")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("disabled /stats = %d, want 404", resp.StatusCode)
+	}
+
+	// Rate limited returns 429 after burst.
+	cfg2 := DefaultConfig()
+	cfg2.StatsRateLimit = 60
+	cfg2.StatsRateBurst = 2
+	_, baseURL2 := newTestServer(t, cfg2)
+	for i := 0; i < 2; i++ {
+		r, err := http.Get(baseURL2 + "/stats")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = r.Body.Close()
+		if r.StatusCode != http.StatusOK {
+			t.Fatalf("req %d = %d, want 200", i, r.StatusCode)
+		}
+	}
+	r, err := http.Get(baseURL2 + "/stats")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = r.Body.Close()
+	if r.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("burst+1 /stats = %d, want 429", r.StatusCode)
 	}
 }

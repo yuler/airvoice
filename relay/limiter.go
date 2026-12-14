@@ -12,8 +12,10 @@ var (
 )
 
 const (
-	bucketIdleTTL     = 2 * time.Hour
-	maxTrackedAuthIPs = 2048
+	bucketIdleTTL      = 2 * time.Hour
+	maxTrackedAuthIPs  = 2048
+	maxTrackedStatsIPs = 2048
+	statsBucketIdleTTL = 10 * time.Minute
 )
 
 type tokenBucket struct {
@@ -35,19 +37,26 @@ type Limiter struct {
 	dailyLimit     int
 	authFailLimit  int
 	authFailWindow time.Duration
+	statsRateSec   float64
+	statsBurst     float64
 	now            func() time.Time
 
-	buckets   map[string]*tokenBucket
-	dayNum    int64
-	roomDaily map[string]int
-	ipDaily   map[string]int
-	authFails map[string]authFailEntry
+	buckets      map[string]*tokenBucket
+	statsBuckets map[string]*tokenBucket
+	dayNum       int64
+	roomDaily    map[string]int
+	ipDaily      map[string]int
+	authFails    map[string]authFailEntry
 }
 
 func newLimiter(cfg Config) *Limiter {
 	var ratePerSec float64
 	if cfg.RatePerMinute > 0 {
 		ratePerSec = float64(cfg.RatePerMinute) / 60.0
+	}
+	var statsRateSec float64
+	if cfg.StatsRateLimit > 0 {
+		statsRateSec = float64(cfg.StatsRateLimit) / 60.0
 	}
 	now := cfg.Now()
 	return &Limiter{
@@ -56,8 +65,11 @@ func newLimiter(cfg Config) *Limiter {
 		dailyLimit:     cfg.DailyMessageLimit,
 		authFailLimit:  cfg.AuthFailLimit,
 		authFailWindow: cfg.AuthFailWindow,
+		statsRateSec:   statsRateSec,
+		statsBurst:     float64(cfg.StatsRateBurst),
 		now:            cfg.Now,
 		buckets:        make(map[string]*tokenBucket),
+		statsBuckets:   make(map[string]*tokenBucket),
 		dayNum:         utcDayNumber(now),
 		roomDaily:      make(map[string]int),
 		ipDaily:        make(map[string]int),
@@ -195,6 +207,39 @@ func (l *Limiter) RecordAuthFailure(ip string) {
 	l.authFails[ip] = entry
 }
 
+// AllowStatsRequest checks and consumes one rate-limit token for ip on GET /stats.
+func (l *Limiter) AllowStatsRequest(ip string) bool {
+	if l.statsRateSec <= 0 || ip == "" {
+		return true
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	now := l.now()
+	b, ok := l.statsBuckets[ip]
+	if !ok {
+		if len(l.statsBuckets) >= maxTrackedStatsIPs {
+			l.sweepStatsLocked(now)
+		}
+		b = &tokenBucket{tokens: l.statsBurst, lastRefill: now}
+		l.statsBuckets[ip] = b
+	} else {
+		elapsed := now.Sub(b.lastRefill).Seconds()
+		if elapsed > 0 {
+			b.tokens += elapsed * l.statsRateSec
+			if b.tokens > l.statsBurst {
+				b.tokens = l.statsBurst
+			}
+			b.lastRefill = now
+		}
+	}
+	if b.tokens < 1.0 {
+		return false
+	}
+	b.tokens -= 1.0
+	return true
+}
+
 // Sweep removes expired daily maps, stale token buckets, and expired auth fail entries.
 func (l *Limiter) Sweep() {
 	l.mu.Lock()
@@ -207,7 +252,30 @@ func (l *Limiter) Sweep() {
 			delete(l.buckets, id)
 		}
 	}
+	l.sweepStatsLocked(now)
 	l.sweepAuthFailsLocked(now)
+}
+
+func (l *Limiter) sweepStatsLocked(now time.Time) {
+	for ip, b := range l.statsBuckets {
+		if now.Sub(b.lastRefill) >= statsBucketIdleTTL {
+			delete(l.statsBuckets, ip)
+		}
+	}
+	if len(l.statsBuckets) < maxTrackedStatsIPs {
+		return
+	}
+	var oldestIP string
+	var oldestTime time.Time
+	for ip, b := range l.statsBuckets {
+		if oldestIP == "" || b.lastRefill.Before(oldestTime) {
+			oldestIP = ip
+			oldestTime = b.lastRefill
+		}
+	}
+	if oldestIP != "" {
+		delete(l.statsBuckets, oldestIP)
+	}
 }
 
 func (l *Limiter) sweepAuthFailsLocked(now time.Time) {

@@ -28,6 +28,8 @@ const (
 	// relay can return a structured message_too_large error without disconnecting,
 	// while still aborting abusive multi-megabyte frames early.
 	hardReadSlack = 64 * 1024
+
+	publicStatsCacheTTL = time.Second
 )
 
 // Server is the zero-knowledge Airvoice WebSocket relay HTTP server.
@@ -39,6 +41,10 @@ type Server struct {
 	upgrader   websocket.Upgrader
 	mux        *http.ServeMux
 	httpServer *http.Server
+
+	statsCacheMu   sync.Mutex
+	statsCacheBody []byte
+	statsCacheAt   time.Time
 
 	mu        sync.Mutex
 	stopEvict chan struct{}
@@ -69,6 +75,7 @@ func NewServer(cfg Config) (*Server, error) {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", s.handleHealth)
+	mux.HandleFunc("/stats", s.handlePublicStats)
 	mux.HandleFunc("/ws", s.handleWS)
 	s.mux = mux
 
@@ -151,6 +158,58 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		_, _ = w.Write([]byte("ok"))
 	}
+}
+
+func (s *Server) handlePublicStats(w http.ResponseWriter, r *http.Request) {
+	if !s.cfg.PublicStats {
+		http.NotFound(w, r)
+		return
+	}
+
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	ip := extractClientIP(r, s.cfg.TrustProxy)
+	if !s.limiter.AllowStatsRequest(ip) {
+		http.Error(w, "Too Many Requests", http.StatusTooManyRequests)
+		return
+	}
+
+	body := s.cachedPublicStatsJSON()
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=1")
+	w.WriteHeader(http.StatusOK)
+	if r.Method == http.MethodGet {
+		_, _ = w.Write(body)
+	}
+}
+
+func (s *Server) cachedPublicStatsJSON() []byte {
+	now := s.cfg.Now()
+	s.statsCacheMu.Lock()
+	defer s.statsCacheMu.Unlock()
+
+	if len(s.statsCacheBody) > 0 && now.Sub(s.statsCacheAt) < publicStatsCacheTTL {
+		return s.statsCacheBody
+	}
+	snap := s.stats.PublicSnapshot(s.hub.RoomCount())
+	body, err := json.Marshal(snap)
+	if err != nil {
+		return []byte(`{}`)
+	}
+	s.statsCacheBody = body
+	s.statsCacheAt = now
+	return body
 }
 
 func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
