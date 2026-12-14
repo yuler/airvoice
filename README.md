@@ -105,6 +105,8 @@ docker compose up -d
 
 Or run a prebuilt `airvoice-relay-linux-{amd64,arm64}` binary from [GitHub Releases](https://github.com/yuler/airvoice/releases/latest). See the [Relay Mode guide](https://airvoice.yuler.cc/docs/relay-mode/) for full environment variable and auth configuration.
 
+- **Traffic observability (in-memory, zero-knowledge)**: `GET /stats` exposes coarse anonymous counters (`AIRVOICE_RELAY_PUBLIC_STATS=false` to disable); set `AIRVOICE_RELAY_ADMIN_TOKEN` to enable the built-in `/admin` dashboard and `/admin/stats` JSON endpoint.
+
 ## Development
 
 This project uses [mise](https://mise.jdx.dev/) to pin **Go**, **Swift**, and **gum**, and to run common dev tasks.
