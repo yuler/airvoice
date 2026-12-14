@@ -25,7 +25,56 @@ export function heroMessages(t: Translator) {
     pcAlsoNeeded: t('hero.pcAlsoNeeded'),
     points: [t('hero.point.local'), t('hero.point.noAccount'), t('hero.point.noCloud')],
     watch: t('hero.watch'),
+    videoTitle: t('hero.videoTitle'),
+    videoLoading: t('hero.videoLoading'),
     closeVideo: t('hero.closeVideo'),
+    demo: {
+      log: {
+        title: t('hero.demo.title'),
+        caption: t('hero.demo.caption'),
+        play: t('hero.demo.play'),
+        pause: t('hero.demo.pause'),
+        replay: t('hero.demo.replay'),
+        progress: t('hero.demo.progress'),
+        steps: {
+          openMac: t('hero.demo.step.openMac'),
+          scanQr: t('hero.demo.step.scanQr'),
+          paired: t('hero.demo.step.paired'),
+          dictate: t('hero.demo.step.dictate'),
+          paste: t('hero.demo.step.paste'),
+        },
+        values: {
+          qrReady: t('hero.demo.val.qrReady'),
+          scanning: t('hero.demo.val.scanning'),
+          lan: t('hero.demo.val.lan'),
+          voice: t('hero.demo.val.voice'),
+          pasted: t('hero.demo.val.pasted'),
+        },
+      },
+      scene: {
+        mac: {
+          waiting: t('hero.demo.mac.waiting'),
+          connected: t('hero.demo.mac.connected'),
+          relay: t('hero.demo.mac.relay'),
+          pairTitle: t('hero.demo.mac.pairTitle'),
+          pairSubtitle: t('hero.demo.mac.pairSubtitle'),
+          deviceName: t('hero.demo.mac.deviceName'),
+          activityTitle: t('hero.demo.mac.activityTitle'),
+          activityEmpty: t('hero.demo.mac.activityEmpty'),
+          notesTitle: t('hero.demo.mac.notesTitle'),
+          sampleText: t('hero.demo.sampleText'),
+        },
+        phone: {
+          scanTitle: t('hero.demo.phone.scanTitle'),
+          scanHint: t('hero.demo.phone.scanHint'),
+          connectedMac: t('hero.demo.phone.connectedMac'),
+          placeholder: t('hero.demo.phone.placeholder'),
+          send: t('hero.demo.phone.send'),
+          sent: t('hero.demo.phone.sent'),
+          sampleText: t('hero.demo.sampleText'),
+        },
+      },
+    },
   };
 }
 

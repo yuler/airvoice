@@ -1,0 +1,709 @@
+/* 1:1 macOS Desktop Window, macOS Notes Window, LAN Bridge & iOS iPhone Mock */
+
+.av-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10.6;
+  min-height: 260px;
+  overflow: hidden;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.av-camera {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+
+.av-devices-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 8px;
+}
+
+.av-mac-column {
+  position: relative;
+  width: 214px;
+  flex-shrink: 0;
+}
+
+/* 1:1 macOS Airvoice Desktop Window */
+.av-mac-win {
+  width: 214px;
+  border-radius: 12px;
+  border: 1px solid var(--border-default);
+  background: var(--background-primary);
+  box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.2);
+  overflow: hidden;
+  color: var(--primary-text);
+  will-change: transform, opacity;
+}
+
+[data-mode="dark"] .av-mac-win {
+  box-shadow: 0 18px 44px -14px rgba(0, 0, 0, 0.65);
+}
+
+.av-mac-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  padding: 0 9px;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.av-mac-lights {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.av-mac-lights i {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+}
+
+.av-light-r { background: #ff5f57; }
+.av-light-y { background: #febc2e; }
+.av-light-g { background: #28c840; }
+
+.av-mac-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--primary-text);
+}
+
+.av-mac-app-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  background: var(--primary-text);
+  color: var(--background-primary);
+}
+
+.av-mac-gear {
+  font-size: 11px;
+  color: var(--secondary-text);
+}
+
+.av-mac-status-card {
+  margin: 8px 10px 0;
+  padding: 6px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--border-default);
+  background: var(--background-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.av-mac-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.av-mac-status-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.av-mac-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  transition: background-color 0.25s ease;
+}
+
+.av-mac-status-text {
+  font-size: 9px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.av-mac-pills {
+  display: inline-flex;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.av-mac-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 8px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  border: 1px solid var(--border-default);
+  color: var(--secondary-text);
+}
+
+.av-mac-divider {
+  height: 1px;
+  background: var(--border-default);
+}
+
+.av-mac-relay-label {
+  font-size: 9px;
+  color: var(--secondary-text);
+}
+
+.av-mac-switch {
+  width: 20px;
+  height: 11px;
+  border-radius: 9999px;
+  background: var(--border-default);
+  padding: 1.5px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.av-mac-switch-knob {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--background-primary);
+}
+
+.av-mac-body {
+  padding: 10px;
+  min-height: 162px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.av-mac-pair {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  text-align: center;
+}
+
+.av-mac-pair-title {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.av-mac-pair-sub {
+  font-size: 8.5px;
+  color: var(--secondary-text);
+  margin-top: 2px;
+}
+
+.av-mac-qr-box {
+  width: 92px;
+  height: 92px;
+  padding: 7px;
+  border-radius: 9px;
+  background: #ffffff;
+  border: 1px solid var(--border-default);
+}
+
+.av-mac-meta {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 8.5px;
+  color: var(--secondary-text);
+}
+
+.av-mac-connected-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.av-mac-device-card {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-default);
+  background: var(--background-secondary);
+}
+
+.av-mac-device-name {
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.av-mac-device-badge {
+  margin-left: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 8px;
+  padding: 1px 5px;
+  border-radius: 9999px;
+  background: rgba(0, 172, 58, 0.14);
+  color: #00ac3a;
+  font-weight: 700;
+}
+
+.av-mac-activity-card {
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-default);
+  background: var(--background-secondary);
+  min-height: 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.av-mac-activity-head {
+  font-size: 8.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted-text);
+}
+
+.av-mac-activity-empty {
+  font-size: 9px;
+  color: var(--muted-text);
+  margin: auto 0;
+  text-align: center;
+}
+
+.av-mac-activity-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  background: var(--background-primary);
+  border: 1px solid var(--border-default);
+}
+
+.av-mac-activity-time {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 7.5px;
+  color: var(--muted-text);
+}
+
+.av-mac-activity-text {
+  font-size: 9px;
+  line-height: 1.35;
+  color: var(--primary-text);
+}
+
+.av-mac-footer {
+  padding: 5px 10px 6px;
+  border-top: 1px solid var(--border-default);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 8px;
+  color: var(--muted-text);
+}
+
+/* Minimal macOS target Notes window overlaid in Act 5 */
+.av-notes-win {
+  position: absolute;
+  left: -12px;
+  right: -14px;
+  bottom: 14px;
+  border-radius: 11px;
+  border: 1px solid var(--border-default);
+  background: var(--background-primary);
+  box-shadow: 0 18px 36px -10px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+  z-index: 4;
+}
+
+[data-mode="dark"] .av-notes-win {
+  box-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.75);
+}
+
+.av-notes-titlebar {
+  height: 24px;
+  background: var(--background-secondary);
+}
+
+.av-notes-title {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--secondary-text);
+}
+
+.av-notes-body {
+  padding: 10px 12px 13px;
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  text-align: left;
+}
+
+.av-notes-line-muted {
+  width: 48%;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--border-default);
+}
+
+.av-notes-text {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--primary-text);
+  font-weight: 500;
+}
+
+.av-notes-pasted {
+  border-radius: 3px;
+  padding: 1px 2px;
+}
+
+.av-notes-cursor {
+  display: inline-block;
+  width: 1.5px;
+  height: 12px;
+  margin-left: 1px;
+  vertical-align: -2px;
+  background: var(--accent-blue);
+  animation: av-blink 1s step-end infinite;
+}
+
+@keyframes av-blink {
+  50% { opacity: 0; }
+}
+
+/* LAN bridge pulse between iPhone and Mac */
+.av-bridge {
+  position: relative;
+  width: 34px;
+  height: 2px;
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.av-bridge[data-active="true"] {
+  opacity: 1;
+}
+
+.av-bridge-line {
+  display: block;
+  width: 100%;
+  height: 2px;
+  border-radius: 9999px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--accent-blue) 0 4px,
+    transparent 4px 8px
+  );
+  opacity: 0.45;
+}
+
+.av-bridge-packet {
+  position: absolute;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--accent-blue);
+  box-shadow: 0 0 0 4px rgba(0, 110, 254, 0.22);
+}
+
+/* 1:1 iOS iPhone Mock */
+.av-iphone {
+  width: 132px;
+  flex-shrink: 0;
+  z-index: 3;
+  will-change: transform, opacity;
+}
+
+.av-iphone-frame {
+  padding: 5px;
+  border-radius: 24px;
+  background: #171717;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 22px 42px -14px rgba(0, 0, 0, 0.35);
+}
+
+.av-iphone-screen {
+  position: relative;
+  aspect-ratio: 9 / 19.2;
+  border-radius: 19px;
+  overflow: hidden;
+  background: var(--background-primary);
+  color: var(--primary-text);
+  display: flex;
+  flex-direction: column;
+}
+
+.av-ios-statusbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 9px 3px;
+  font-size: 7.5px;
+  font-weight: 700;
+  z-index: 2;
+}
+
+.av-ios-island {
+  width: 34px;
+  height: 10px;
+  border-radius: 9999px;
+  background: #000000;
+}
+
+.av-ios-battery {
+  width: 13px;
+  height: 6px;
+  border-radius: 2px;
+  border: 1px solid currentColor;
+  opacity: 0.7;
+}
+
+/* iOS QRScannerView */
+.av-ios-scanner {
+  flex: 1;
+  background: #0a0b10;
+  color: #ededed;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px;
+}
+
+.av-ios-scan-title {
+  font-size: 9px;
+  font-weight: 600;
+  color: #ededed;
+}
+
+.av-ios-reticle {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.av-corner {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  border-color: var(--accent-blue);
+  border-style: solid;
+  border-width: 0;
+  transition: border-color 0.2s ease;
+}
+
+.av-ios-reticle[data-locked="true"] .av-corner {
+  border-color: #00ac3a;
+}
+
+.av-c-tl { top: 0; left: 0; border-top-width: 2.5px; border-left-width: 2.5px; border-top-left-radius: 6px; }
+.av-c-tr { top: 0; right: 0; border-top-width: 2.5px; border-right-width: 2.5px; border-top-right-radius: 6px; }
+.av-c-bl { bottom: 0; left: 0; border-bottom-width: 2.5px; border-left-width: 2.5px; border-bottom-left-radius: 6px; }
+.av-c-br { bottom: 0; right: 0; border-bottom-width: 2.5px; border-right-width: 2.5px; border-bottom-right-radius: 6px; }
+
+.av-scan-beam {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 2px;
+  border-radius: 9999px;
+  background: var(--accent-blue);
+  box-shadow: 0 0 8px var(--accent-blue);
+}
+
+.av-scan-check {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: #00ac3a;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.av-ios-scan-hint {
+  font-size: 7.5px;
+  color: #a0a0a0;
+  text-align: center;
+}
+
+/* iOS HomeView */
+.av-ios-home {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 5px 8px 10px;
+}
+
+.av-ios-appbar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px 7px;
+  border-radius: 8px;
+  border: 1px solid var(--border-default);
+  background: var(--background-secondary);
+}
+
+.av-ios-appbar-text {
+  font-size: 8px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.av-ios-editor {
+  flex: 1;
+  padding: 7px;
+  border-radius: 10px;
+  border: 1px solid var(--border-default);
+  background: var(--background-secondary);
+  text-align: left;
+  font-size: 8.5px;
+  line-height: 1.4;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.av-ios-editor[data-focused="true"] {
+  border-color: var(--accent-blue);
+  box-shadow: 0 0 0 1.5px rgba(0, 110, 254, 0.25);
+}
+
+.av-ios-editor-placeholder {
+  color: var(--muted-text);
+}
+
+.av-ios-caret {
+  display: inline-block;
+  width: 1.5px;
+  height: 9px;
+  margin-left: 1px;
+  vertical-align: -1px;
+  background: var(--accent-blue);
+}
+
+.av-ios-voice-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 16px;
+  opacity: 0.35;
+  transition: opacity 0.2s ease;
+}
+
+.av-ios-voice-row[data-active="true"] {
+  opacity: 1;
+}
+
+.av-ios-mic-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--accent-blue);
+}
+
+.av-ios-waves {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 14px;
+}
+
+.av-ios-waves i {
+  display: block;
+  width: 2.5px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--accent-blue);
+}
+
+.av-ios-send-btn {
+  height: 24px;
+  border-radius: 9999px;
+  background: var(--accent-blue);
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+
+.av-ios-send-btn[data-pressed="true"] {
+  transform: scale(0.94);
+  opacity: 0.85;
+}
+
+.av-ios-shortcuts {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.av-ios-shortcuts span {
+  flex: 1;
+  height: 16px;
+  border-radius: 5px;
+  border: 1px solid var(--border-default);
+  background: var(--background-secondary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 7.5px;
+  color: var(--secondary-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.av-ios-home-indicator {
+  width: 42px;
+  height: 3px;
+  border-radius: 9999px;
+  background: var(--muted-text);
+  opacity: 0.4;
+  margin: 0 auto 4px;
+}
+
+@media (max-width: 560px) {
+  .av-devices-row {
+    transform: scale(0.76);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .av-notes-cursor {
+    animation: none;
+  }
+}
