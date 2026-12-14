@@ -72,7 +72,7 @@ export const ja: UiDict = {
   'howItWorks.diagram.lan': 'LAN 直結',
   'howItWorks.diagram.lanDesc': '外部を経由しない',
   'howItWorks.diagram.relay': 'リレー',
-  'howItWorks.diagram.relayDesc': '公式 または セルフホスト',
+  'howItWorks.diagram.relayDesc': 'セルフホスト優先 / 公式デモ',
   'howItWorks.diagram.e2e': 'エンドツーエンド暗号化',
   'howItWorks.diagram.sampleText': 'こんにちは',
   'howItWorks.diagram.ariaLabel': 'Airvoice の仕組みの図',

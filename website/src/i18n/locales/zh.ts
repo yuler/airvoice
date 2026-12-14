@@ -70,7 +70,7 @@ export const zh = {
   'howItWorks.diagram.lan': '局域网直连',
   'howItWorks.diagram.lanDesc': '不经过外网',
   'howItWorks.diagram.relay': '中继',
-  'howItWorks.diagram.relayDesc': '官方中继 或 自建',
+  'howItWorks.diagram.relayDesc': '自建优先 / 官方演示',
   'howItWorks.diagram.e2e': '端到端加密',
   'howItWorks.diagram.sampleText': '你好，世界',
   'howItWorks.diagram.ariaLabel': 'Airvoice 工作原理示意图',

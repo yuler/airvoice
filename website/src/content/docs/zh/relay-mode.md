@@ -1,6 +1,6 @@
 ---
 title: 中继模式
-description: 跨局域网端到端加密（E2E）中继连接、官方免费中继与一键自建指南。
+description: 跨局域网端到端加密（E2E）中继连接、官方演示中继与一键自建指南。
 order: 3
 ---
 
@@ -8,15 +8,17 @@ Airvoice 默认使用 **仅局域网（LAN）** 连接，不产生任何外网�
 
 开启中继后，电脑端会同时保持本地局域网服务与中继连接（**双模并行**）。手机端始终优先尝试局域网直连（约 1.5–2 秒超时），不通时自动无缝回退到加密中继；回到同一 Wi-Fi 后，会在空闲时后台探测并自动切回局域网。
 
+**推荐自建中继。** 官方公共中继（`relay-airvoice.yuler.cc`）只为演示和临时方便提供，**不保证可用性或稳定性**；日常或对可靠性有要求时，请使用下文的一键自建。
+
 ## CLI 使用方式
 
 直接运行 `airvoice` 始终只启动局域网模式。需要跨网连接时，显式传入 `--relay` 或 `--relay-url`：
 
 ```bash
-# 局域网 + 官方免费中继 (wss://relay-airvoice.yuler.cc/ws)
+# 局域网 + 官方演示中继 (wss://relay-airvoice.yuler.cc/ws) — 仅试用
 airvoice --relay
 
-# 局域网 + 自建中继（可选认证密钥）
+# 局域网 + 自建中继（推荐，可选认证密钥）
 airvoice --relay-url wss://relay.example.com/ws --relay-auth-key <secret>
 ```
 
@@ -26,11 +28,11 @@ airvoice --relay-url wss://relay.example.com/ws --relay-auth-key <secret>
 
 在桌面端 **设置** 面板中，局域网端口始终可用，中继提供三态选项：
 
-| 模式     | 说明                                                                   |
-| :------- | :--------------------------------------------------------------------- |
-| 关闭     | 默认选项。仅局域网，零外网通信。                                       |
-| 官方中继 | 零配置连接 `wss://relay-airvoice.yuler.cc/ws`，与局域网同时工作。      |
-| 自建中继 | 填写自定义中继 `wss://` 地址与可选认证密钥，并提供一键复制自建命令。   |
+| 模式     | 说明                                                                            |
+| :------- | :------------------------------------------------------------------------------ |
+| 关闭     | 默认选项。仅局域网，零外网通信。                                                |
+| 官方中继 | 连接演示中继 `wss://relay-airvoice.yuler.cc/ws`（临时方便，不保证可靠性）。     |
+| 自建中继 | **推荐。** 填写自定义中继 `wss://` 地址与可选认证密钥，并提供一键复制自建命令。 |
 
 主窗口状态栏会实时显示当前通道（`LAN` 或 `Relay · E2E`），并支持点击快捷跳转中继设置；二维码卡片会同步提供「复制配对链接」按钮。
 
@@ -43,22 +45,22 @@ airvoice --relay-url wss://relay.example.com/ws --relay-auth-key <secret>
 - **随时轮换凭证**：运行 `airvoice token refresh` 或点击桌面端刷新按钮，会同时轮换局域网 `token` 与 `relayKey` 并立即断开旧连接。
 - **自定义域名确认**：连接官方中继 `relay-airvoice.yuler.cc` 直接生效；首次连接自定义自建中继域名时，手机端会弹出一次性域名确认提示。
 
-## 官方免费中继配额
+## 官方演示中继（不保证可靠性）
 
-官方免费中继地址为 `wss://relay-airvoice.yuler.cc/ws`，无需账号，所有限额仅在内存中统计：
+官方地址 `wss://relay-airvoice.yuler.cc/ws` 面向试用与演示，免费、无需账号，**不承诺 SLA / 持续可用**。限额仅在内存中统计：
 
-| 限制项         | 官方默认值        |
-| :------------- | :---------------- |
-| 单帧最大长度   | 16 KiB            |
-| 发送速率限制   | 30 条/分钟（突发 10） |
+| 限制项         | 官方默认值               |
+| :------------- | :----------------------- |
+| 单帧最大长度   | 16 KiB                   |
+| 发送速率限制   | 30 条/分钟（突发 10）    |
 | 每日消息上限   | 1,000 条/天（按房间与 IP） |
-| 单 IP 房间数   | 5 个              |
-| 单端等待超时   | 15 分钟           |
-| 会话空闲超时   | 2 小时            |
+| 单 IP 房间数   | 5 个                     |
+| 单端等待超时   | 15 分钟                  |
+| 会话空闲超时   | 2 小时                   |
 
-## 一键自建中继
+## 一键自建中继（推荐）
 
-如果需要更高的配额或私有部署，可以使用仓库中的 `deploy/relay/` 模板通过 Docker Compose 一键部署：
+需要稳定跨网或更高配额时，请使用仓库中的 `deploy/relay/` 模板通过 Docker Compose 一键部署：
 
 ```bash
 git clone https://github.com/yuler/airvoice.git && cd airvoice/deploy/relay
@@ -85,3 +87,5 @@ docker compose --profile caddy up -d
 | `AIRVOICE_RELAY_RATE_PER_MINUTE`     | `30`     | 每分钟速率限制（`0` 表示关闭）             |
 | `AIRVOICE_RELAY_DAILY_MESSAGE_LIMIT` | `1000`   | 每日消息上限（`0` 表示关闭）               |
 | `AIRVOICE_RELAY_TRUST_PROXY`         | `false`  | 位于 Caddy / Nginx 反代后请设为 `true`     |
+| `AIRVOICE_RELAY_PUBLIC_STATS`        | `true`   | 是否暴露公开 `GET /stats`                  |
+| `AIRVOICE_RELAY_ADMIN_TOKEN`         | 空       | 设置后启用 `/admin` 与 `/admin/stats`      |

@@ -193,7 +193,7 @@ function termsDoc(lang: Locale): LegalDocument {
       metaTitle: '使用条款 — Airvoice',
       metaDescription: 'Airvoice 使用条款与开源许可说明。',
       title: '使用条款',
-      updatedAt: '最后更新：2026 年 12 月 2 日',
+      updatedAt: '最后更新：2026 年 12 月 15 日',
       intro: '使用 Airvoice 移动客户端、桌面端、命令行工具或官方中继服务，即表示你同意以下条款。',
       sections: [
         {
@@ -211,7 +211,7 @@ function termsDoc(lang: Locale): LegalDocument {
         {
           heading: '3. 公共中继合理使用',
           paragraphs: [
-            '官方提供的公共中继服务（relay-airvoice.yuler.cc）面向个人日常跨网输入场景免费开放，并设有合理的速率与每日配额限制。请勿滥用或将其用于自动化批量传输；如有高并发或长期稳定需求，建议自行部署中继服务。',
+            '官方公共中继（relay-airvoice.yuler.cc）仅为演示与临时方便提供，免费开放并设有速率与每日配额限制，但不保证可用性或稳定性。请勿滥用或将其用于自动化批量传输；日常或对可靠性有要求时，请自行部署中继服务。',
           ],
         },
         {
@@ -236,7 +236,7 @@ function termsDoc(lang: Locale): LegalDocument {
       metaTitle: '利用規約 — Airvoice',
       metaDescription: 'Airvoice の利用規約およびライセンスについて。',
       title: '利用規約',
-      updatedAt: '最終更新日：2026年12月2日',
+      updatedAt: '最終更新日：2026年12月15日',
       intro: 'Airvoice のモバイルアプリ、デスクトップアプリ、CLI、または公式リレーを利用することで、以下の規約に同意したものとみなされます。',
       sections: [
         {
@@ -254,7 +254,7 @@ function termsDoc(lang: Locale): LegalDocument {
         {
           heading: '3. 公開リレーの適正利用',
           paragraphs: [
-            '公式リレー（relay-airvoice.yuler.cc）は個人の日常利用向けに無料提供されており、レート制限および日次上限が設けられています。過度な負荷をかける利用は避け、必要に応じてセルフホストをご利用ください。',
+            '公式の公開リレー（relay-airvoice.yuler.cc）はデモおよび一時的な便宜のために無料提供されており、レート制限と日次上限がありますが、可用性・安定性は保証されません。過度な負荷をかける利用は避け、日常利用や信頼性を重視する場合はセルフホストしてください。',
           ],
         },
         {
@@ -278,7 +278,7 @@ function termsDoc(lang: Locale): LegalDocument {
     metaTitle: 'Terms of Use — Airvoice',
     metaDescription: 'Terms of Use for Airvoice apps and optional relay service.',
     title: 'Terms of Use',
-    updatedAt: 'Last updated: December 2, 2026',
+    updatedAt: 'Last updated: December 15, 2026',
     intro: 'By using the Airvoice mobile app, desktop app, CLI, or optional relay service, you agree to these terms.',
     sections: [
       {
@@ -296,7 +296,7 @@ function termsDoc(lang: Locale): LegalDocument {
       {
         heading: '3. Fair Use of Public Relay',
         paragraphs: [
-          'The optional public relay (relay-airvoice.yuler.cc) is provided free of charge for personal dictation and text input, subject to rate and daily quota limits. Do not abuse the service or use it for automated bulk traffic; self-hosting is supported for heavy workloads.',
+          'The optional public relay (relay-airvoice.yuler.cc) is provided free of charge for demos and temporary convenience, with rate and daily quota limits. Availability and reliability are not guaranteed. Do not abuse it for automated bulk traffic; self-host for daily or reliability-sensitive use.',
         ],
       },
       {

@@ -72,7 +72,7 @@ export const en: UiDict = {
   'howItWorks.diagram.lan': 'LAN direct',
   'howItWorks.diagram.lanDesc': 'Stays on your network',
   'howItWorks.diagram.relay': 'Relay',
-  'howItWorks.diagram.relayDesc': 'Official or self-hosted',
+  'howItWorks.diagram.relayDesc': 'Self-host first / official demo',
   'howItWorks.diagram.e2e': 'End-to-end encrypted',
   'howItWorks.diagram.sampleText': 'Hello, world',
   'howItWorks.diagram.ariaLabel': 'Airvoice how it works diagram',

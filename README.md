@@ -66,10 +66,10 @@ LAN mode is the default and makes **zero outbound internet requests**. When your
 ### CLI
 
 ```bash
-# LAN + Official free relay (wss://relay-airvoice.yuler.cc/ws)
+# LAN + Official demo relay (tryouts only; prefer self-hosting)
 airvoice --relay
 
-# LAN + Custom self-hosted relay
+# LAN + Custom self-hosted relay (recommended)
 airvoice --relay-url wss://relay.example.com/ws --relay-auth-key <secret>
 ```
 
@@ -82,17 +82,17 @@ In Desktop **Settings**, choose between three Relay states:
 | Mode       | Behavior                                                                        |
 | :--------- | :------------------------------------------------------------------------------ |
 | `Off`      | LAN-only (default). Zero outbound internet traffic.                             |
-| `Official` | Zero-config connection to `wss://relay-airvoice.yuler.cc/ws` alongside LAN.     |
-| `Custom`   | Connect to your own relay URL with optional Bearer auth key and deploy snippet. |
+| `Official` | Demo relay at `wss://relay-airvoice.yuler.cc/ws` (temporary convenience; no reliability guarantee). |
+| `Custom`   | Recommended: your own relay URL with optional Bearer auth key and deploy snippet. |
 
-### Official Free Relay & E2E Privacy
+### Official Demo Relay & E2E Privacy
 
-- **Endpoint**: `wss://relay-airvoice.yuler.cc/ws` — no accounts required.
+- **Endpoint**: `wss://relay-airvoice.yuler.cc/ws` — demo / temporary convenience only; **no availability or reliability guarantee**. Prefer self-hosting for daily use.
 - **Zero-knowledge E2E**: All messages are encrypted end-to-end with **HKDF-SHA256 + AES-256-GCM** using a 32-byte `relayKey` that never leaves your devices. The relay only forwards opaque ciphertext frames and never sees plaintext text or encryption keys.
 - **Fair-use quotas** (in-memory, zero message logging): 16 KiB max frame, 30 msg/min (burst 10), 1,000 msg/day per room/IP, 5 rooms/IP, 15m orphan / 2h idle timeout.
 - Rotate both `token` and `relayKey` at any time with `airvoice token refresh` (or the Desktop Refresh button).
 
-### Self-Hosting the Relay
+### Self-Hosting the Relay (Recommended)
 
 Deploy your own zero-knowledge relay in one command with Docker Compose (`deploy/relay/`):
 
