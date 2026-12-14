@@ -43,11 +43,7 @@ const liveLabels = liveTrafficMessages(t);
   <Download m={downloadMessages(t)} iosDocsUrl={`${path('/docs/quick-start/')}#ios`} client:load />
   <Features m={featuresMessages(t)} />
   <section id="live" class="border-b border-av-border">
-    <div class="mx-auto max-w-6xl px-4 py-14 md:px-6 md:py-20">
-      <div class="mx-auto max-w-4xl">
-        <LiveTraffic statsUrl={relayStatsUrl} labels={liveLabels} client:visible />
-      </div>
-    </div>
+    <LiveTraffic statsUrl={relayStatsUrl} labels={liveLabels} client:visible />
   </section>
   <Footer m={footerMessages(t)} paths={{
     home: path('/'),

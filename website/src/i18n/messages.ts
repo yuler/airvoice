@@ -166,11 +166,14 @@ export function liveTrafficMessages(t: Translator) {
     title: t('live.title'),
     subtitle: t('live.subtitle'),
     liveBadge: t('live.liveBadge'),
-    demoBadge: t('live.demoBadge'),
     messages24h: t('live.messages24h'),
     conversationsOnline: t('live.conversationsOnline'),
     relayHub: t('live.relayHub'),
-    idleCaption: t('live.idleCaption'),
+    unavailable: t('live.unavailable'),
+    illustration: t('live.illustration'),
+    exchange: t('live.exchange'),
+    history: t('live.history'),
+    minute: t('live.minute'),
   };
 }
 
