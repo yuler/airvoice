@@ -120,6 +120,19 @@ export function footerMessages(t: Translator) {
   };
 }
 
+export function liveTrafficMessages(t: Translator) {
+  return {
+    title: t('live.title'),
+    subtitle: t('live.subtitle'),
+    liveBadge: t('live.liveBadge'),
+    demoBadge: t('live.demoBadge'),
+    messages24h: t('live.messages24h'),
+    conversationsOnline: t('live.conversationsOnline'),
+    relayHub: t('live.relayHub'),
+    idleCaption: t('live.idleCaption'),
+  };
+}
+
 export function docsMessages(t: Translator) {
   return {
     tocTitle: t('docs.toc.title'),
@@ -144,4 +157,5 @@ export type HowItWorksMessages = ReturnType<typeof howItWorksMessages>;
 export type DownloadMessages = ReturnType<typeof downloadMessages>;
 export type FeaturesMessages = ReturnType<typeof featuresMessages>;
 export type FooterMessages = ReturnType<typeof footerMessages>;
+export type LiveTrafficMessages = ReturnType<typeof liveTrafficMessages>;
 export type DocsMessages = ReturnType<typeof docsMessages>;

@@ -119,4 +119,13 @@ export const en: UiDict = {
   'docs.sidebar.development': 'Development',
   'docs.sidebar.architecture': 'Architecture',
   'docs.sidebar.platformDeps': 'Platform Deps',
+
+  'live.title': 'Live Relay Traffic',
+  'live.subtitle': 'End-to-end encrypted 1:1 sessions — zero content, zero identities.',
+  'live.liveBadge': 'Live',
+  'live.demoBadge': 'Demo',
+  'live.messages24h': 'Messages (24h)',
+  'live.conversationsOnline': 'Conversations online',
+  'live.relayHub': 'Relay',
+  'live.idleCaption': 'Waiting for encrypted sessions…',
 };
