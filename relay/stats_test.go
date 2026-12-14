@@ -379,3 +379,98 @@ func TestPublicStatsDisabledAndRateLimited(t *testing.T) {
 		t.Fatalf("burst+1 /stats = %d, want 429", r.StatusCode)
 	}
 }
+
+func TestAdminEndpoints(t *testing.T) {
+	// 1. Unset token -> 404 for both /admin and /admin/stats.
+	cfgOff := DefaultConfig()
+	_, baseOff := newTestServer(t, cfgOff)
+	for _, path := range []string{"/admin", "/admin/stats"} {
+		resp, err := http.Get(baseOff + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusNotFound {
+			t.Fatalf("GET %s without token = %d, want 404", path, resp.StatusCode)
+		}
+	}
+
+	// 2. Configured token -> /admin serves HTML, /admin/stats enforces Bearer auth.
+	cfgOn := DefaultConfig()
+	cfgOn.AdminToken = "super-secret-admin"
+	srv, baseOn := newTestServer(t, cfgOn)
+	srv.Stats().RecordForward("room-x", 512)
+
+	resp, err := http.Get(baseOn + "/admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	htmlBody, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /admin = %d, want 200", resp.StatusCode)
+	}
+	if !strings.Contains(resp.Header.Get("Content-Type"), "text/html") {
+		t.Fatalf("GET /admin Content-Type = %q", resp.Header.Get("Content-Type"))
+	}
+	if !strings.Contains(string(htmlBody), "Airvoice Relay") {
+		t.Fatalf("unexpected /admin HTML")
+	}
+
+	// Missing / wrong token -> 401.
+	for _, header := range []string{"", "Bearer wrong-token"} {
+		req, _ := http.NewRequest(http.MethodGet, baseOn+"/admin/stats", nil)
+		if header != "" {
+			req.Header.Set("Authorization", header)
+		}
+		r, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = r.Body.Close()
+		if r.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("GET /admin/stats (%q) = %d, want 401", header, r.StatusCode)
+		}
+	}
+
+	// Valid token -> 200 with full AdminStats.
+	req, _ := http.NewRequest(http.MethodGet, baseOn+"/admin/stats", nil)
+	req.Header.Set("Authorization", "Bearer super-secret-admin")
+	r, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := io.ReadAll(r.Body)
+	_ = r.Body.Close()
+	if r.StatusCode != http.StatusOK {
+		t.Fatalf("GET /admin/stats valid = %d, want 200", r.StatusCode)
+	}
+	var admin AdminStats
+	if err := json.Unmarshal(raw, &admin); err != nil {
+		t.Fatalf("unmarshal /admin/stats: %v", err)
+	}
+	if admin.MessagesForwarded != 1 || admin.BytesForwarded != 512 {
+		t.Fatalf("unexpected admin counters: %+v", admin)
+	}
+	if admin.AuthFailures != 2 {
+		t.Fatalf("AuthFailures = %d, want 2 (from bad admin attempts)", admin.AuthFailures)
+	}
+	if len(admin.PerMinute) != statsRingMinutes {
+		t.Fatalf("len(PerMinute) = %d, want %d", len(admin.PerMinute), statsRingMinutes)
+	}
+}
+
+func TestConfigFromEnvStatsFlags(t *testing.T) {
+	t.Setenv("AIRVOICE_RELAY_PUBLIC_STATS", "false")
+	t.Setenv("AIRVOICE_RELAY_ADMIN_TOKEN", "  tok-123  ")
+	cfg, err := ConfigFromEnv()
+	if err != nil {
+		t.Fatalf("ConfigFromEnv: %v", err)
+	}
+	if cfg.PublicStats {
+		t.Fatal("expected PublicStats=false")
+	}
+	if cfg.AdminToken != "tok-123" {
+		t.Fatalf("AdminToken = %q, want tok-123", cfg.AdminToken)
+	}
+}

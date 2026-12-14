@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
+	_ "embed"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -31,6 +32,9 @@ const (
 
 	publicStatsCacheTTL = time.Second
 )
+
+//go:embed admin.html
+var adminDashboardHTML []byte
 
 // Server is the zero-knowledge Airvoice WebSocket relay HTTP server.
 type Server struct {
@@ -76,6 +80,8 @@ func NewServer(cfg Config) (*Server, error) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", s.handleHealth)
 	mux.HandleFunc("/stats", s.handlePublicStats)
+	mux.HandleFunc("/admin", s.handleAdminPage)
+	mux.HandleFunc("/admin/stats", s.handleAdminStats)
 	mux.HandleFunc("/ws", s.handleWS)
 	s.mux = mux
 
@@ -210,6 +216,59 @@ func (s *Server) cachedPublicStatsJSON() []byte {
 	s.statsCacheBody = body
 	s.statsCacheAt = now
 	return body
+}
+
+func (s *Server) handleAdminPage(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.AdminToken == "" {
+		http.NotFound(w, r)
+		return
+	}
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	if r.Method == http.MethodGet {
+		_, _ = w.Write(adminDashboardHTML)
+	}
+}
+
+func (s *Server) handleAdminStats(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.AdminToken == "" {
+		http.NotFound(w, r)
+		return
+	}
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	ip := extractClientIP(r, s.cfg.TrustProxy)
+	if !s.limiter.AllowAuthAttempt(ip) {
+		http.Error(w, "Too Many Requests", http.StatusTooManyRequests)
+		return
+	}
+	if !validBearer(r.Header.Get("Authorization"), s.cfg.AdminToken) {
+		s.recordAuthFailure(ip)
+		w.Header().Set("WWW-Authenticate", `Bearer realm="airvoice-relay-admin"`)
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	snap := s.stats.AdminSnapshot(s.hub.RoomCount())
+	body, err := json.Marshal(snap)
+	if err != nil {
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	if r.Method == http.MethodGet {
+		_, _ = w.Write(body)
+	}
 }
 
 func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {

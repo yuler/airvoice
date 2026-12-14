@@ -43,6 +43,7 @@ type Config struct {
 	SessionIdleTimeout time.Duration
 	TrustProxy         bool
 	PublicStats        bool
+	AdminToken         string
 
 	// Transport & testing tuning knobs (zero uses defaults).
 	PingInterval   time.Duration
@@ -114,6 +115,9 @@ func ConfigFromEnv() (Config, error) {
 	if err := envBool("AIRVOICE_RELAY_PUBLIC_STATS", &cfg.PublicStats); err != nil {
 		return cfg, err
 	}
+	if v, ok := os.LookupEnv("AIRVOICE_RELAY_ADMIN_TOKEN"); ok {
+		cfg.AdminToken = strings.TrimSpace(v)
+	}
 
 	return cfg, nil
 }
@@ -132,6 +136,7 @@ func BindFlags(fs *flag.FlagSet, cfg *Config) {
 	fs.DurationVar(&cfg.SessionIdleTimeout, "session-idle-timeout", cfg.SessionIdleTimeout, "Evict inactive paired rooms after this duration (env AIRVOICE_RELAY_SESSION_IDLE_TIMEOUT)")
 	fs.BoolVar(&cfg.TrustProxy, "trust-proxy", cfg.TrustProxy, "Trust X-Forwarded-For / X-Real-IP from reverse proxy (env AIRVOICE_RELAY_TRUST_PROXY)")
 	fs.BoolVar(&cfg.PublicStats, "public-stats", cfg.PublicStats, "Expose coarse public GET /stats endpoint (env AIRVOICE_RELAY_PUBLIC_STATS)")
+	fs.StringVar(&cfg.AdminToken, "admin-token", cfg.AdminToken, "Optional Bearer token enabling /admin and /admin/stats (env AIRVOICE_RELAY_ADMIN_TOKEN)")
 }
 
 // Validate checks that all configured limits and durations are valid.
