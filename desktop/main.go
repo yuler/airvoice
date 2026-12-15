@@ -68,6 +68,7 @@ func main() {
 	if appVersion != mygo.App.Version() {
 		mygo.App.SetVersion(appVersion)
 	}
+	mygo.Updater.SetSource(newGitHubUpdaterSource(mygo.App.Version))
 
 	view := NewDesktopView(app, appVersion)
 	mygo.Theme.SetSource(mygo.ThemeSource(view.Theme()))
