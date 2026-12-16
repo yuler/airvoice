@@ -85,7 +85,12 @@ fi
 if command -v open >/dev/null 2>&1; then
   open "$target"
 elif command -v xdg-open >/dev/null 2>&1; then
-  xdg-open "$target"
+  if command -v setsid >/dev/null 2>&1; then
+    setsid xdg-open "$target" </dev/null >/dev/null 2>&1 &
+  else
+    nohup xdg-open "$target" </dev/null >/dev/null 2>&1 &
+  fi
+  disown 2>/dev/null || true
 else
   echo "No browser opener found (expected 'open' or 'xdg-open'). Open manually: $target" >&2
   exit 1
