@@ -19,45 +19,39 @@ struct ShortcutBarView: View {
     private let barHeight: CGFloat = 40
 
     var body: some View {
-        HStack(spacing: 8) {
-            clearPill
+        LiquidGlassContainer(spacing: 8) {
+            HStack(spacing: 8) {
+                clearPill
 
-            if showShortcuts {
-                shortcutsPill
-                editPill
-            } else {
-                Spacer(minLength: 0)
+                if showShortcuts {
+                    shortcutsPill
+                    editPill
+                } else {
+                    Spacer(minLength: 0)
+                }
             }
         }
         .padding(.horizontal, 20)
     }
 
     private var clearPill: some View {
-        HStack(spacing: 0) {
-            Button {
-                if hapticEnabled {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                }
-                onClear()
-            } label: {
-                Image(systemName: "trash")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(theme.primaryText)
-                    .frame(width: barHeight, height: barHeight)
-                    .contentShape(Capsule())
+        Button {
+            if hapticEnabled {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
             }
-            .buttonStyle(ShortcutCapsuleKeyButtonStyle(highlightColor: theme.chipBackground))
-            .disabled(!canClear)
-            .opacity(canClear ? 1.0 : 0.30)
-            .accessibilityLabel(strings.clearInputLabel)
+            onClear()
+        } label: {
+            Image(systemName: "trash")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(theme.primaryText)
+                .frame(width: barHeight, height: barHeight)
+                .contentShape(Capsule())
         }
-        .frame(height: barHeight)
-        .background(theme.secondaryBackground)
-        .clipShape(Capsule())
-        .overlay(
-            Capsule()
-                .stroke(theme.border, lineWidth: 1)
-        )
+        .buttonStyle(.plain)
+        .disabled(!canClear)
+        .opacity(canClear ? 1.0 : 0.40)
+        .liquidGlass(in: Capsule(), interactive: canClear, fallbackBorder: theme.border)
+        .accessibilityLabel(strings.clearInputLabel)
     }
 
     private var shortcutsPill: some View {
@@ -85,15 +79,10 @@ struct ShortcutBarView: View {
             }
             .padding(.horizontal, 6)
         }
-        .opacity(isConnected ? 1.0 : 0.30)
+        .opacity(isConnected ? 1.0 : 0.40)
         .frame(maxWidth: .infinity)
         .frame(height: barHeight)
-        .background(theme.secondaryBackground)
-        .clipShape(Capsule())
-        .overlay(
-            Capsule()
-                .stroke(theme.border, lineWidth: 1)
-        )
+        .liquidGlass(in: Capsule(), interactive: isConnected, fallbackBorder: theme.border)
     }
 
     private var editPill: some View {
@@ -106,13 +95,8 @@ struct ShortcutBarView: View {
                 .frame(width: barHeight, height: barHeight)
                 .contentShape(Capsule())
         }
-        .buttonStyle(ShortcutCapsuleKeyButtonStyle(highlightColor: theme.chipBackground))
-        .background(theme.secondaryBackground)
-        .clipShape(Capsule())
-        .overlay(
-            Capsule()
-                .stroke(theme.border, lineWidth: 1)
-        )
+        .buttonStyle(.plain)
+        .liquidGlass(in: Capsule(), interactive: true, fallbackBorder: theme.border)
         .accessibilityLabel(strings.editShortcutsLabel)
     }
 }

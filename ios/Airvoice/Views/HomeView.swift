@@ -42,47 +42,67 @@ struct HomeView: View {
     }
 
     var body: some View {
-        ZStack(alignment: .top) {
-            theme.background.ignoresSafeArea()
+        NavigationStack {
+            ZStack(alignment: .top) {
+                theme.background.ignoresSafeArea()
 
-            VStack(spacing: 0) {
-                // — Status bar (narrow, full width, at the very top of safe area)
-                statusBar
-
-                // — Countdown bar (full width, no spacing, directly below status bar)
-                AutoSendCountdownBar(
-                    active: settings.autoSendEnabled && autoSend.countdownActive,
-                    token: autoSend.countdownToken,
-                    duration: settings.autoSendDelaySeconds,
-                    theme: theme
-                )
-
-                // — Main content
-                VStack(spacing: 12) {
-                    editorSection
-                    bottomControls
-                    ShortcutBarView(
-                        keys: shortcutStore.keys(for: activeShortcutOS),
-                        os: activeShortcutOS,
-                        showShortcuts: settings.showShortcutBar,
-                        isConnected: connection.state == .connected,
-                        canClear: !viewModel.text.isEmpty,
-                        hapticEnabled: settings.hapticFeedbackEnabled,
-                        theme: theme,
-                        strings: strings,
-                        onClear: {
-                            viewModel.clearInput(autoSend: autoSend)
-                        },
-                        onTapKey: { shortcut in
-                            viewModel.sendKey(shortcut, connection: connection)
-                        },
-                        onEdit: {
-                            showShortcutEditor = true
-                        }
+                VStack(spacing: 0) {
+                    // — Countdown bar (full width, directly below navigation bar)
+                    AutoSendCountdownBar(
+                        active: settings.autoSendEnabled && autoSend.countdownActive,
+                        token: autoSend.countdownToken,
+                        duration: settings.autoSendDelaySeconds,
+                        theme: theme
                     )
-                    .padding(.bottom, 10)
+
+                    // — Main content
+                    VStack(spacing: 12) {
+                        editorSection
+                        bottomControls
+                        ShortcutBarView(
+                            keys: shortcutStore.keys(for: activeShortcutOS),
+                            os: activeShortcutOS,
+                            showShortcuts: settings.showShortcutBar,
+                            isConnected: connection.state == .connected,
+                            canClear: !viewModel.text.isEmpty,
+                            hapticEnabled: settings.hapticFeedbackEnabled,
+                            theme: theme,
+                            strings: strings,
+                            onClear: {
+                                viewModel.clearInput(autoSend: autoSend)
+                            },
+                            onTapKey: { shortcut in
+                                viewModel.sendKey(shortcut, connection: connection)
+                            },
+                            onEdit: {
+                                showShortcutEditor = true
+                            }
+                        )
+                        .padding(.bottom, 10)
+                    }
+                    .padding(.top, 12)
                 }
-                .padding(.top, 12)
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    deviceSwitcherMenu
+                }
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button {
+                        showScanner = true
+                    } label: {
+                        Image(systemName: "qrcode.viewfinder")
+                    }
+                    .accessibilityLabel(strings.scanNewDevice)
+
+                    Button {
+                        showSettings = true
+                    } label: {
+                        Image(systemName: "gearshape.fill")
+                    }
+                    .accessibilityLabel(strings.settingsTitle)
+                }
             }
         }
         .preferredColorScheme(settings.themeMode.preferredColorScheme)
@@ -208,102 +228,69 @@ struct HomeView: View {
         }
     }
 
-    // MARK: - Status Bar
+    // MARK: - Device Switcher (Navigation Toolbar)
 
-    private var statusBar: some View {
-        HStack(spacing: 8) {
-            Menu {
-                ForEach(connection.pairedHosts) { host in
-                    let isSelected = (host.id == connection.activeHostId)
-                    let capability = strings.capabilityLabel(hasLAN: host.hasLAN, hasRelay: host.hasRelay)
-                    Button {
-                        switchToHost(host.id)
-                    } label: {
-                        HStack(spacing: 8) {
-                            if isSelected {
-                                Image(systemName: "checkmark")
-                            }
-                            Text(host.displayName)
-                                .lineLimit(1)
-                            Spacer(minLength: 8)
-                            Text(capability)
-                                .font(.system(size: 11, weight: .medium, design: .rounded))
-                                .foregroundColor(theme.secondaryText)
-                                .lineLimit(1)
-                                .fixedSize(horizontal: true, vertical: false)
+    private var deviceSwitcherMenu: some View {
+        Menu {
+            ForEach(connection.pairedHosts) { host in
+                let isSelected = (host.id == connection.activeHostId)
+                let capability = strings.capabilityLabel(hasLAN: host.hasLAN, hasRelay: host.hasRelay)
+                Button {
+                    switchToHost(host.id)
+                } label: {
+                    HStack(spacing: 8) {
+                        if isSelected {
+                            Image(systemName: "checkmark")
                         }
-                    }
-                }
-
-                if !connection.pairedHosts.isEmpty {
-                    Divider()
-                }
-
-                Button {
-                    showScanner = true
-                } label: {
-                    Label(strings.scanNewDevice, systemImage: "qrcode.viewfinder")
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "arrow.left.arrow.right")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(theme.secondaryText)
-
-                    statusIndicator
-
-                    Text(statusText)
-                        .font(.system(size: 15, weight: .medium, design: .rounded))
-                        .foregroundColor(theme.primaryText.opacity(0.85))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .layoutPriority(0)
-
-                    if let badgeText = transportBadgeText {
-                        Text(badgeText)
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
-                            .foregroundColor(isRelayTransport ? theme.accent : theme.secondaryText)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(theme.chipBackground)
-                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                        Text(host.displayName)
+                            .lineLimit(1)
+                        Spacer(minLength: 8)
+                        Text(capability)
+                            .font(.system(size: 11, weight: .medium, design: .rounded))
+                            .foregroundColor(theme.secondaryText)
+                            .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
-                            .layoutPriority(1)
                     }
                 }
-                .padding(.vertical, 4)
-                .contentShape(Rectangle())
             }
-            .accessibilityLabel(strings.switchDeviceHint)
-            .frame(maxWidth: .infinity, alignment: .leading)
 
-            HStack(spacing: 8) {
-                Button {
-                    showScanner = true
-                } label: {
-                    Image(systemName: "qrcode.viewfinder")
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundColor(theme.primaryText)
-                        .frame(width: 36, height: 36)
+            if !connection.pairedHosts.isEmpty {
+                Divider()
+            }
+
+            Button {
+                showScanner = true
+            } label: {
+                Label(strings.scanNewDevice, systemImage: "qrcode.viewfinder")
+            }
+        } label: {
+            HStack(spacing: 6) {
+                statusIndicator
+
+                Text(statusText)
+                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .foregroundColor(theme.primaryText)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+
+                if let badgeText = transportBadgeText {
+                    Text(badgeText)
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .foregroundColor(isRelayTransport ? theme.accent : theme.secondaryText)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
                         .background(theme.chipBackground)
-                        .clipShape(Circle())
+                        .clipShape(Capsule())
+                        .fixedSize(horizontal: true, vertical: false)
                 }
 
-                Button {
-                    showSettings = true
-                } label: {
-                    Image(systemName: "gearshape.fill")
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundColor(theme.primaryText)
-                        .frame(width: 36, height: 36)
-                        .background(theme.chipBackground)
-                        .clipShape(Circle())
-                }
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundColor(theme.secondaryText)
             }
+            .padding(.horizontal, 4)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .background(theme.background)
+        .accessibilityLabel(strings.switchDeviceHint)
         .animation(.easeInOut(duration: 0.3), value: connection.state)
     }
 
@@ -457,8 +444,7 @@ struct HomeView: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
-                .background(theme.chipBackground)
-                .cornerRadius(14)
+                .liquidGlass(in: Capsule(), interactive: true, fallbackBorder: theme.border)
             } else if connection.state != .connected {
                 let promptText: String = {
                     if connection.state == .waitingForHost {
