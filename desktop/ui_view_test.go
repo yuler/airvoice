@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/yuler/airvoice/cli/config"
 )
@@ -32,15 +33,21 @@ func TestDesktopViewRendersAllStates(t *testing.T) {
 		t.Fatalf("unexpected connected render bounds")
 	}
 
-	// 3. Settings view in Light mode + English
+	// 3. Standalone Settings window in Light mode + English
 	v.mu.Lock()
-	v.showSettings = true
+	v.settingsOpen = true
 	v.theme = "light"
 	v.lang = "en-US"
 	v.mu.Unlock()
-	imgSettings := ui.Render(v.Render, 320, 500, 1)
-	if imgSettings == nil || imgSettings.Bounds().Dx() != 320 {
+	imgSettings := ui.Render(v.RenderSettings, 320, 500, 1)
+	if imgSettings == nil || imgSettings.Bounds().Dx() != 320 || imgSettings.Bounds().Dy() != 500 {
 		t.Fatalf("unexpected settings render bounds")
+	}
+
+	// Main window still renders its main content while Settings is open.
+	imgMainWithSettingsOpen := ui.Render(v.Render, 320, 500, 1)
+	if imgMainWithSettingsOpen == nil || imgMainWithSettingsOpen.Bounds().Dx() != 320 {
+		t.Fatalf("unexpected main render bounds while settings open")
 	}
 
 	imgWide := ui.Render(v.Render, 800, 500, 1)
@@ -244,5 +251,89 @@ func TestFormatLogsAndConnectedModes(t *testing.T) {
 		if img := ui.Render(v.Render, 320, 500, 1); img == nil || img.Bounds().Dx() != 320 {
 			t.Fatalf("unexpected narrow render for connected mode=%s", mode)
 		}
+	}
+}
+
+func TestSettingsWindowOptionsDefaultsAndPersistenceKey(t *testing.T) {
+	opts := settingsWindowOptions("Settings", "#ffffff", func(*ui.Context) {})
+	if opts.StateKey != settingsWindowStateKey {
+		t.Fatalf("StateKey = %q, want %q", opts.StateKey, settingsWindowStateKey)
+	}
+	if opts.X != 0 || opts.Y != 0 {
+		t.Fatalf("initial position = (%d,%d), want (0,0) for default centering", opts.X, opts.Y)
+	}
+	if opts.Width != 320 || opts.Height != 500 {
+		t.Fatalf("size = %dx%d, want 320x500", opts.Width, opts.Height)
+	}
+	if opts.MinWidth != 320 || opts.MinHeight != 420 {
+		t.Fatalf("min size = %dx%d, want 320x420", opts.MinWidth, opts.MinHeight)
+	}
+	if opts.DisableResize {
+		t.Fatal("expected Settings window to be resizable")
+	}
+	if opts.Parent != nil {
+		t.Fatal("expected Settings window to be an independent top-level window")
+	}
+}
+
+func TestSettingsWindowLifecycleAndShortcuts(t *testing.T) {
+	app := newTestApp(t)
+	v := NewDesktopView(app, "0.7.0")
+
+	var opened int
+	var lastOpts mygo.WindowOptions
+	v.newSettingsWin = func(opts mygo.WindowOptions) *mygo.Window {
+		opened++
+		lastOpts = opts
+		return nil
+	}
+
+	// Main window Cmd+, opens the standalone Settings window.
+	mainTester := ui.NewTester(v.Render, 320, 500)
+	mainTester.Key(ui.Cmd, ui.KeyComma)
+	if opened != 1 {
+		t.Fatalf("opened = %d, want 1", opened)
+	}
+	if !v.settingsOpen {
+		t.Fatal("expected settingsOpen=true after Cmd+,")
+	}
+	if lastOpts.StateKey != settingsWindowStateKey {
+		t.Fatalf("lastOpts.StateKey = %q, want %q", lastOpts.StateKey, settingsWindowStateKey)
+	}
+
+	// Settings window Esc closes it when not recording a hotkey.
+	settingsTester := ui.NewTester(v.RenderSettings, 320, 500)
+	settingsTester.Key(0, ui.KeyEscape)
+	if v.settingsOpen {
+		t.Fatal("expected settingsOpen=false after Esc in Settings window")
+	}
+
+	// Re-open, edit a focused port field, then close via Cmd+W -> flushes form.
+	v.OpenSettings()
+	v.mu.Lock()
+	v.formPort = "7777"
+	v.portFocused = true
+	v.mu.Unlock()
+	settingsTester.Key(ui.Cmd, ui.KeyW)
+	if v.settingsOpen {
+		t.Fatal("expected settingsOpen=false after Cmd+W in Settings window")
+	}
+	if got := app.GetSettings().Port; got != 7777 {
+		t.Fatalf("Port = %d, want 7777 flushed on close", got)
+	}
+}
+
+func TestSettingsToastIsIsolatedFromMainToast(t *testing.T) {
+	app := newTestApp(t)
+	v := NewDesktopView(app, "0.7.0")
+	v.ShowSettingsToast("Copied", "success")
+
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.settingsToastMsg != "Copied" {
+		t.Fatalf("settingsToastMsg = %q, want Copied", v.settingsToastMsg)
+	}
+	if v.toastMsg != "" {
+		t.Fatalf("main toastMsg = %q, want empty", v.toastMsg)
 	}
 }

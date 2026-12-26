@@ -105,12 +105,13 @@ func main() {
 
 		view.AttachWindow(win)
 		tray.AttachWindow(win)
+		tray.SetOnOpenSettings(view.OpenSettings)
 		mygo.Theme.OnUpdated(func() {
 			if view.Theme() == "system" {
 				view.SyncSystem(mygo.Theme.IsDark())
 			}
 			view.PaintWindow()
-			win.Invalidate()
+			view.Invalidate()
 			tray.UpdateStatus()
 		})
 
@@ -120,7 +121,9 @@ func main() {
 			if shouldHideOnWindowClose(runtime.GOOS) && !quitting {
 				e.PreventDefault()
 				win.Hide()
+				return
 			}
+			view.CloseSettings()
 		})
 		// Make Linux quit explicit: registering OnWindowAllClosed disables
 		// MyGo's implicit last-window quit, so call Quit ourselves. This also
@@ -134,9 +137,14 @@ func main() {
 		mygo.App.OnActivate(func(hasVisibleWindows bool) {
 			if !hasVisibleWindows {
 				win.Show()
+				win.Focus()
+				tray.ClearAttention()
+				return
 			}
-			win.Focus()
-			tray.ClearAttention()
+			if win.IsVisible() {
+				win.Focus()
+				tray.ClearAttention()
+			}
 		})
 		mygo.App.OnDidBecomeActive(func() {
 			if win.IsVisible() {
@@ -146,10 +154,10 @@ func main() {
 		})
 
 		app.SetCallbacks(
-			func() { win.Invalidate() },
+			func() { view.Invalidate() },
 			func(msg string) {
 				view.AddLog(msg)
-				win.Invalidate()
+				view.Invalidate()
 			},
 			func(code, message string) {
 				if message != "" {
@@ -157,11 +165,11 @@ func main() {
 				} else if code != "" {
 					view.ShowToast(code, "error")
 				}
-				win.Invalidate()
+				view.Invalidate()
 			},
 			func() {
 				view.ReloadPairing()
-				win.Invalidate()
+				view.Invalidate()
 			},
 		)
 		app.SetOnPastePermissionError(func() {
@@ -184,6 +192,7 @@ func main() {
 	})
 
 	mygo.App.OnWillQuit(func(e *mygo.QuitEvent) {
+		view.CloseSettings()
 		view.StopAccessibilityPoll()
 		cancelApp()
 		_ = app.StopServer()
