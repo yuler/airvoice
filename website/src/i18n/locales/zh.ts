@@ -146,12 +146,16 @@ export const zh = {
   'live.liveBadge': '实时',
   'live.messages24h': '近 24 小时消息',
   'live.conversationsOnline': '当前在线对话',
-  'live.relayHub': '中继',
   'live.unavailable': '数据暂不可用',
-  'live.illustration': '加密传输示意',
-  'live.exchange': '手机发送加密的 text 或 key，电脑粘贴或按键成功后回传加密的 ack。',
+  'live.exchange': '全宽 3D 双曲虫洞中继：左侧语音声波经中央零知识喉道收束加密，右侧化为文字脉冲抵达电脑，随后回传加密 ack。',
   'live.history': '近 30 分钟',
   'live.minute': '本分钟消息',
+  'live.toHost': 'text → 电脑',
+  'live.toClient': 'ack → 手机',
+  'live.interactHint': '点击发射测试脉冲',
+  'live.peak': '峰值',
+  'live.minutesAgo': '{n} 分钟前',
+  'live.now': '本分钟',
 } as const;
 
 export type UiKey = keyof typeof zh;

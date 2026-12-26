@@ -168,12 +168,16 @@ export function liveTrafficMessages(t: Translator) {
     liveBadge: t('live.liveBadge'),
     messages24h: t('live.messages24h'),
     conversationsOnline: t('live.conversationsOnline'),
-    relayHub: t('live.relayHub'),
     unavailable: t('live.unavailable'),
-    illustration: t('live.illustration'),
     exchange: t('live.exchange'),
     history: t('live.history'),
     minute: t('live.minute'),
+    toHost: t('live.toHost'),
+    toClient: t('live.toClient'),
+    interactHint: t('live.interactHint'),
+    peak: t('live.peak'),
+    minutesAgo: t('live.minutesAgo'),
+    now: t('live.now'),
   };
 }
 
