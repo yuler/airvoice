@@ -13,6 +13,13 @@ import (
 	"github.com/yuler/airvoice/cli/instance"
 )
 
+const (
+	defaultWindowWidth     = 740
+	defaultWindowHeight    = 560
+	defaultWindowMinWidth  = 320
+	defaultWindowMinHeight = 500
+)
+
 // shouldHideOnWindowClose reports whether closing the main window should hide
 // to the system tray instead of quitting the process.
 func shouldHideOnWindowClose(goos string) bool {
@@ -93,10 +100,10 @@ func main() {
 		}
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title:                "Airvoice",
-			Width:                320,
-			Height:               500,
-			MinWidth:             320,
-			MinHeight:            500,
+			Width:                defaultWindowWidth,
+			Height:               defaultWindowHeight,
+			MinWidth:             defaultWindowMinWidth,
+			MinHeight:            defaultWindowMinHeight,
 			TitleBarStyle:        mygo.TitleBarHidden,
 			TrafficLightPosition: &mygo.Point{X: 12, Y: 14},
 			BackgroundColor:      bg,

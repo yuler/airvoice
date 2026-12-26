@@ -104,6 +104,12 @@ func TestRefreshHostIPKeepsAFreshAddress(t *testing.T) {
 }
 
 func TestNextWideHysteresis(t *testing.T) {
+	if !nextWide(false, defaultWindowWidth) {
+		t.Fatalf("default launch width %d should open in wide layout (>= %d)", defaultWindowWidth, splitEnter)
+	}
+	if defaultWindowMinWidth != 320 || defaultWindowMinHeight != 500 {
+		t.Fatalf("min window size = %dx%d, want 320x500", defaultWindowMinWidth, defaultWindowMinHeight)
+	}
 	if nextWide(false, 679) {
 		t.Fatal("narrow layout should hold below 680")
 	}
