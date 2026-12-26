@@ -1,9 +1,9 @@
 import { AbsoluteFill, interpolate, Sequence, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import { clamp, fadeOut, progress, Words } from '../components';
+import { DesktopPane } from '../devices/DesktopPane';
 import { EditorPane } from '../devices/EditorPane';
 import { MacWindow } from '../devices/MacWindow';
 import { Phone } from '../devices/Phone';
-import { TerminalPane } from '../devices/TerminalPane';
 import { Sfx, Voice } from '../sound';
 import { splitText, useCopy, useLang } from '../lang';
 import { voiceSeconds } from '../voice';
@@ -92,11 +92,15 @@ export const Devices = () => {
           transform: `perspective(1800px) translateX(${(1 - winIn) * -140}px) rotateY(${(1 - winIn) * 14}deg)`
         }}
       >
-        <MacWindow title="airvoice" dark width={WIN.width} height={WIN.height} style={{ position: 'absolute', inset: 0, opacity: 1 - toEditor }}>
-          <TerminalPane connected={connected} />
-        </MacWindow>
+        <DesktopPane
+          width={WIN.width}
+          height={WIN.height}
+          connected={connected}
+          pasted={pasted}
+          style={{ position: 'absolute', inset: 0, opacity: 1 - toEditor }}
+        />
         <MacWindow
-          title="Notes"
+          title={copy.notesTitle}
           width={WIN.width}
           height={WIN.height}
           style={{ position: 'absolute', inset: 0, opacity: toEditor, transform: `scale(${0.97 + 0.03 * toEditor})` }}
