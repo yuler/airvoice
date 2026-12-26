@@ -1,0 +1,110 @@
+{
+  "status": {
+    "offline": "Offline",
+    "waiting": "Waiting for phone",
+    "waitingDual": "Waiting · LAN + Relay",
+    "connecting": "Connecting…",
+    "connectedLan": "LAN",
+    "connectedRelay": "Relay",
+    "connectedMulti": "%1 devices",
+    "listening": "Listening…",
+    "error": "Error"
+  },
+  "tooltip": {
+    "daemonStopped": "Daemon is not running",
+    "middleClickHint": "Middle-click to trigger voice input"
+  },
+  "disconnected": {
+    "body": "Airvoice daemon is not running. Start it to accept voice input from your phone."
+  },
+  "main": {
+    "scanHint": "Scan this QR code with Airvoice on your phone to connect.",
+    "devices": "Connected devices",
+    "recent": "Recent text",
+    "emptyHistory": "No voice text received yet."
+  },
+  "device": {
+    "voiceTarget": "Voice"
+  },
+  "pair": {
+    "title": "Pair phone",
+    "loading": "Loading QR code…",
+    "rotateToken": "Rotate token",
+    "rotateConfirmBody": "Rotating credentials disconnects existing phones until they scan the new QR code.",
+    "rotateConfirmBtn": "Confirm rotate"
+  },
+  "settings": {
+    "title": "Settings",
+    "tabGeneral": "General",
+    "tabNetwork": "Network",
+    "saved": "Settings saved",
+    "autostart": "Start on login",
+    "autostartDesc": "Run airvoice daemon via systemd --user",
+    "daemonControl": "Background daemon",
+    "voiceDevice": "Preferred voice device",
+    "voiceDevicePlaceholder": "Auto (most recently active)",
+    "hyprlandTitle": "Hyprland voice hotkey",
+    "clearHistory": "Clear saved dictation history",
+    "lanPort": "LAN port",
+    "relayMode": "Cross-LAN Relay",
+    "relayAuthPlaceholder": "Relay auth key (optional)",
+    "relayAuthKeep": "Saved (leave blank to keep)",
+    "relayTest": "Test",
+    "relayTesting": "Testing…",
+    "relayTestEmpty": "Enter a Relay URL first",
+    "relayTestOk": "Reachable (%1 ms)",
+    "relayTestFailed": "Failed: %1"
+  },
+  "relay": {
+    "off": "Off",
+    "official": "Official",
+    "custom": "Custom"
+  },
+  "firewall": {
+    "title": "Firewall may block LAN connections",
+    "body": "Firewall (%1) is enabled and TCP port %2 is not allowed, so phones on your LAN cannot reach this PC.",
+    "allowPort": "Allow port",
+    "allowing": "Authorizing…",
+    "copyCommand": "Copy command",
+    "allowFailed": "Authorization cancelled or failed"
+  },
+  "error": {
+    "transportTitle": "Connection error"
+  },
+  "action": {
+    "startDaemon": "Start daemon",
+    "restartDaemon": "Restart",
+    "triggerVoice": "Trigger phone voice",
+    "stopVoice": "Stop voice input",
+    "copy": "Copy",
+    "copyLink": "Copy link",
+    "copied": "Copied",
+    "clear": "Clear",
+    "confirmClear": "Confirm clear",
+    "cancel": "Cancel",
+    "save": "Save",
+    "apply": "Apply"
+  },
+  "state": {
+    "on": "On",
+    "off": "Off"
+  },
+  "hint": {
+    "voice": "voice",
+    "pair": "QR",
+    "settings": "settings",
+    "copy": "copy",
+    "rotate": "rotate",
+    "tabs": "tabs",
+    "restart": "restart",
+    "testRelay": "test",
+    "back": "back",
+    "hide": "hide"
+  },
+  "time": {
+    "justNow": "just now"
+  },
+  "dev": {
+    "badge": "DEV"
+  }
+}

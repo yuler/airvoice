@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "airvoice",
+  "name": "Airvoice",
+  "version": "0.1.0",
+  "author": "Yu Le",
+  "license": "MIT",
+  "description": "Mobile-to-PC voice input bridge with LAN/E2E Relay pairing QR, remote voice trigger, and shared dictation history in Omarchy.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Airvoice",
+    "description": "Mobile-to-PC voice input status, pairing QR, remote voice trigger, and recent dictation history.",
+    "category": "Productivity",
+    "defaultSection": "right",
+    "allowMultiple": false,
+    "defaults": {},
+    "schema": []
+  }
+}

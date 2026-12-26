@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/yuler/airvoice/cli/config"
+	"github.com/yuler/airvoice/cli/daemon"
 	"github.com/yuler/airvoice/cli/instance"
 	"github.com/yuler/airvoice/cli/protocol"
 	"github.com/yuler/airvoice/cli/server"
@@ -74,30 +76,49 @@ func runTriggerIO(args []string, settingsPath, lockPath string, client *http.Cli
 		return 1
 	}
 
-	s, err := config.Load(settingsPath)
-	if err != nil {
-		fmt.Fprintf(errOut, "Error loading settings: %v\n", err)
-		return 1
-	}
-	token := strings.TrimSpace(s.Token)
-	if token == "" {
-		fmt.Fprintf(errOut, "Error: no pairing token found in %s (is Airvoice running?)\n", settingsPath)
-		return 1
-	}
-
-	port := resolveTriggerPort(opts.port, lockPath, s.Port)
-	endpoint := fmt.Sprintf("http://127.0.0.1:%d/api/trigger", port)
-
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	res, err := sendTriggerRequest(ctx, client, endpoint, token, server.VoiceTriggerRequest{
+	payload := server.VoiceTriggerRequest{
 		Action: opts.action,
 		Device: opts.device,
-	})
-	if err != nil {
-		fmt.Fprintf(errOut, "Error: %v\n", err)
-		return 1
+	}
+
+	var (
+		res server.VoiceTriggerResult
+		ok  bool
+	)
+	if opts.port == 0 && client == nil {
+		sockRes, sockErr := daemon.TriggerViaSocket(ctx, "", payload)
+		if sockErr == nil {
+			res = sockRes
+			ok = true
+		} else if !errors.Is(sockErr, daemon.ErrSocketUnavailable) {
+			fmt.Fprintf(errOut, "Error: %v\n", sockErr)
+			return 1
+		}
+	}
+
+	if !ok {
+		s, err := config.Load(settingsPath)
+		if err != nil {
+			fmt.Fprintf(errOut, "Error loading settings: %v\n", err)
+			return 1
+		}
+		token := strings.TrimSpace(s.Token)
+		if token == "" {
+			fmt.Fprintf(errOut, "Error: no pairing token found in %s (is Airvoice running?)\n", settingsPath)
+			return 1
+		}
+
+		port := resolveTriggerPort(opts.port, lockPath, s.Port)
+		endpoint := fmt.Sprintf("http://127.0.0.1:%d/api/trigger", port)
+
+		res, err = sendTriggerRequest(ctx, client, endpoint, token, payload)
+		if err != nil {
+			fmt.Fprintf(errOut, "Error: %v\n", err)
+			return 1
+		}
 	}
 
 	if !res.OK {

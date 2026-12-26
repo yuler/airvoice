@@ -13,6 +13,7 @@ import (
 
 const (
 	KindCLI     = "cli"
+	KindDaemon  = "daemon"
 	KindDesktop = "desktop"
 )
 
@@ -43,6 +44,8 @@ func instanceLabel(kind string) string {
 	switch kind {
 	case KindCLI:
 		return "Airvoice CLI"
+	case KindDaemon:
+		return "Airvoice Daemon"
 	case KindDesktop:
 		return "Airvoice Desktop"
 	default:

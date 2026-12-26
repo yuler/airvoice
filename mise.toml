@@ -34,7 +34,15 @@ run = "./bin/airvoice"
 
 [tasks."cli:build"]
 description = "Build Go CLI to bin/airvoice"
-run = 'go build -ldflags="-s -w -X main.version=$(./scripts/resolve-version.sh)" -o bin/airvoice ./cli'
+run = 'if [ "$(uname -s)" = "Linux" ]; then go generate ./cli/omarchy; fi && go build -ldflags="-s -w -X main.version=$(./scripts/resolve-version.sh)" -o bin/airvoice ./cli'
+
+[tasks."cli:link"]
+description = "Build local dev CLI and symlink ~/.local/bin/airvoice"
+run = "./scripts/dev-switch.sh cli-link"
+
+[tasks."cli:prod"]
+description = "Restore backed-up production CLI to ~/.local/bin/airvoice"
+run = "./scripts/dev-switch.sh cli-prod"
 
 [tasks."cli:clean"]
 description = "Remove built CLI binary"
@@ -186,3 +194,33 @@ run = "./scripts/deploy-relay-99.sh"
 [tasks."relay:deploy:binary"]
 description = "Cross-compile relay binary, thin-image on 99, restart (no local Docker)"
 run = "./scripts/deploy-relay-99.sh --binary"
+
+# -- Omarchy Shell Plugin (Linux) --
+
+[tasks."omarchy:install"]
+description = "Symlink plugins/omarchy into Omarchy Shell and reload"
+run = "./scripts/omarchy-plugin.sh install"
+
+[tasks."omarchy:install:prod"]
+description = "Install latest production Omarchy plugin from GitHub Releases"
+run = "./scripts/omarchy-plugin.sh install-prod"
+
+[tasks."omarchy:reload"]
+description = "Rescan Omarchy Shell plugins (pass -- --restart for full shell restart)"
+run = "./scripts/omarchy-plugin.sh reload"
+
+[tasks."omarchy:check"]
+description = "Validate Omarchy plugin manifest, i18n JSON, daemon_bridge.py, and QML"
+run = "./scripts/omarchy-plugin.sh check"
+
+[tasks."dev:local"]
+description = "Switch CLI binary and Omarchy plugin to local dev worktree"
+run = "./scripts/dev-switch.sh local"
+
+[tasks."dev:prod"]
+description = "Restore production CLI binary and Omarchy plugin"
+run = "./scripts/dev-switch.sh prod"
+
+[tasks."dev:status"]
+description = "Show whether CLI, daemon, and Omarchy plugin are running dev or prod"
+run = "./scripts/dev-switch.sh status"

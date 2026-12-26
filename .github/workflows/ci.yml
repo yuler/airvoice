@@ -55,6 +55,13 @@ jobs:
           go-version-file: 'go.mod'
           cache-dependency-path: go.sum
 
+      - name: Validate Omarchy plugin & embedded bundle sync
+        run: |
+          set -euo pipefail
+          ./scripts/omarchy-plugin.sh check
+          go generate ./cli/omarchy
+          git diff --exit-code cli/omarchy/bundle.zip
+
       - name: Run CLI and Relay Tests
         run: go test -v ./cli/... ./relay/... ./cmd/...
 
@@ -65,11 +72,17 @@ jobs:
           p1=$!
           GOOS=windows GOARCH=amd64 go build -o /dev/null ./cli &
           p2=$!
-          GOOS=linux GOARCH=arm64 go build -o /dev/null ./cmd/airvoice-relay &
+          GOOS=linux GOARCH=amd64 go build -o /dev/null ./cli &
           p3=$!
+          GOOS=linux GOARCH=arm64 go build -o /dev/null ./cli &
+          p4=$!
+          GOOS=linux GOARCH=arm64 go build -o /dev/null ./cmd/airvoice-relay &
+          p5=$!
           wait "$p1"
           wait "$p2"
           wait "$p3"
+          wait "$p4"
+          wait "$p5"
 
   desktop:
     name: Desktop Test & Build

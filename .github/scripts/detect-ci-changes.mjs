@@ -7,10 +7,13 @@ export function matchScope(file) {
   return {
     cli:
       file.startsWith("cli/") ||
+      file.startsWith("plugins/omarchy/") ||
       file.startsWith("relay/") ||
       file.startsWith("cmd/") ||
       file === "go.mod" ||
       file === "go.sum" ||
+      file === "scripts/omarchy-plugin.sh" ||
+      file === "scripts/dev-switch.sh" ||
       file === "scripts/resolve-version.sh" ||
       file === "scripts/lib.sh" ||
       file === ".github/workflows/ci.yml" ||

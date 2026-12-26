@@ -9,12 +9,15 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/yuler/airvoice/cli/config"
+	"github.com/yuler/airvoice/cli/history"
 	"github.com/yuler/airvoice/cli/instance"
 	"github.com/yuler/airvoice/cli/pairing"
 	"github.com/yuler/airvoice/cli/paste"
@@ -27,8 +30,13 @@ import (
 // and productVersion falls back to the module version embedded in the binary.
 var version = "dev"
 
+// channel is optionally injected as "dev" by local dev builds.
+var channel = ""
+
 var (
 	serveFn   = runServer
+	daemonFn  = runDaemon
+	omarchyFn = runOmarchy
 	upgradeFn = runUpgrade
 	triggerFn = runTrigger
 )
@@ -81,6 +89,10 @@ func run(args []string) int {
 	}
 
 	switch args[0] {
+	case "daemon":
+		return daemonFn(args[1:])
+	case "omarchy":
+		return omarchyFn(args[1:])
 	case "upgrade":
 		return upgradeFn(args[1:])
 	case "trigger":
@@ -134,6 +146,17 @@ func runUpgrade(args []string) int {
 	}); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		return 1
+	}
+	if !checkOnly && runtime.GOOS == "linux" {
+		if exe, err := os.Executable(); err == nil {
+			realExe := upgrade.ResolveExecutablePath(exe)
+			cmd := exec.CommandContext(ctx, realExe, "omarchy", "install", "--upgrade")
+			cmd.Stdout = os.Stdout
+			cmd.Stderr = os.Stderr
+			if err := cmd.Run(); err != nil {
+				fmt.Fprintf(os.Stderr, "Warning: could not refresh Omarchy integration: %v\n", err)
+			}
+		}
 	}
 	return 0
 }
@@ -228,6 +251,11 @@ func runLANServer(opts serveOptions, lock *instance.Lock) int {
 		hostname = "PC"
 	}
 
+	histStore, _ := history.Open(history.DefaultPath())
+	if histStore != nil {
+		defer histStore.Close()
+	}
+
 	addr := fmt.Sprintf("0.0.0.0:%d", port)
 	srv := server.New(server.Config{
 		Addr:     addr,
@@ -235,6 +263,11 @@ func runLANServer(opts serveOptions, lock *instance.Lock) int {
 		Hostname: hostname,
 		Version:  productVersion(),
 		Paster:   paster,
+		OnTextReceived: func(content, device string) {
+			if histStore != nil && strings.TrimSpace(content) != "" {
+				_ = histStore.Add(content, device)
+			}
+		},
 	})
 	srv.SetToken(token)
 
@@ -311,6 +344,16 @@ func runRelayServer(opts serveOptions, lock *instance.Lock) int {
 		hostname = "PC"
 	}
 
+	histStore, _ := history.Open(history.DefaultPath())
+	if histStore != nil {
+		defer histStore.Close()
+	}
+	recordHistory := func(content, device string) {
+		if histStore != nil && strings.TrimSpace(content) != "" {
+			_ = histStore.Add(content, device)
+		}
+	}
+
 	var (
 		lanSrv  *server.Server
 		lanWS   string
@@ -328,11 +371,12 @@ func runRelayServer(opts serveOptions, lock *instance.Lock) int {
 		lanPort = port
 		_ = lock.SetPort(port)
 		lanSrv = server.New(server.Config{
-			Addr:     fmt.Sprintf("0.0.0.0:%d", port),
-			Port:     port,
-			Hostname: hostname,
-			Version:  productVersion(),
-			Paster:   paster,
+			Addr:           fmt.Sprintf("0.0.0.0:%d", port),
+			Port:           port,
+			Hostname:       hostname,
+			Version:        productVersion(),
+			Paster:         paster,
+			OnTextReceived: recordHistory,
 		})
 		lanSrv.SetToken(s.Token)
 		if ip, ipErr := pairing.LocalIPv4(); ipErr == nil {
@@ -343,12 +387,13 @@ func runRelayServer(opts serveOptions, lock *instance.Lock) int {
 	}
 
 	client, err := relayclient.New(relayclient.Config{
-		RelayURL: relayURL,
-		RelayKey: s.RelayKey,
-		AuthKey:  authKey,
-		Hostname: hostname,
-		Version:  productVersion(),
-		Paster:   paster,
+		RelayURL:       relayURL,
+		RelayKey:       s.RelayKey,
+		AuthKey:        authKey,
+		Hostname:       hostname,
+		Version:        productVersion(),
+		Paster:         paster,
+		OnTextReceived: recordHistory,
 	})
 	if err != nil {
 		if ln != nil {
@@ -462,9 +507,11 @@ func printUsage() {
 func writeUsage(w io.Writer) {
 	fmt.Fprintf(w, "Usage:\n")
 	fmt.Fprintf(w, "  airvoice [--port 7654]\n")
+	fmt.Fprintf(w, "  airvoice daemon [--socket <path>]\n")
 	fmt.Fprintf(w, "  airvoice --relay [--relay-url wss://...] [--relay-auth-key <key>]\n")
 	fmt.Fprintf(w, "  airvoice --relay-url wss://... [--relay-auth-key <key>]\n")
 	fmt.Fprintf(w, "  airvoice trigger [--action toggle|start|stop] [--device <name>] [--port <port>]\n")
+	fmt.Fprintf(w, "  airvoice omarchy <install|uninstall|status>\n")
 	fmt.Fprintf(w, "  airvoice upgrade [--check] [--version X.Y.Z]\n")
 	fmt.Fprintf(w, "  airvoice settings\n")
 	fmt.Fprintf(w, "  airvoice token refresh\n")

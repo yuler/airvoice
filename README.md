@@ -28,7 +28,19 @@ Explore the detailed documentation to understand the project better:
 curl -fsSL https://airvoice.yuler.cc/install.sh | sh
 ```
 
-This installs the latest release binary to `~/.local/bin` and prints its version. To update later, run `airvoice upgrade` (or `airvoice upgrade --check` to check without installing). Set `AIRVOICE_NO_UPDATE_CHECK=1` to disable the daily background update check when running `airvoice`.
+This installs the latest release binary to `~/.local/bin` and prints its version. On **Omarchy Linux** (when `omarchy-shell` is detected), it also installs the native Omarchy Shell bar widget, app launcher, and `systemd --user` background daemon (`airvoice daemon`) automatically (set `AIRVOICE_NO_OMARCHY=1` to skip). To update later, run `airvoice upgrade` (or `airvoice upgrade --check` to check without installing). Set `AIRVOICE_NO_UPDATE_CHECK=1` to disable the daily background update check when running `airvoice`.
+
+### Omarchy Linux Plugin
+
+The native Omarchy Shell (`Quickshell`) bar widget is bundled inside the Linux `airvoice` CLI and runs entirely against `airvoice daemon`:
+
+```bash
+airvoice omarchy install     # Install plugin, bar widget, .desktop launcher, and systemd --user daemon
+airvoice omarchy status      # Inspect plugin, bar widget, launcher, and daemon status
+airvoice omarchy uninstall   # Remove plugin, bar widget, launcher, and systemd service
+```
+
+See [plugins/omarchy/README.md](plugins/omarchy/README.md) for local development (`mise run dev:local` / `dev:prod`) and IPC commands.
 
 If you previously installed Airvoice with Homebrew, run `brew uninstall airvoice` first, then reinstall with the curl script above. The Homebrew formula is no longer updated, and `airvoice upgrade` may overwrite the binary in the Cellar.
 
