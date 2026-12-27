@@ -7,6 +7,9 @@
   aspect-ratio: 860 / 570;
   overflow: hidden;
   border-radius: 14px;
+  /* Scale the fixed logical canvas to the stage width in CSS so the
+     server-rendered markup is already correctly sized before hydration. */
+  container-type: inline-size;
 }
 
 .av-stage-scaler {
@@ -14,6 +17,8 @@
   left: 50%;
   top: 50%;
   transform-origin: center center;
+  transform: translate(-50%, -50%) scale(0.66);
+  transform: translate(-50%, -50%) scale(calc(100cqw / 860px));
   will-change: transform;
 }
 

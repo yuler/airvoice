@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react';
 import { APP_VERSION } from '../../../lib/downloads';
 import { sceneAt } from './heroTimeline';
 import { IPhoneMock, type PhoneCopy } from './IPhoneMock';
@@ -16,32 +15,15 @@ const CANVAS_W = 860;
 const CANVAS_H = 570;
 
 export function HeroScene({ timeMs, copy }: { timeMs: number; copy: HeroSceneCopy }) {
-  const stageRef = useRef<HTMLDivElement>(null);
-  const [stageScale, setStageScale] = useState(0.66);
   const s = sceneAt(timeMs);
 
-  useEffect(() => {
-    const el = stageRef.current;
-    if (!el) return;
-    const sync = () => {
-      const w = el.clientWidth;
-      if (w > 0) setStageScale(w / CANVAS_W);
-    };
-    sync();
-    if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(sync);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
   return (
-    <div ref={stageRef} className="av-stage" aria-hidden="true">
+    <div className="av-stage" aria-hidden="true">
       <div
         className="av-stage-scaler"
         style={{
           width: `${CANVAS_W}px`,
           height: `${CANVAS_H}px`,
-          transform: `translate(-50%, -50%) scale(${stageScale})`,
         }}
       >
         <div
