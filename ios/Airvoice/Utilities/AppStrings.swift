@@ -216,6 +216,37 @@ struct AppStrings: Equatable {
     let voiceErrSpeechUnavailable: String
     let voiceErrUnsupportedAction: String
 
+    // Storage & Usage Stats
+    let sectionStorage: String
+    let storageCacheLabel: String
+    let storageCacheHint: String
+    let storageClearButton: String
+    let storageClearConfirmTitle: String
+    let storageClearConfirmBody: String
+    let storageClearConfirmAction: String
+    let toastCacheCleared: String
+    let statsTitle: String
+    let statsTotalCount: String
+    let statsTotalChars: String
+    let statsStreak: String
+    let statsDaysUnit: String
+    let statsTrend: String
+    let statsRange7D: String
+    let statsRange30D: String
+    let statsActiveHours: String
+    let statsPeakHourPrefix: String
+    let statsDevices: String
+    let statsEmpty: String
+    let statsResetButton: String
+    let statsResetConfirmTitle: String
+    let statsResetConfirmBody: String
+    let statsResetConfirmAction: String
+    let toastStatsReset: String
+
+    func statsPeakHour(_ hour: Int) -> String {
+        String(format: "%@ %02d:00", statsPeakHourPrefix, hour)
+    }
+
     func statusConnected(_ host: String?, isRelay: Bool = false) -> String {
         let trimmed = host?.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedHost = (trimmed?.isEmpty == false) ? trimmed! : defaultHostName

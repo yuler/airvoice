@@ -14,12 +14,14 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/yuler/airvoice/cli/config"
+	"github.com/yuler/airvoice/cli/history"
 	"github.com/yuler/airvoice/cli/instance"
 	"github.com/yuler/airvoice/cli/pairing"
 	"github.com/yuler/airvoice/cli/paste"
 	"github.com/yuler/airvoice/cli/protocol"
 	"github.com/yuler/airvoice/cli/relayclient"
 	"github.com/yuler/airvoice/cli/server"
+	"github.com/yuler/airvoice/cli/upgrade"
 	qr "rsc.io/qr"
 )
 
@@ -731,6 +733,43 @@ func (a *App) ClearHistory() error {
 		return fmt.Errorf("history store not initialized")
 	}
 	return a.history.Clear()
+}
+
+func (a *App) GetClearableStorageBytes() int64 {
+	var total int64
+	if a.history != nil {
+		total += a.history.ClearableBytes()
+	}
+	total += history.FileSize(upgrade.CachePath())
+	return total
+}
+
+func (a *App) ClearStorage() error {
+	if a.history != nil {
+		if err := a.history.Clear(); err != nil {
+			return err
+		}
+	}
+	if p := upgrade.CachePath(); p != "" {
+		if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+	return nil
+}
+
+func (a *App) GetUsageStats() (history.StatsSummary, error) {
+	if a.history == nil {
+		return history.StatsSummary{PeakHour: -1}, nil
+	}
+	return a.history.Stats(time.Now())
+}
+
+func (a *App) ResetUsageStats() error {
+	if a.history == nil {
+		return nil
+	}
+	return a.history.ResetStats()
 }
 
 func (a *App) SearchHistory(query string, limit int) ([]HistoryEntry, error) {

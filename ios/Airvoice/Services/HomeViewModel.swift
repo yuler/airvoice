@@ -457,6 +457,11 @@ final class HomeViewModel: ObservableObject {
         sendTimeoutTask = nil
 
         if ok {
+            let targetHost = connection.pairedHost?.displayName
+                ?? connection.hostName
+                ?? settings.strings.defaultHostName
+            UsageStatsStore.shared.record(content: sentContent, host: targetHost)
+
             if settings.hapticFeedbackEnabled {
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             }

@@ -28,6 +28,7 @@ import cc.yuler.airvoice.models.ShortcutOS
 import cc.yuler.airvoice.models.ThemeMode
 import cc.yuler.airvoice.models.VoiceCalibrationTarget
 import cc.yuler.airvoice.services.ActiveTransport
+import cc.yuler.airvoice.services.CacheStorageManager
 import cc.yuler.airvoice.services.ConnectionStatus
 import cc.yuler.airvoice.ui.components.IosStyleBottomSheet
 import cc.yuler.airvoice.ui.i18n.LocalAppStrings
@@ -56,8 +57,16 @@ fun SettingsBottomSheet(
     var renameDraft by remember { mutableStateOf("") }
     var deletingHost by remember { mutableStateOf<PairedHost?>(null) }
     var showResetConfirm by remember { mutableStateOf(false) }
+    var showClearCacheConfirm by remember { mutableStateOf(false) }
+    var cacheBytes by remember { mutableLongStateOf(0L) }
     var sheetToastMessage by remember { mutableStateOf<String?>(null) }
     var sheetToastToken by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(Unit) {
+        cacheBytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            CacheStorageManager.clearableBytes(context)
+        }
+    }
 
     LaunchedEffect(sheetToastToken) {
         if (sheetToastMessage != null) {
@@ -258,6 +267,57 @@ fun SettingsBottomSheet(
                     )
                 }
 
+                // 3.5 Storage & Cache
+                SettingsSection(title = strings.sectionStorage) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = strings.storageCacheLabel,
+                                    fontSize = 14.sp,
+                                    color = primaryTextColor()
+                                )
+                                Text(
+                                    text = CacheStorageManager.formatBytes(cacheBytes),
+                                    fontSize = 12.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = secondaryTextColor()
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            OutlinedButton(
+                                onClick = { showClearCacheConfirm = true },
+                                enabled = cacheBytes > 0L,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                modifier = Modifier.height(32.dp)
+                            ) {
+                                Text(
+                                    text = strings.storageClearButton,
+                                    fontSize = 12.sp,
+                                    color = if (cacheBytes > 0L) AppColors.statusBarError else secondaryTextColor()
+                                )
+                            }
+                        }
+                        Text(
+                            text = strings.storageCacheHint,
+                            fontSize = 12.sp,
+                            color = secondaryTextColor()
+                        )
+                    }
+                }
+
                 // 4. About
                 SettingsSection(title = strings.sectionAbout) {
                     Column(
@@ -384,6 +444,34 @@ fun SettingsBottomSheet(
             },
             dismissButton = {
                 TextButton(onClick = { deletingHost = null }) {
+                    Text(strings.cancel, color = secondaryTextColor())
+                }
+            }
+        )
+    }
+
+    if (showClearCacheConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearCacheConfirm = false },
+            containerColor = secondaryBackgroundColor(),
+            titleContentColor = primaryTextColor(),
+            textContentColor = secondaryTextColor(),
+            title = { Text(strings.storageClearConfirmTitle) },
+            text = { Text(strings.storageClearConfirmBody) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showClearCacheConfirm = false
+                        CacheStorageManager.clearCaches(context)
+                        cacheBytes = CacheStorageManager.clearableBytes(context)
+                        showLocalToast(strings.toastCacheCleared)
+                    }
+                ) {
+                    Text(strings.storageClearConfirmAction, color = AppColors.statusBarError)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearCacheConfirm = false }) {
                     Text(strings.cancel, color = secondaryTextColor())
                 }
             }

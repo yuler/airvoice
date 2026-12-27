@@ -17,6 +17,8 @@ struct SettingsSheetView: View {
     @State private var renameDraft = ""
     @State private var deletingHost: PairedHost?
     @State private var showResetConfirm = false
+    @State private var showClearCacheConfirm = false
+    @State private var cacheBytes: Int64 = 0
     @State private var showShortcutEditor = false
     @State private var toastMessage: String?
     @State private var isToastError = false
@@ -43,6 +45,7 @@ struct SettingsSheetView: View {
                         RemoteVoiceSettingsSection(settings: settings, speech: speech, theme: theme)
                         shortcutBarSection
                         connectionSection
+                        storageSection
                         aboutSection
                     }
                     .padding(.horizontal, 20)
@@ -116,6 +119,19 @@ struct SettingsSheetView: View {
                     settings: settings,
                     theme: theme
                 )
+            }
+            .alert(strings.storageClearConfirmTitle, isPresented: $showClearCacheConfirm) {
+                Button(strings.cancel, role: .cancel) {}
+                Button(strings.storageClearConfirmAction, role: .destructive) {
+                    CacheStorageManager.clearCaches()
+                    cacheBytes = CacheStorageManager.clearableBytes()
+                    showLocalToast(strings.toastCacheCleared)
+                }
+            } message: {
+                Text(strings.storageClearConfirmBody)
+            }
+            .onAppear {
+                cacheBytes = CacheStorageManager.clearableBytes()
             }
         }
         .preferredColorScheme(settings.themeMode.preferredColorScheme)
@@ -388,6 +404,47 @@ struct SettingsSheetView: View {
             .accessibilityLabel(strings.delete)
         }
         .padding(.vertical, 4)
+    }
+
+    private var storageSection: some View {
+        SettingsSectionCard(title: strings.sectionStorage, theme: theme) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(strings.storageCacheLabel)
+                            .font(.subheadline)
+                            .foregroundStyle(theme.primaryText)
+                        Text(CacheStorageManager.formatBytes(cacheBytes))
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundStyle(theme.secondaryText)
+                    }
+                    Spacer()
+                    Button {
+                        showClearCacheConfirm = true
+                    } label: {
+                        Text(strings.storageClearButton)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(cacheBytes > 0 ? theme.statusBarError : theme.secondaryText.opacity(0.5))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(theme.background)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .stroke(theme.border, lineWidth: 1)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(cacheBytes <= 0)
+                }
+
+                Text(strings.storageCacheHint)
+                    .font(.caption)
+                    .foregroundStyle(theme.secondaryText)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+        }
     }
 
     private var aboutSection: some View {
