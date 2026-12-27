@@ -294,7 +294,7 @@ func (v *DesktopView) renderVoiceHotkeySection(c *ui.Context, pal palette, str u
 				ui.Row(c).FillWidth().Children(func() {
 					if v.button(c, pal, str.VoiceHotkeyCopyCmd, "normal") {
 						writeClipboardText("airvoice trigger")
-						v.ShowToast(str.VoiceHotkeyCmdCopied, "success")
+						v.ShowSettingsToast(str.VoiceHotkeyCmdCopied, "success")
 					}
 				})
 			})

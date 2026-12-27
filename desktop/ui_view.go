@@ -23,46 +23,52 @@ type logEntry struct {
 
 // DesktopView renders the 320x500 Native UI matching prototypes/desktop.html and DESIGN.md.
 type DesktopView struct {
-	app     *App
-	win     *mygo.Window
-	version string
+	app         *App
+	win         *mygo.Window
+	settingsWin *mygo.Window
+	version     string
 
-	mu            sync.Mutex
-	theme         string
-	systemDark    bool
-	lang          string
-	langIdx       int
-	themeIdx      int
-	wideLayout    bool
-	showSettings  bool
-	hostIP        string
-	hostCheckedAt time.Time
-	qrBitmap      *ui.Bitmap
-	qrGrid        qrGrid
-	qrAnim        *qrAnim
-	qrRotating    bool
-	qrQueued      bool
-	pairingLink   string
-	pairingMeta   string
-	qrErr         string
-	logs          []logEntry
-	toastMsg      string
-	toastKind     string
-	toastUntil    time.Time
-	formModeIdx   int
-	formPort      string
-	formRelayURL  string
+	mu                 sync.Mutex
+	theme              string
+	systemDark         bool
+	lang               string
+	uiLocale           string
+	langIdx            int
+	themeIdx           int
+	wideLayout         bool
+	settingsOpen       bool
+	hostIP             string
+	hostCheckedAt      time.Time
+	qrBitmap           *ui.Bitmap
+	qrGrid             qrGrid
+	qrAnim             *qrAnim
+	qrRotating         bool
+	qrQueued           bool
+	pairingLink        string
+	pairingMeta        string
+	qrErr              string
+	logs               []logEntry
+	toastMsg           string
+	toastKind          string
+	toastUntil         time.Time
+	settingsToastMsg   string
+	settingsToastKind  string
+	settingsToastUntil time.Time
+	formModeIdx        int
+	formPort           string
+	formRelayURL       string
 	formRelayAuth      string
 	formVoiceHotkey    string
 	formVoiceDevice    string
 	formAutoStart      bool
 	formErr            string
-	portFocused     bool
-	relayFocused    bool
-	authFocused     bool
-	hotkeyRecording bool
-	hotkeyRecordErr string
-	access          accessibilityState
+	portFocused        bool
+	relayFocused       bool
+	authFocused        bool
+	hotkeyRecording    bool
+	hotkeyRecordErr    string
+	access             accessibilityState
+	newSettingsWin     func(mygo.WindowOptions) *mygo.Window
 }
 
 func NewDesktopView(app *App, version string) *DesktopView {
@@ -143,20 +149,37 @@ func (v *DesktopView) SyncSystem(systemDark bool) {
 	v.PaintWindow()
 }
 
-// PaintWindow matches the window chrome to the effective appearance.
+// PaintWindow matches window chrome to the effective appearance.
 func (v *DesktopView) PaintWindow() {
 	v.mu.Lock()
 	win := v.win
+	sw := v.settingsWin
 	dark := v.effectiveDark()
 	v.mu.Unlock()
-	if win == nil {
-		return
-	}
 	bg := "#ffffff"
 	if dark {
 		bg = "#000000"
 	}
-	_ = win.SetBackgroundColor(bg)
+	if win != nil {
+		_ = win.SetBackgroundColor(bg)
+	}
+	if sw != nil {
+		_ = sw.SetBackgroundColor(bg)
+	}
+}
+
+// Invalidate requests a redraw on the main window and, if open, the Settings window.
+func (v *DesktopView) Invalidate() {
+	v.mu.Lock()
+	win := v.win
+	sw := v.settingsWin
+	v.mu.Unlock()
+	if win != nil {
+		win.Invalidate()
+	}
+	if sw != nil {
+		sw.Invalidate()
+	}
 }
 
 func (v *DesktopView) ReloadPairing() {
@@ -237,13 +260,7 @@ func (v *DesktopView) AddLog(msg string) {
 	v.mu.Unlock()
 }
 
-func (v *DesktopView) ShowToast(msg, kind string) {
-	v.mu.Lock()
-	v.toastMsg = msg
-	v.toastKind = kind
-	v.toastUntil = time.Now().Add(2500 * time.Millisecond)
-	v.mu.Unlock()
-}
+// ShowToast, ShowSettingsToast, and renderToast live in ui_toast.go.
 
 func (v *DesktopView) Render(c *ui.Context) {
 	v.handleKeys(c)
@@ -252,12 +269,15 @@ func (v *DesktopView) Render(c *ui.Context) {
 
 	now := c.Now()
 	locale := c.Locale()
+	v.mu.Lock()
+	v.uiLocale = locale
+	v.mu.Unlock()
 	v.refreshHostIP()
 	v.mu.Lock()
 	dark := v.effectiveDark()
 	lang := v.lang
 	hostIP := v.hostIP
-	showSettings := v.showSettings
+	settingsOpen := v.settingsOpen
 	qrBmp := v.qrBitmap
 	qrErr := v.qrErr
 	pairingLink := v.pairingLink
@@ -305,15 +325,15 @@ func (v *DesktopView) Render(c *ui.Context) {
 	hint := v.app.GetFirewallHint()
 
 	ui.Column(c).Fill().Background(pal.BgPrimary).Children(func() {
-		v.renderHeader(c, pal, showSettings)
+		v.renderHeader(c, pal, settingsOpen)
 		v.renderStatusStrip(c, pal, str, status, settings, relayEnabled, hostIP)
 		v.renderFirewallBanner(c, pal, str, hint, false)
 		v.renderOmarchyTrayHint(c, pal, str)
 		if showAccessBanner {
 			v.renderAccessibilityBanner(c, pal, str)
 		}
-		v.renderBody(c, pal, str, status, relayEnabled, isConnected, showSettings, wide, qrBmp, qrErr, pairingLink, pairingMeta, logs)
-		v.renderFooter(c, pal, str, showSettings, isConnected)
+		v.renderBody(c, pal, str, status, relayEnabled, isConnected, wide, qrBmp, qrErr, pairingLink, pairingMeta, logs)
+		v.renderFooter(c, pal, str, isConnected)
 	})
 	if showAccessGuide {
 		v.renderAccessibilityGuide(c, pal, str, dark, now)
@@ -321,7 +341,7 @@ func (v *DesktopView) Render(c *ui.Context) {
 	v.renderToast(c, pal, toastMsg, toastKind, toastUntil)
 }
 
-func (v *DesktopView) renderHeader(c *ui.Context, pal palette, showSettings bool) {
+func (v *DesktopView) renderHeader(c *ui.Context, pal palette, settingsOpen bool) {
 	bar := c.TitleBar()
 	right := bar.Right
 	if right < 8 {
@@ -343,8 +363,8 @@ func (v *DesktopView) renderHeader(c *ui.Context, pal palette, showSettings bool
 			}
 			ui.Text(c, "Airvoice").FontSize(15).Bold().TextColor(pal.PrimaryText)
 		})
-		if v.iconButton(c, pal, showSettings, right, (height-36)/2) {
-			v.toggleSettings()
+		if v.iconButton(c, pal, settingsOpen, right, (height-36)/2) {
+			v.OpenSettings()
 		}
 	})
 }
@@ -456,7 +476,7 @@ func (v *DesktopView) renderStatusStrip(c *ui.Context, pal palette, str uiString
 						ui.Text(c, relayTagText).FontSize(11).TextColor(pal.AccentBlue)
 					})
 					if tag.Clicked() {
-						v.openSettings()
+						v.OpenSettings()
 					}
 				}
 				if relayStateText != "" {
@@ -483,7 +503,7 @@ func (v *DesktopView) renderStatusStrip(c *ui.Context, pal palette, str uiString
 					ui.Text(c, hk).FontSize(11).TextColor(pal.AccentBlue)
 				})
 				if tag.Clicked() {
-					v.openSettings()
+					v.OpenSettings()
 				}
 			})
 		}
@@ -502,6 +522,7 @@ func (v *DesktopView) toggleRelay(enabled bool) {
 		v.app.ResumeVoiceHotkey()
 	}
 	v.ReloadPairing()
+	v.Invalidate()
 }
 
 func (v *DesktopView) renderFirewallBanner(c *ui.Context, pal palette, str uiStrings, hint FirewallHint, isRelay bool) {
@@ -554,11 +575,9 @@ func nextWide(wide bool, width float32) bool {
 	return width >= splitEnter
 }
 
-func (v *DesktopView) renderBody(c *ui.Context, pal palette, str uiStrings, status ConnectionStatus, isRelay, isConnected, showSettings, wide bool, qrBmp *ui.Bitmap, qrErr, pairingLink, pairingMeta string, logs []logEntry) {
+func (v *DesktopView) renderBody(c *ui.Context, pal palette, str uiStrings, status ConnectionStatus, isRelay, isConnected, wide bool, qrBmp *ui.Bitmap, qrErr, pairingLink, pairingMeta string, logs []logEntry) {
 	ui.Column(c).Grow(1).FillWidth().Padding(16).Gap(14).Children(func() {
 		switch {
-		case showSettings:
-			v.renderSettings(c, pal, str)
 		case wide:
 			ui.Row(c).Fill().Gap(16).AlignItems(ui.Stretch).Children(func() {
 				ui.Column(c).Width(splitLeft).Shrink(0).Children(func() {
@@ -627,17 +646,16 @@ func (v *DesktopView) svgIconButton(c *ui.Context, pal palette, icon *ui.SVG, la
 // renderDeviceCard and renderLogs live in ui_activity.go.
 // renderSettings lives in ui_settings.go.
 
-func (v *DesktopView) renderFooter(c *ui.Context, pal palette, str uiStrings, showSettings, isConnected bool) {
+func (v *DesktopView) renderFooter(c *ui.Context, pal palette, str uiStrings, isConnected bool) {
 	ui.Row(c).FillWidth().Padding(12, 16, 14, 16).
 		BorderWidth(1, 0, 0, 0).BorderColor(pal.Border).
 		AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-		switch {
-		case isConnected && !showSettings:
+		if isConnected {
 			ui.Text(c, "v"+v.version).FontSize(11).TextColor(pal.MutedText)
 			if v.button(c, pal, str.Disconnect, "danger") {
 				go v.app.DisconnectClients()
 			}
-		default:
+		} else {
 			ui.Text(c, "v"+v.version).FontSize(11).TextColor(pal.MutedText)
 		}
 	})
@@ -693,42 +711,4 @@ func (v *DesktopView) runRotate(str uiStrings, from qrGrid) {
 	v.mu.Unlock()
 	v.ShowToast(str.Refreshed, "success")
 	v.app.notifyUI()
-}
-
-func (v *DesktopView) renderToast(c *ui.Context, pal palette, msg, kind string, until time.Time) {
-	if msg == "" {
-		return
-	}
-	const life = 2500 * time.Millisecond
-	const boxW float32 = 220
-	left := until.Sub(c.Now())
-	if left < 0 {
-		left = 0
-	}
-	frac := float32(left) / float32(life)
-	if frac > 1 {
-		frac = 1
-	}
-	bar := c.TitleBar()
-	top := bar.Height
-	if top < 48 {
-		top = 48
-	}
-	top += 8
-	dot := pal.Success
-	if kind == "error" {
-		dot = pal.Error
-	} else if kind == "info" {
-		dot = pal.AccentBlue
-	}
-	ui.Overlay(c, func() {
-		ui.Column(c).Absolute().Right(16).Top(top).Width(boxW).Height(36).
-			Radius(12).Clip().Background(pal.BgSecondary).Border(1, pal.Border).Children(func() {
-			ui.Row(c).Grow(1).Padding(0, 12).AlignItems(ui.Center).Gap(8).Children(func() {
-				ui.Box(c).Size(8, 8).Radius(9999).Background(dot).Shrink(0)
-				ui.Text(c, msg).FontSize(12).TextColor(pal.PrimaryText).Ellipsis("…")
-			})
-			ui.Box(c).Height(2).Width(boxW * frac).Background(pal.AccentBlue)
-		})
-	})
 }

@@ -11,12 +11,13 @@ import (
 )
 
 type TrayManager struct {
-	app        *App
-	win        *mygo.Window
-	once       sync.Once
-	mu         sync.Mutex
-	tray       *mygo.Tray
-	statusItem *mygo.MenuItem
+	app            *App
+	win            *mygo.Window
+	onOpenSettings func()
+	once           sync.Once
+	mu             sync.Mutex
+	tray           *mygo.Tray
+	statusItem     *mygo.MenuItem
 	pulseGen       int
 	pulsing        bool
 	voiceListening bool
@@ -30,6 +31,14 @@ func NewTrayManager(app *App) *TrayManager {
 func (t *TrayManager) AttachWindow(win *mygo.Window) {
 	t.mu.Lock()
 	t.win = win
+	t.mu.Unlock()
+}
+
+// SetOnOpenSettings registers the callback invoked when the user clicks
+// Settings… in the tray menu.
+func (t *TrayManager) SetOnOpenSettings(fn func()) {
+	t.mu.Lock()
+	t.onOpenSettings = fn
 	t.mu.Unlock()
 }
 
@@ -61,6 +70,12 @@ func (t *TrayManager) Start() {
 				t.hideWindow()
 			},
 		}
+		settingsItem := &mygo.MenuItem{
+			Label: "Settings…",
+			Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
+				t.openSettings()
+			},
+		}
 		quitItem := &mygo.MenuItem{
 			Label: "Quit Airvoice",
 			Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
@@ -73,6 +88,7 @@ func (t *TrayManager) Start() {
 			mygo.Separator(),
 			showItem,
 			hideItem,
+			settingsItem,
 			updater.MenuItem(),
 			mygo.Separator(),
 			quitItem,
@@ -114,6 +130,15 @@ func (t *TrayManager) hideWindow() {
 	t.mu.Unlock()
 	if win != nil {
 		win.Hide()
+	}
+}
+
+func (t *TrayManager) openSettings() {
+	t.mu.Lock()
+	fn := t.onOpenSettings
+	t.mu.Unlock()
+	if fn != nil {
+		fn()
 	}
 }
 

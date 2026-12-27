@@ -11,7 +11,14 @@ import (
 	"github.com/yuler/airvoice/cli/config"
 )
 
-const selfHostDeployCommand = "git clone https://github.com/yuler/airvoice.git && cd airvoice/deploy/relay && docker compose up -d"
+const (
+	selfHostDeployCommand  = "git clone https://github.com/yuler/airvoice.git && cd airvoice/deploy/relay && docker compose up -d"
+	settingsWindowStateKey = "settings"
+	settingsWindowWidth    = 320
+	settingsWindowHeight   = 500
+	settingsWindowMinW     = 320
+	settingsWindowMinH     = 420
+)
 
 func relayModeIndex(mode string) int {
 	switch config.NormalizeRelayMode(mode) {
@@ -35,31 +42,57 @@ func relayModeFromIndex(idx int) string {
 	}
 }
 
+func settingsWindowOptions(title, bg string, render func(*ui.Context)) mygo.WindowOptions {
+	return mygo.WindowOptions{
+		Title:                title,
+		Width:                settingsWindowWidth,
+		Height:               settingsWindowHeight,
+		MinWidth:             settingsWindowMinW,
+		MinHeight:            settingsWindowMinH,
+		TitleBarStyle:        mygo.TitleBarHidden,
+		TrafficLightPosition: &mygo.Point{X: 12, Y: 14},
+		BackgroundColor:      bg,
+		StateKey:             settingsWindowStateKey,
+		Content:              ui.View(render),
+	}
+}
+
 func (v *DesktopView) handleKeys(c *ui.Context) {
 	v.mu.Lock()
-	recording := v.hotkeyRecording
-	open := v.showSettings
 	accessOpen := v.access.open
+	v.mu.Unlock()
+	if c.Shortcut(ui.Cmd, ui.KeyComma) && !c.ShortcutRepeated() {
+		v.OpenSettings()
+	}
+	if c.Shortcut(0, ui.KeyEscape) && !c.ShortcutRepeated() && accessOpen {
+		v.DismissAccessibilityGuide()
+	}
+}
+
+func (v *DesktopView) handleSettingsKeys(c *ui.Context) {
+	v.mu.Lock()
+	recording := v.hotkeyRecording
 	v.mu.Unlock()
 	if recording {
 		return
 	}
-	if c.Shortcut(ui.Cmd, ui.KeyComma) && !c.ShortcutRepeated() {
-		v.toggleSettings()
-	}
-	if c.Shortcut(0, ui.KeyEscape) && !c.ShortcutRepeated() {
-		if accessOpen {
-			v.DismissAccessibilityGuide()
-		} else if open {
-			v.closeSettings()
-		}
+	if (c.Shortcut(ui.Cmd, ui.KeyW) || c.Shortcut(0, ui.KeyEscape)) && !c.ShortcutRepeated() {
+		v.CloseSettings()
 	}
 }
 
-func (v *DesktopView) openSettings() {
+// OpenSettings opens the standalone Settings window, or focuses and raises it
+// if it is already open.
+func (v *DesktopView) OpenSettings() {
 	v.mu.Lock()
-	wasOpen := v.showSettings
-	v.showSettings = true
+	if sw := v.settingsWin; sw != nil {
+		v.mu.Unlock()
+		sw.Show()
+		sw.Focus()
+		return
+	}
+	wasOpen := v.settingsOpen
+	v.settingsOpen = true
 	wasRecording := false
 	if !wasOpen {
 		v.portFocused = false
@@ -67,37 +100,77 @@ func (v *DesktopView) openSettings() {
 		v.authFocused = false
 		wasRecording = v.syncFormFromSettings(v.app.GetSettings())
 	}
+	dark := v.effectiveDark()
+	lang := v.lang
+	locale := v.uiLocale
+	factory := v.newSettingsWin
 	v.mu.Unlock()
+
 	if wasRecording {
 		v.app.ResumeVoiceHotkey()
 	}
+	if factory == nil {
+		factory = mygo.NewWindow
+	}
+	bg := "#ffffff"
+	if dark {
+		bg = "#000000"
+	}
+	title := getStrings(displayLang(lang, locale)).SettingsTitle
+	sw := factory(settingsWindowOptions(title, bg, v.RenderSettings))
+	if sw != nil {
+		v.mu.Lock()
+		v.settingsWin = sw
+		v.mu.Unlock()
+		sw.OnClose(func(_ *mygo.CloseEvent) {
+			v.onSettingsWindowClosed(sw)
+		})
+	}
+	v.Invalidate()
 }
 
-func (v *DesktopView) toggleSettings() {
+// CloseSettings flushes any pending Settings edits, cancels active hotkey
+// recording, and closes the standalone Settings window if open.
+func (v *DesktopView) CloseSettings() {
+	v.flushSettingsOnClose()
 	v.mu.Lock()
-	v.showSettings = !v.showSettings
-	open := v.showSettings
+	sw := v.settingsWin
+	if sw == nil {
+		v.settingsOpen = false
+		v.settingsToastMsg = ""
+	}
 	v.mu.Unlock()
-	if open {
-		v.mu.Lock()
-		v.portFocused = false
-		v.relayFocused = false
-		v.authFocused = false
-		wasRecording := v.syncFormFromSettings(v.app.GetSettings())
-		v.mu.Unlock()
-		if wasRecording {
-			v.app.ResumeVoiceHotkey()
-		}
+	if sw != nil {
+		sw.Close()
+		return
+	}
+	v.Invalidate()
+}
+
+func (v *DesktopView) onSettingsWindowClosed(sw *mygo.Window) {
+	v.flushSettingsOnClose()
+	v.mu.Lock()
+	if v.settingsWin == sw {
+		v.settingsWin = nil
+		v.settingsOpen = false
+		v.settingsToastMsg = ""
+	}
+	v.mu.Unlock()
+	v.Invalidate()
+}
+
+func (v *DesktopView) flushSettingsOnClose() {
+	v.mu.Lock()
+	dirtyText := v.portFocused || v.relayFocused || v.authFocused
+	v.portFocused = false
+	v.relayFocused = false
+	v.authFocused = false
+	v.mu.Unlock()
+	if dirtyText {
+		v.persistForm()
 	} else {
 		v.cancelHotkeyRecording()
 	}
-}
-
-func (v *DesktopView) closeSettings() {
-	v.cancelHotkeyRecording()
-	v.mu.Lock()
-	v.showSettings = false
-	v.mu.Unlock()
 }
 
 func (v *DesktopView) commitText(in ui.Element, focused *bool) {
@@ -134,8 +207,14 @@ func (v *DesktopView) applyLanguage(lang string) {
 	v.mu.Lock()
 	v.lang = lang
 	v.langIdx = langIndex(lang)
+	sw := v.settingsWin
+	locale := v.uiLocale
 	v.mu.Unlock()
 	v.persistForm()
+	if sw != nil {
+		sw.SetTitle(getStrings(displayLang(lang, locale)).SettingsTitle)
+	}
+	v.Invalidate()
 }
 
 func (v *DesktopView) applyTheme(theme string) {
@@ -151,6 +230,7 @@ func (v *DesktopView) applyTheme(theme string) {
 		v.PaintWindow()
 	}
 	v.persistForm()
+	v.Invalidate()
 }
 
 func (v *DesktopView) persistForm() {
@@ -231,6 +311,59 @@ func (v *DesktopView) persistForm() {
 		cur.RelayURL != next.RelayURL || cur.RelayAuthKey != next.RelayAuthKey {
 		v.ReloadPairing()
 	}
+	v.Invalidate()
+}
+
+// RenderSettings renders the standalone Settings window.
+func (v *DesktopView) RenderSettings(c *ui.Context) {
+	v.handleSettingsKeys(c)
+	now := c.Now()
+	locale := c.Locale()
+
+	v.mu.Lock()
+	v.uiLocale = locale
+	dark := v.effectiveDark()
+	lang := v.lang
+	toastMsg := ""
+	toastKind := v.settingsToastKind
+	toastUntil := v.settingsToastUntil
+	if v.settingsToastMsg != "" && now.Before(v.settingsToastUntil) {
+		toastMsg = v.settingsToastMsg
+	}
+	v.mu.Unlock()
+
+	if toastMsg != "" {
+		c.AnimationFrame()
+	}
+
+	pal := lightPalette
+	if dark {
+		pal = darkPalette
+	}
+	c.SetTheme(mygoTheme(dark))
+	str := getStrings(displayLang(lang, locale))
+
+	ui.Column(c).Fill().Background(pal.BgPrimary).Children(func() {
+		v.renderSettingsHeader(c, pal, str)
+		ui.Column(c).Grow(1).FillWidth().Padding(16).Children(func() {
+			v.renderSettings(c, pal, str)
+		})
+	})
+	v.renderToast(c, pal, toastMsg, toastKind, toastUntil)
+}
+
+func (v *DesktopView) renderSettingsHeader(c *ui.Context, pal palette, str uiStrings) {
+	bar := c.TitleBar()
+	height := bar.Height
+	if height < 48 {
+		height = 48
+	}
+	ui.Box(c).FillWidth().Height(height).
+		BorderWidth(0, 0, 1, 0).BorderColor(pal.Border).DragWindow().Children(func() {
+		ui.Row(c).Fill().Center().Children(func() {
+			ui.Text(c, str.SettingsTitle).FontSize(15).Bold().TextColor(pal.PrimaryText)
+		})
+	})
 }
 
 func (v *DesktopView) renderSettings(c *ui.Context, pal palette, str uiStrings) {
@@ -286,7 +419,7 @@ func (v *DesktopView) renderSettings(c *ui.Context, pal palette, str uiStrings) 
 				ui.Row(c).FillWidth().Children(func() {
 					if v.button(c, pal, str.RelayCopyDeploy, "normal") {
 						mygo.Clipboard.WriteText(selfHostDeployCommand)
-						v.ShowToast(str.RelayDeployCopied, "success")
+						v.ShowSettingsToast(str.RelayDeployCopied, "success")
 					}
 				})
 			}

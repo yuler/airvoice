@@ -216,11 +216,11 @@ func TestHotkeyRecorderFlowWithTester(t *testing.T) {
 
 	v := NewDesktopView(app, "0.7.0")
 	v.mu.Lock()
-	v.showSettings = true
+	v.settingsOpen = true
 	v.lang = "en-US"
 	v.mu.Unlock()
 
-	tester := ui.NewTester(v.Render, 320, 960)
+	tester := ui.NewTester(v.RenderSettings, 320, 960)
 
 	// 1. Start recording via click on the keycap label ("Alt" or "Option") -> suspends active hotkey.
 	clickLabel := voiceHotkeyKeycaps("Alt+Space", "linux")[0]
@@ -251,7 +251,7 @@ func TestHotkeyRecorderFlowWithTester(t *testing.T) {
 	if v.hotkeyRecording {
 		t.Fatal("expected Escape to exit recording mode")
 	}
-	if !v.showSettings {
+	if !v.settingsOpen {
 		t.Fatal("expected Escape while recording not to close Settings")
 	}
 	if !backend.registered["Alt+Space"] {
@@ -317,11 +317,11 @@ func TestWaylandHidesRecorderAndShowsTriggerTip(t *testing.T) {
 	app := newTestApp(t)
 	v := NewDesktopView(app, "0.7.0")
 	v.mu.Lock()
-	v.showSettings = true
+	v.settingsOpen = true
 	v.lang = "en-US"
 	v.mu.Unlock()
 
-	tester := ui.NewTester(v.Render, 320, 960)
+	tester := ui.NewTester(v.RenderSettings, 320, 960)
 
 	// Recorder placeholder should not be rendered on Wayland.
 	if err := tester.Click("Click to record shortcut"); err == nil {
@@ -355,7 +355,7 @@ func TestToggleRelayWhileRecordingResumesHotkey(t *testing.T) {
 
 	v := NewDesktopView(app, "0.7.0")
 	v.mu.Lock()
-	v.showSettings = true
+	v.settingsOpen = true
 	v.lang = "en-US"
 	v.mu.Unlock()
 
@@ -400,7 +400,7 @@ func TestPersistFormWhileRecordingResumesHotkey(t *testing.T) {
 
 	v := NewDesktopView(app, "0.7.0")
 	v.mu.Lock()
-	v.showSettings = true
+	v.settingsOpen = true
 	v.lang = "en-US"
 	v.mu.Unlock()
 
