@@ -1,11 +1,11 @@
 min_version = "2024.11.0"
 
 [tools]
-go = "1.27.3"
+go = "1.27.4"
 node = "24"
-gum = "0.17"
+gum = "2.0.2"
 swift = { version = "6.3", os = ["macos"] }
-xcodegen = { version = "2.44.1", os = ["macos"] }
+xcodegen = { version = "2.48.0", os = ["macos"] }
 "github:RevylAI/greenlight" = { version = "0.2.0", bin = "greenlight" }
 codex = "latest"
 
