@@ -208,7 +208,9 @@ final class UsageStatsStore: ObservableObject {
 enum CacheStorageManager {
     static func clearableBytes() -> Int64 {
         let fm = FileManager.default
-        var total = Int64(URLCache.shared.currentDiskUsage)
+        // URLCache's disk storage lives inside the Caches directory, so walking
+        // that directory already counts it; adding currentDiskUsage would double-count.
+        var total: Int64 = 0
         if let cachesURL = fm.urls(for: .cachesDirectory, in: .userDomainMask).first {
             total += directorySize(at: cachesURL)
         }

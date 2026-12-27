@@ -1,7 +1,9 @@
 package history
 
 import (
+	"context"
 	"database/sql"
+	"net/url"
 	"os"
 	"path/filepath"
 	"time"
@@ -38,7 +40,9 @@ func Open(dbPath string) (*Store, error) {
 		return nil, err
 	}
 
-	db, err := sql.Open("sqlite", dbPath)
+	// Apply busy_timeout through the DSN so every pooled connection waits for
+	// locks held by other Airvoice processes instead of failing immediately.
+	db, err := sql.Open("sqlite", sqliteDSN(dbPath))
 	if err != nil {
 		return nil, err
 	}
@@ -82,27 +86,51 @@ func Open(dbPath string) (*Store, error) {
 	return s, nil
 }
 
-func (s *Store) ensureStatsBackfilled() error {
-	var done string
-	err := s.db.QueryRow("SELECT value FROM meta WHERE key = ?", backfillMetaKey).Scan(&done)
-	if err == nil && done == "1" {
-		return nil
+// sqliteDSN returns a file: URI for dbPath with busy_timeout set for all connections.
+func sqliteDSN(dbPath string) string {
+	abs, err := filepath.Abs(dbPath)
+	if err != nil {
+		abs = dbPath
 	}
-	if err != nil && err != sql.ErrNoRows {
+	u := url.URL{Scheme: "file", Path: filepath.ToSlash(abs)}
+	q := url.Values{}
+	q.Set("_pragma", "busy_timeout(5000)")
+	u.RawQuery = q.Encode()
+	return u.String()
+}
+
+func (s *Store) ensureStatsBackfilled() error {
+	if done, err := s.statsBackfillDone(s.db.QueryRow); err != nil || done {
 		return err
 	}
 
-	tx, err := s.db.Begin()
+	// Take the write lock up front (BEGIN IMMEDIATE) so concurrent openers wait
+	// instead of failing with SQLITE_BUSY when upgrading a read lock, then
+	// re-check the flag so only the first process performs the backfill.
+	ctx := context.Background()
+	conn, err := s.db.Conn(ctx)
 	if err != nil {
 		return err
 	}
+	defer conn.Close()
+
+	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		return err
+	}
+	committed := false
 	defer func() {
-		if tx != nil {
-			_ = tx.Rollback()
+		if !committed {
+			_, _ = conn.ExecContext(ctx, "ROLLBACK")
 		}
 	}()
 
-	rows, err := tx.Query("SELECT content, COALESCE(device, ''), created_at FROM history")
+	if done, err := s.statsBackfillDone(func(query string, args ...any) *sql.Row {
+		return conn.QueryRowContext(ctx, query, args...)
+	}); err != nil || done {
+		return err
+	}
+
+	rows, err := conn.QueryContext(ctx, "SELECT content, COALESCE(device, ''), created_at FROM history")
 	if err != nil {
 		return err
 	}
@@ -147,7 +175,7 @@ func (s *Store) ensureStatsBackfilled() error {
 	rows.Close()
 
 	for k, v := range agg {
-		if _, err := tx.Exec(
+		if _, err := conn.ExecContext(ctx,
 			`INSERT INTO usage_stats (date, hour, device, count, chars)
 			 VALUES (?, ?, ?, ?, ?)
 			 ON CONFLICT(date, hour, device) DO UPDATE SET
@@ -159,18 +187,30 @@ func (s *Store) ensureStatsBackfilled() error {
 		}
 	}
 
-	if _, err := tx.Exec(
+	if _, err := conn.ExecContext(ctx,
 		"INSERT OR REPLACE INTO meta (key, value) VALUES (?, '1')",
 		backfillMetaKey,
 	); err != nil {
 		return err
 	}
 
-	if err := tx.Commit(); err != nil {
+	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
 		return err
 	}
-	tx = nil
+	committed = true
 	return nil
+}
+
+func (s *Store) statsBackfillDone(queryRow func(query string, args ...any) *sql.Row) (bool, error) {
+	var done string
+	err := queryRow("SELECT value FROM meta WHERE key = ?", backfillMetaKey).Scan(&done)
+	if err == sql.ErrNoRows {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return done == "1", nil
 }
 
 // Add inserts a received text entry into history and increments usage_stats.
