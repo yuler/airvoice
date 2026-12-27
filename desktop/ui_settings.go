@@ -102,6 +102,7 @@ func (v *DesktopView) OpenSettings() {
 	}
 	dark := v.effectiveDark()
 	lang := v.lang
+	locale := v.uiLocale
 	factory := v.newSettingsWin
 	v.mu.Unlock()
 
@@ -115,7 +116,7 @@ func (v *DesktopView) OpenSettings() {
 	if dark {
 		bg = "#000000"
 	}
-	title := getStrings(displayLang(lang, "")).SettingsTitle
+	title := getStrings(displayLang(lang, locale)).SettingsTitle
 	sw := factory(settingsWindowOptions(title, bg, v.RenderSettings))
 	if sw != nil {
 		v.mu.Lock()
@@ -207,10 +208,11 @@ func (v *DesktopView) applyLanguage(lang string) {
 	v.lang = lang
 	v.langIdx = langIndex(lang)
 	sw := v.settingsWin
+	locale := v.uiLocale
 	v.mu.Unlock()
 	v.persistForm()
 	if sw != nil {
-		sw.SetTitle(getStrings(displayLang(lang, "")).SettingsTitle)
+		sw.SetTitle(getStrings(displayLang(lang, locale)).SettingsTitle)
 	}
 	v.Invalidate()
 }
@@ -319,6 +321,7 @@ func (v *DesktopView) RenderSettings(c *ui.Context) {
 	locale := c.Locale()
 
 	v.mu.Lock()
+	v.uiLocale = locale
 	dark := v.effectiveDark()
 	lang := v.lang
 	toastMsg := ""

@@ -32,6 +32,7 @@ type DesktopView struct {
 	theme              string
 	systemDark         bool
 	lang               string
+	uiLocale           string
 	langIdx            int
 	themeIdx           int
 	wideLayout         bool
@@ -268,6 +269,9 @@ func (v *DesktopView) Render(c *ui.Context) {
 
 	now := c.Now()
 	locale := c.Locale()
+	v.mu.Lock()
+	v.uiLocale = locale
+	v.mu.Unlock()
 	v.refreshHostIP()
 	v.mu.Lock()
 	dark := v.effectiveDark()

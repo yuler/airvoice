@@ -135,16 +135,13 @@ func main() {
 		}
 
 		mygo.App.OnActivate(func(hasVisibleWindows bool) {
-			if !hasVisibleWindows {
+			// Bring the main window back even when the Settings window is
+			// still visible, e.g. after the main window was closed to the tray.
+			if !hasVisibleWindows || !win.IsVisible() {
 				win.Show()
-				win.Focus()
-				tray.ClearAttention()
-				return
 			}
-			if win.IsVisible() {
-				win.Focus()
-				tray.ClearAttention()
-			}
+			win.Focus()
+			tray.ClearAttention()
 		})
 		mygo.App.OnDidBecomeActive(func() {
 			if win.IsVisible() {
