@@ -26,6 +26,7 @@ type DesktopView struct {
 	app         *App
 	win         *mygo.Window
 	settingsWin *mygo.Window
+	statsWin    *mygo.Window
 	version     string
 
 	mu                 sync.Mutex
@@ -35,8 +36,15 @@ type DesktopView struct {
 	uiLocale           string
 	langIdx            int
 	themeIdx           int
-	wideLayout         bool
-	settingsOpen       bool
+	wideLayout          bool
+	settingsOpen        bool
+	statsOpen           bool
+	statsRangeIdx       int
+	statsResetConfirm   bool
+	statsToastMsg       string
+	statsToastKind      string
+	statsToastUntil     time.Time
+	storageClearConfirm bool
 	hostIP             string
 	hostCheckedAt      time.Time
 	qrBitmap           *ui.Bitmap
@@ -69,6 +77,7 @@ type DesktopView struct {
 	hotkeyRecordErr    string
 	access             accessibilityState
 	newSettingsWin     func(mygo.WindowOptions) *mygo.Window
+	newStatsWin        func(mygo.WindowOptions) *mygo.Window
 }
 
 func NewDesktopView(app *App, version string) *DesktopView {
@@ -154,6 +163,7 @@ func (v *DesktopView) PaintWindow() {
 	v.mu.Lock()
 	win := v.win
 	sw := v.settingsWin
+	stw := v.statsWin
 	dark := v.effectiveDark()
 	v.mu.Unlock()
 	bg := "#ffffff"
@@ -166,19 +176,26 @@ func (v *DesktopView) PaintWindow() {
 	if sw != nil {
 		_ = sw.SetBackgroundColor(bg)
 	}
+	if stw != nil {
+		_ = stw.SetBackgroundColor(bg)
+	}
 }
 
-// Invalidate requests a redraw on the main window and, if open, the Settings window.
+// Invalidate requests a redraw on the main window and, if open, secondary windows.
 func (v *DesktopView) Invalidate() {
 	v.mu.Lock()
 	win := v.win
 	sw := v.settingsWin
+	stw := v.statsWin
 	v.mu.Unlock()
 	if win != nil {
 		win.Invalidate()
 	}
 	if sw != nil {
 		sw.Invalidate()
+	}
+	if stw != nil {
+		stw.Invalidate()
 	}
 }
 
@@ -363,10 +380,28 @@ func (v *DesktopView) renderHeader(c *ui.Context, pal palette, settingsOpen bool
 			}
 			ui.Text(c, "Airvoice").FontSize(15).Bold().TextColor(pal.PrimaryText)
 		})
+		v.mu.Lock()
+		statsOpen := v.statsOpen
+		v.mu.Unlock()
+		if v.statsIconButton(c, pal, statsOpen, right+36, (height-36)/2) {
+			v.OpenStats()
+		}
 		if v.iconButton(c, pal, settingsOpen, right, (height-36)/2) {
 			v.OpenSettings()
 		}
 	})
+}
+
+func (v *DesktopView) statsIconButton(c *ui.Context, pal palette, active bool, right, top float32) bool {
+	btn := ui.Button(c, "").Absolute().Right(right).Top(top).Size(36, 36).Padding(0).Center()
+	fg := pal.SecondaryText
+	if active {
+		fg = pal.AccentBlue
+	}
+	btn.Children(func() {
+		ui.Icon(c, statsIcon).Size(18, 18).TextColor(fg)
+	})
+	return btn.Clicked()
 }
 
 func (v *DesktopView) iconButton(c *ui.Context, pal palette, active bool, right, top float32) bool {

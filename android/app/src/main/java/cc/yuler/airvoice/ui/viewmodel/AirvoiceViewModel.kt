@@ -33,6 +33,7 @@ import cc.yuler.airvoice.services.SendTrigger
 import cc.yuler.airvoice.services.ShortcutStore
 import cc.yuler.airvoice.services.StorageManager
 import cc.yuler.airvoice.services.TapDispatcher
+import cc.yuler.airvoice.services.UsageStatsStore
 import cc.yuler.airvoice.services.VoiceCalibrationStore
 import cc.yuler.airvoice.services.WifiNetworkMonitor
 import cc.yuler.airvoice.ui.i18n.AppStrings
@@ -69,6 +70,7 @@ class AirvoiceViewModel internal constructor(
     enableWifiMonitor: Boolean = false,
     val shortcutStore: ShortcutStore = ShortcutStore(application),
     val voiceCalibrationStore: VoiceCalibrationStore = VoiceCalibrationStore(application),
+    val usageStatsStore: UsageStatsStore = UsageStatsStore(application),
     private val imeInfoProvider: ImeInfoProvider = AndroidImeInfoProvider(application),
     tapDispatcher: TapDispatcher = AccessibilityTapDispatcher
 ) : AndroidViewModel(application) {
@@ -79,6 +81,7 @@ class AirvoiceViewModel internal constructor(
         enableWifiMonitor = true,
         shortcutStore = ShortcutStore(application),
         voiceCalibrationStore = VoiceCalibrationStore(application),
+        usageStatsStore = UsageStatsStore(application),
         imeInfoProvider = AndroidImeInfoProvider(application),
         tapDispatcher = AccessibilityTapDispatcher
     )
@@ -624,6 +627,11 @@ class AirvoiceViewModel internal constructor(
         val shouldAppendEnter = appendEnterOnNextAck.getAndSet(false) && trigger == SendTrigger.MANUAL
         when (result) {
             SendResult.SUCCESS -> {
+                val targetHost = _pairedHost.value?.displayName
+                    ?: (connectionManager.status.value as? ConnectionStatus.Connected)?.host
+                    ?: strings.defaultHostName
+                usageStatsStore.record(sentText, targetHost)
+
                 val currentText = _inputText.value
                 val remaining = if (currentText.startsWith(sentText)) {
                     currentText.removePrefix(sentText)

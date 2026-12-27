@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/plugins/updater"
 	"github.com/egoist/mygo/ui"
 	"github.com/yuler/airvoice/cli/config"
+	"github.com/yuler/airvoice/cli/history"
 )
 
 const (
@@ -208,11 +209,16 @@ func (v *DesktopView) applyLanguage(lang string) {
 	v.lang = lang
 	v.langIdx = langIndex(lang)
 	sw := v.settingsWin
+	stw := v.statsWin
 	locale := v.uiLocale
 	v.mu.Unlock()
 	v.persistForm()
+	s := getStrings(displayLang(lang, locale))
 	if sw != nil {
-		sw.SetTitle(getStrings(displayLang(lang, locale)).SettingsTitle)
+		sw.SetTitle(s.SettingsTitle)
+	}
+	if stw != nil {
+		stw.SetTitle(s.StatsTitle)
 	}
 	v.Invalidate()
 }
@@ -436,6 +442,8 @@ func (v *DesktopView) renderSettings(c *ui.Context, pal palette, str uiStrings) 
 
 			v.renderVoiceHotkeySection(c, pal, str)
 
+			v.renderStorageSection(c, pal, str)
+
 			ui.Row(c).FillWidth().Padding(10, 12).Radius(12).
 				Background(pal.BgSecondary).Border(1, pal.Border).
 				AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
@@ -495,5 +503,61 @@ func (v *DesktopView) renderVoiceDeviceSelector(c *ui.Context, pal palette, str 
 			}
 		}
 		ui.Text(c, str.VoiceDeviceHint).FontSize(11).TextColor(pal.MutedText).Wrap()
+	})
+}
+
+func (v *DesktopView) renderStorageSection(c *ui.Context, pal palette, str uiStrings) {
+	clearable := v.app.GetClearableStorageBytes()
+	sizeText := history.FormatBytes(clearable)
+
+	v.mu.Lock()
+	confirming := v.storageClearConfirm && clearable > 0
+	v.mu.Unlock()
+
+	ui.Column(c).FillWidth().Padding(10, 12).Radius(12).
+		Background(pal.BgSecondary).Border(1, pal.Border).Gap(8).Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(8).Children(func() {
+			ui.Column(c).Gap(2).Grow(1).Shrink(1).Children(func() {
+				ui.Text(c, str.StorageSection).FontSize(12).TextColor(pal.PrimaryText)
+				ui.Text(c, sizeText).FontSize(11).TextColor(pal.SecondaryText)
+			})
+			if !confirming {
+				if clearable > 0 {
+					if v.button(c, pal, str.StorageClearBtn, "normal") {
+						v.mu.Lock()
+						v.storageClearConfirm = true
+						v.mu.Unlock()
+					}
+				} else {
+					ui.Box(c).Padding(5, 10).Radius(8).Border(1, pal.Border).Children(func() {
+						ui.Text(c, str.StorageClearBtn).FontSize(12).TextColor(pal.MutedText)
+					})
+				}
+			}
+		})
+		if confirming {
+			ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(6).Children(func() {
+				ui.Text(c, str.StorageClearConfirm).FontSize(11).TextColor(pal.Error).Grow(1).Wrap()
+				ui.Row(c).Gap(6).Shrink(0).Children(func() {
+					if v.button(c, pal, str.StorageCancel, "normal") {
+						v.mu.Lock()
+						v.storageClearConfirm = false
+						v.mu.Unlock()
+					}
+					if v.button(c, pal, str.StorageClearConfirmBtn, "danger") {
+						v.mu.Lock()
+						v.storageClearConfirm = false
+						v.mu.Unlock()
+						if err := v.app.ClearStorage(); err != nil {
+							v.ShowSettingsToast(err.Error(), "error")
+						} else {
+							v.ShowSettingsToast(str.StorageClearedToast, "success")
+						}
+					}
+				})
+			})
+		} else {
+			ui.Text(c, str.StorageHint).FontSize(11).TextColor(pal.MutedText).Wrap()
+		}
 	})
 }

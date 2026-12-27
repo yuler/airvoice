@@ -102,6 +102,10 @@ func run(args []string) int {
 		return 0
 	case "doctor":
 		return paste.PrintDoctor(os.Stdout)
+	case "stats":
+		return runStats(args[1:])
+	case "history":
+		return runHistory(args[1:])
 	case "settings":
 		return runSettings()
 	case "token":
@@ -513,6 +517,8 @@ func writeUsage(w io.Writer) {
 	fmt.Fprintf(w, "  airvoice trigger [--action toggle|start|stop] [--device <name>] [--port <port>]\n")
 	fmt.Fprintf(w, "  airvoice omarchy <install|uninstall|status>\n")
 	fmt.Fprintf(w, "  airvoice upgrade [--check] [--version X.Y.Z]\n")
+	fmt.Fprintf(w, "  airvoice stats [--days 7|30] [--json] [--reset]\n")
+	fmt.Fprintf(w, "  airvoice history [status|clear]\n")
 	fmt.Fprintf(w, "  airvoice settings\n")
 	fmt.Fprintf(w, "  airvoice token refresh\n")
 	fmt.Fprintf(w, "  airvoice doctor\n")

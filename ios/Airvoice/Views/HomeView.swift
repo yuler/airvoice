@@ -16,6 +16,7 @@ struct HomeView: View {
     @FocusState private var isEditorFocused: Bool
 
     @State private var showScanner = false
+    @State private var showStats = false
     @State private var showSettings = false
     @State private var showShortcutEditor = false
     @State private var pendingRemotePairing: ValidatedPairing?
@@ -38,7 +39,7 @@ struct HomeView: View {
     }
 
     private var hasActiveSheet: Bool {
-        showScanner || showSettings || showShortcutEditor
+        showScanner || showStats || showSettings || showShortcutEditor
     }
 
     var body: some View {
@@ -97,6 +98,13 @@ struct HomeView: View {
                     .accessibilityLabel(strings.scanNewDevice)
 
                     Button {
+                        showStats = true
+                    } label: {
+                        Image(systemName: "chart.bar.fill")
+                    }
+                    .accessibilityLabel(strings.statsTitle)
+
+                    Button {
                         showSettings = true
                     } label: {
                         Image(systemName: "gearshape.fill")
@@ -109,6 +117,9 @@ struct HomeView: View {
         .toast(message: $viewModel.toastMessage, isError: $viewModel.isToastError, theme: theme)
         .sheet(isPresented: $showScanner) {
             scannerSheetView
+        }
+        .sheet(isPresented: $showStats) {
+            UsageStatsSheetView(settings: settings, theme: theme)
         }
         .sheet(isPresented: $showSettings) {
             SettingsSheetView(

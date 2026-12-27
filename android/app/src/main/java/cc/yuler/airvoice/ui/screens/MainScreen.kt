@@ -50,6 +50,7 @@ fun MainScreen(viewModel: AirvoiceViewModel) {
     val pendingConfirmation by viewModel.pendingPairingConfirmation.collectAsState()
 
     var showScanner by rememberSaveable { mutableStateOf(false) }
+    var showStats by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showShortcutEditor by remember { mutableStateOf(false) }
 
@@ -84,9 +85,12 @@ fun MainScreen(viewModel: AirvoiceViewModel) {
         Box(modifier = Modifier.fillMaxSize()) {
             HomeScreen(
                 viewModel = viewModel,
-                isOverlayOpen = showScanner || showSettings || showShortcutEditor || pendingConfirmation != null,
+                isOverlayOpen = showScanner || showStats || showSettings || showShortcutEditor || pendingConfirmation != null,
                 onScanQr = {
                     showScanner = true
+                },
+                onOpenStats = {
+                    showStats = true
                 },
                 onOpenSettings = {
                     showSettings = true
@@ -108,6 +112,13 @@ fun MainScreen(viewModel: AirvoiceViewModel) {
                     onCancel = {
                         showScanner = false
                     }
+                )
+            }
+
+            if (showStats) {
+                UsageStatsSheet(
+                    viewModel = viewModel,
+                    onDismiss = { showStats = false }
                 )
             }
 

@@ -171,8 +171,36 @@ data class AppStrings(
     val toastDeviceRenamed: String,
     val capabilityLan: String,
     val capabilityRelay: String,
-    val capabilityLanRelay: String
+    val capabilityLanRelay: String,
+    // Storage & Usage Stats
+    val sectionStorage: String,
+    val storageCacheLabel: String,
+    val storageCacheHint: String,
+    val storageClearButton: String,
+    val storageClearConfirmTitle: String,
+    val storageClearConfirmBody: String,
+    val storageClearConfirmAction: String,
+    val toastCacheCleared: String,
+    val statsTitle: String,
+    val statsTotalCount: String,
+    val statsTotalChars: String,
+    val statsStreak: String,
+    val statsDaysUnit: String,
+    val statsTrend: String,
+    val statsRange7D: String,
+    val statsRange30D: String,
+    val statsActiveHours: String,
+    val statsPeakHourPrefix: String,
+    val statsDevices: String,
+    val statsEmpty: String,
+    val statsResetButton: String,
+    val statsResetConfirmTitle: String,
+    val statsResetConfirmBody: String,
+    val statsResetConfirmAction: String,
+    val toastStatsReset: String
 ) {
+    fun statsPeakHour(hour: Int): String =
+        String.format(Locale.US, "%s %02d:00", statsPeakHourPrefix, hour)
     fun statusConnected(host: String?, isRelay: Boolean = false): String {
         val name = host?.takeIf { it.isNotBlank() } ?: defaultHostName
         return if (isRelay) {
@@ -378,7 +406,32 @@ val ZhStrings = AppStrings(
     toastDeviceRenamed = "已重命名设备",
     capabilityLan = "LAN",
     capabilityRelay = "Relay",
-    capabilityLanRelay = "LAN · Relay"
+    capabilityLanRelay = "LAN · Relay",
+    sectionStorage = "存储与缓存",
+    storageCacheLabel = "本地缓存与更新包",
+    storageCacheHint = "清除应用缓存与下载的更新安装包，保留配对、设置与使用统计",
+    storageClearButton = "清除",
+    storageClearConfirmTitle = "清除本地缓存",
+    storageClearConfirmBody = "将清除应用临时缓存与已下载的更新安装包，配对信息、偏好设置与使用统计均会保留。",
+    storageClearConfirmAction = "确认清除",
+    toastCacheCleared = "缓存已清除",
+    statsTitle = "使用统计",
+    statsTotalCount = "累计发送",
+    statsTotalChars = "累计字数",
+    statsStreak = "连续天数",
+    statsDaysUnit = "天",
+    statsTrend = "使用趋势",
+    statsRange7D = "近 7 天",
+    statsRange30D = "近 30 天",
+    statsActiveHours = "活跃时段",
+    statsPeakHourPrefix = "高峰",
+    statsDevices = "目标设备",
+    statsEmpty = "暂无发送记录",
+    statsResetButton = "重置统计数据",
+    statsResetConfirmTitle = "重置统计数据",
+    statsResetConfirmBody = "将清空所有本地使用统计，此操作不可恢复。",
+    statsResetConfirmAction = "确认重置",
+    toastStatsReset = "统计数据已重置"
 )
 
 val EnStrings = AppStrings(
@@ -538,7 +591,32 @@ val EnStrings = AppStrings(
     toastDeviceRenamed = "Device renamed",
     capabilityLan = "LAN",
     capabilityRelay = "Relay",
-    capabilityLanRelay = "LAN · Relay"
+    capabilityLanRelay = "LAN · Relay",
+    sectionStorage = "Storage & Cache",
+    storageCacheLabel = "Local cache & updates",
+    storageCacheHint = "Clears app cache and downloaded APK updates. Keeps pairing, settings, and usage stats.",
+    storageClearButton = "Clear",
+    storageClearConfirmTitle = "Clear Local Cache",
+    storageClearConfirmBody = "Temporary cache files and downloaded update APKs will be removed. Pairing credentials, settings, and usage stats are preserved.",
+    storageClearConfirmAction = "Clear",
+    toastCacheCleared = "Cache cleared",
+    statsTitle = "Usage Stats",
+    statsTotalCount = "Total Sends",
+    statsTotalChars = "Characters",
+    statsStreak = "Streak",
+    statsDaysUnit = "d",
+    statsTrend = "Usage Trend",
+    statsRange7D = "7 Days",
+    statsRange30D = "30 Days",
+    statsActiveHours = "Active Hours",
+    statsPeakHourPrefix = "Peak",
+    statsDevices = "Target Devices",
+    statsEmpty = "No usage data yet",
+    statsResetButton = "Reset Statistics",
+    statsResetConfirmTitle = "Reset Statistics",
+    statsResetConfirmBody = "All local usage statistics will be cleared. This cannot be undone.",
+    statsResetConfirmAction = "Reset",
+    toastStatsReset = "Statistics reset"
 )
 
 fun stringsFor(language: AppLanguage, locale: Locale = Locale.getDefault()): AppStrings =

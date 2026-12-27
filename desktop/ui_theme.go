@@ -142,6 +142,29 @@ type uiStrings struct {
 	VoiceTargetBadge       string
 	VoiceTargetSwitchLabel string
 	VoiceTargetSetToastFmt string
+	StorageSection         string
+	StorageHint            string
+	StorageClearBtn        string
+	StorageClearConfirm    string
+	StorageClearConfirmBtn string
+	StorageCancel          string
+	StorageClearedToast    string
+	StatsTitle             string
+	StatsTotalCount        string
+	StatsTotalChars        string
+	StatsStreak            string
+	StatsDaysUnit          string
+	StatsTrend             string
+	StatsRange7D           string
+	StatsRange30D          string
+	StatsActiveHours       string
+	StatsPeakHourFmt       string
+	StatsDevices           string
+	StatsEmpty             string
+	StatsResetBtn          string
+	StatsResetConfirm      string
+	StatsResetConfirmBtn   string
+	StatsResetDone         string
 }
 
 var stringsZH = uiStrings{
@@ -234,6 +257,29 @@ var stringsZH = uiStrings{
 	VoiceTargetBadge:       "语音目标",
 	VoiceTargetSwitchLabel: "设为语音目标",
 	VoiceTargetSetToastFmt: "已将 %s 设为语音目标",
+	StorageSection:         "历史与缓存",
+	StorageHint:            "清除历史文本与临时缓存，保留配对、设置与使用统计",
+	StorageClearBtn:        "清除",
+	StorageClearConfirm:    "确认清除历史与缓存？",
+	StorageClearConfirmBtn: "确认清除",
+	StorageCancel:          "取消",
+	StorageClearedToast:    "历史与缓存已清除",
+	StatsTitle:             "使用统计",
+	StatsTotalCount:        "累计次数",
+	StatsTotalChars:        "累计字数",
+	StatsStreak:            "连续天数",
+	StatsDaysUnit:          "天",
+	StatsTrend:             "使用趋势",
+	StatsRange7D:           "近 7 天",
+	StatsRange30D:          "近 30 天",
+	StatsActiveHours:       "活跃时段",
+	StatsPeakHourFmt:       "高峰 %02d:00",
+	StatsDevices:           "设备分布",
+	StatsEmpty:             "暂无使用记录",
+	StatsResetBtn:          "重置统计数据",
+	StatsResetConfirm:      "确认清空所有统计数据？此操作不可恢复",
+	StatsResetConfirmBtn:   "确认重置",
+	StatsResetDone:         "统计数据已重置",
 }
 
 var stringsEN = uiStrings{
@@ -326,6 +372,29 @@ var stringsEN = uiStrings{
 	VoiceTargetBadge:       "Voice",
 	VoiceTargetSwitchLabel: "Set as voice target",
 	VoiceTargetSetToastFmt: "Voice target set to %s",
+	StorageSection:         "History & Cache",
+	StorageHint:            "Clears saved text history and cache. Keeps pairing, settings, and usage stats.",
+	StorageClearBtn:        "Clear",
+	StorageClearConfirm:    "Clear history and cache?",
+	StorageClearConfirmBtn: "Clear",
+	StorageCancel:          "Cancel",
+	StorageClearedToast:    "History & cache cleared",
+	StatsTitle:             "Usage Stats",
+	StatsTotalCount:        "Total Sends",
+	StatsTotalChars:        "Characters",
+	StatsStreak:            "Streak",
+	StatsDaysUnit:          "d",
+	StatsTrend:             "Usage Trend",
+	StatsRange7D:           "7 Days",
+	StatsRange30D:          "30 Days",
+	StatsActiveHours:       "Active Hours",
+	StatsPeakHourFmt:       "Peak %02d:00",
+	StatsDevices:           "Devices",
+	StatsEmpty:             "No usage data yet",
+	StatsResetBtn:          "Reset Statistics",
+	StatsResetConfirm:      "Reset all usage statistics? This cannot be undone.",
+	StatsResetConfirmBtn:   "Reset",
+	StatsResetDone:         "Statistics reset",
 }
 
 func mygoTheme(dark bool) *ui.Theme {
