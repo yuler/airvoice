@@ -62,6 +62,7 @@ jobs:
           APP_VERSION: ${{ steps.version.outputs.app_version }}
         run: |
           set -euo pipefail
+          go generate ./cli/omarchy
           mkdir -p dist
 
           # macOS ARM64 (Apple Silicon)

@@ -140,6 +140,17 @@ if [ "$target" != "windows" ]; then
   "${dest}/${bin}" version
 fi
 
+omarchy_installed=0
+if [ "$target" = "linux" ] && [ -z "${AIRVOICE_NO_OMARCHY:-}" ] && command -v omarchy-shell >/dev/null 2>&1; then
+  echo
+  echo "Detected Omarchy Shell — installing Airvoice Omarchy plugin and systemd daemon..."
+  if "${dest}/${bin}" omarchy install; then
+    omarchy_installed=1
+  else
+    echo "Warning: Omarchy plugin install failed; retry later with: ${dest}/${bin} omarchy install" >&2
+  fi
+fi
+
 case ":${PATH}:" in
   *":${dest}:"*) ;;
   *)
@@ -150,4 +161,8 @@ case ":${PATH}:" in
 esac
 
 echo
-echo "Next: run airvoice, then scan the QR code with the phone app."
+if [ "$omarchy_installed" -eq 1 ]; then
+  echo "Next: click the Airvoice icon in the Omarchy bar and scan the QR code with the phone app."
+else
+  echo "Next: run airvoice, then scan the QR code with the phone app."
+fi

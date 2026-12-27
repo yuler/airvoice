@@ -53,6 +53,8 @@ func TestRunHelpListsCommands(t *testing.T) {
 		})
 		for _, want := range []string{
 			"airvoice [--port 7654]",
+			"airvoice daemon [--socket <path>]",
+			"airvoice omarchy <install|uninstall|status>",
 			"airvoice upgrade [--check] [--version X.Y.Z]",
 			"airvoice settings",
 			"airvoice token refresh",
