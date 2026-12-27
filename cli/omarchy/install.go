@@ -246,6 +246,22 @@ func installPluginFiles(paths Paths, src fs.FS, version string) error {
 		return fmt.Errorf("create plugins dir: %w", err)
 	}
 
+	if info, err := os.Lstat(dest); err == nil {
+		if info.Mode()&os.ModeSymlink != 0 {
+			if err := os.Remove(dest); err != nil {
+				return fmt.Errorf("remove existing plugin symlink: %w", err)
+			}
+		} else if managed, _ := IsManagedInstall(paths); managed {
+			// Replaced atomically after extracting into tmpDir below.
+		} else if info.IsDir() {
+			return fmt.Errorf("%s already exists and is not managed by airvoice; remove or back it up first", dest)
+		} else {
+			return fmt.Errorf("%s already exists and is not a plugin directory", dest)
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+
 	tmpDir, err := os.MkdirTemp(parent, ".airvoice.tmp-*")
 	if err != nil {
 		return fmt.Errorf("create temp plugin dir: %w", err)
@@ -299,7 +315,6 @@ func installPluginFiles(paths Paths, src fs.FS, version string) error {
 	cleanup = false
 	return nil
 }
-
 func installDesktopEntry(paths Paths, iconPNG []byte) error {
 	iconPath := paths.IconPath()
 	if err := os.MkdirAll(filepath.Dir(iconPath), 0o755); err != nil {

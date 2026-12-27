@@ -219,3 +219,39 @@ func containsCall(calls []string, want string) bool {
 	}
 	return false
 }
+
+func TestInstallRefusesUnmanaged(t *testing.T) {
+	withFakeOmarchyAssets(t)
+
+	root := t.TempDir()
+	paths := Paths{
+		HomeDir:    root,
+		ConfigHome: filepath.Join(root, "config"),
+		DataHome:   filepath.Join(root, "share"),
+	}
+	if err := os.MkdirAll(paths.PluginDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	custom := filepath.Join(paths.PluginDir(), "custom.txt")
+	if err := os.WriteFile(custom, []byte("keep-me"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	runner := &fakeRunner{bins: map[string]bool{"omarchy-shell": true}}
+	err := Install(context.Background(), paths, runner, InstallOptions{
+		NoBar:     true,
+		NoDesktop: true,
+		NoSystemd: true,
+		Version:   "9.9.9",
+	})
+	if err == nil {
+		t.Fatal("Install() error = nil, want refusal for unmanaged plugin dir")
+	}
+	if !strings.Contains(err.Error(), "not managed by airvoice") {
+		t.Fatalf("Install() error = %v, want unmanaged refusal", err)
+	}
+	raw, readErr := os.ReadFile(custom)
+	if readErr != nil || string(raw) != "keep-me" {
+		t.Fatalf("unmanaged plugin contents changed: raw=%q err=%v", raw, readErr)
+	}
+}

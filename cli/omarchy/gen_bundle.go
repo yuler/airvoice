@@ -41,9 +41,6 @@ func main() {
 			return err
 		}
 		if d.IsDir() {
-			if rel == "systemd" {
-				return filepath.SkipDir
-			}
 			return nil
 		}
 		if rel == "README.md" {

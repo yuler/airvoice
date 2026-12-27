@@ -51,6 +51,7 @@ Item {
 
   property var _callQueue: []
   property var _activeCall: null
+  property int _callGen: 0
 
   SystemServiceHelper {
     id: sysHelper
@@ -97,17 +98,18 @@ Item {
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
+        var gen = root._activeCall ? root._activeCall.gen : -1
         var res = { ok: false, status: 0, error: "empty_response", body: null }
         var trimmed = String(text || "").trim()
         if (trimmed) {
           try { res = JSON.parse(trimmed) } catch (e) { res.error = "invalid_json" }
         }
-        root._finishCall(res)
+        root._finishCall(res, gen)
       }
     }
     onExited: function(exitCode, exitStatus) {
       if (root._activeCall !== null) {
-        root._finishCall({ ok: false, status: 0, error: "process_error", body: null })
+        root._finishCall({ ok: false, status: 0, error: "process_error", body: null }, root._activeCall.gen)
       }
     }
   }
@@ -150,7 +152,8 @@ Item {
       method: method,
       path: path,
       payload: payload,
-      cb: cb || null
+      cb: cb || null,
+      gen: 0
     })
     root._pumpCalls()
   }
@@ -158,6 +161,8 @@ Item {
   function _pumpCalls() {
     if (root._activeCall !== null || callProc.running || root._callQueue.length === 0) return
     var next = root._callQueue.shift()
+    root._callGen += 1
+    next.gen = root._callGen
     root._activeCall = next
     root.busy = true
 
@@ -173,7 +178,9 @@ Item {
     }
   }
 
-  function _finishCall(res) {
+  function _finishCall(res, gen) {
+    if (root._activeCall === null) return
+    if (gen !== undefined && root._activeCall.gen !== gen) return
     var active = root._activeCall
     root._activeCall = null
     root.busy = root._callQueue.length > 0

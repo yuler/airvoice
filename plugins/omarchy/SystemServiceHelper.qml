@@ -161,7 +161,7 @@ Item {
         "sh", unitSrc
       ]
     } else {
-      systemdActionProc.command = ["systemctl", "--user", "disable", "airvoice.service"]
+      systemdActionProc.command = ["systemctl", "--user", "disable", "--now", "airvoice.service"]
     }
     systemdActionProc.running = true
   }
