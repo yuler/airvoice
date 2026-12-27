@@ -51,7 +51,10 @@ Item {
 
   property var _callQueue: []
   property var _activeCall: null
-  property int _callGen: 0
+  property bool _callExited: false
+  property bool _callStreamDone: false
+  property bool _callHaveResult: false
+  property var _callResult: null
 
   SystemServiceHelper {
     id: sysHelper
@@ -98,19 +101,16 @@ Item {
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
-        var gen = root._activeCall ? root._activeCall.gen : -1
         var res = { ok: false, status: 0, error: "empty_response", body: null }
         var trimmed = String(text || "").trim()
         if (trimmed) {
           try { res = JSON.parse(trimmed) } catch (e) { res.error = "invalid_json" }
         }
-        root._finishCall(res, gen)
+        root._noteCallStream(res)
       }
     }
     onExited: function(exitCode, exitStatus) {
-      if (root._activeCall !== null) {
-        root._finishCall({ ok: false, status: 0, error: "process_error", body: null }, root._activeCall.gen)
-      }
+      root._noteCallExited()
     }
   }
 
@@ -152,18 +152,23 @@ Item {
       method: method,
       path: path,
       payload: payload,
-      cb: cb || null,
-      gen: 0
+      cb: cb || null
     })
     root._pumpCalls()
   }
 
   function _pumpCalls() {
-    if (root._activeCall !== null || callProc.running || root._callQueue.length === 0) return
+    if (root._activeCall !== null || root._callQueue.length === 0) return
+    if (callProc.running) {
+      Qt.callLater(root._pumpCalls)
+      return
+    }
     var next = root._callQueue.shift()
-    root._callGen += 1
-    next.gen = root._callGen
     root._activeCall = next
+    root._callExited = false
+    root._callStreamDone = false
+    root._callHaveResult = false
+    root._callResult = null
     root.busy = true
 
     var cmd = ["python3", "-u", root.pluginDir + "/daemon_bridge.py", "call", next.method, next.path]
@@ -178,16 +183,33 @@ Item {
     }
   }
 
-  function _finishCall(res, gen) {
+  function _noteCallStream(res) {
+    if (root._activeCall === null || root._callStreamDone) return
+    root._callStreamDone = true
+    root._callResult = res
+    root._callHaveResult = true
+    root._maybeFinishCall()
+  }
+
+  function _noteCallExited() {
+    if (root._activeCall === null || root._callExited) return
+    root._callExited = true
+    root._maybeFinishCall()
+  }
+
+  function _maybeFinishCall() {
     if (root._activeCall === null) return
-    if (gen !== undefined && root._activeCall.gen !== gen) return
+    if (!root._callExited || !root._callStreamDone) return
+    var res = root._callHaveResult
+      ? root._callResult
+      : { ok: false, status: 0, error: "process_error", body: null }
     var active = root._activeCall
     root._activeCall = null
     root.busy = root._callQueue.length > 0
     if (active && typeof active.cb === "function") {
       active.cb(res)
     }
-    root._pumpCalls()
+    Qt.callLater(root._pumpCalls)
   }
 
   function refresh() {

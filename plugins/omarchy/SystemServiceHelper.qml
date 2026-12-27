@@ -155,8 +155,8 @@ Item {
       var unitSrc = root.pluginDir + "/systemd/airvoice.service"
       systemdActionProc.command = [
         "sh", "-c",
-        "mkdir -p \"$HOME/.config/systemd/user\" && " +
-        "if [ ! -f \"$HOME/.config/systemd/user/airvoice.service\" ] && [ -f \"$1\" ]; then cp \"$1\" \"$HOME/.config/systemd/user/airvoice.service\"; fi && " +
+        "mkdir -p \"${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user\" && " +
+        "if [ ! -f \"${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/airvoice.service\" ] && [ -f \"$1\" ]; then cp \"$1\" \"${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/airvoice.service\"; fi && " +
         "systemctl --user daemon-reload && systemctl --user enable --now airvoice.service",
         "sh", unitSrc
       ]
