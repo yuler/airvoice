@@ -18,7 +18,7 @@ Panel {
   property var daemon: null
   property var strings: null
 
-  // Active sub-screen: "main" | "pair" | "settings"
+  // Active sub-screen: "main" | "pair" | "settings" | "stats"
   property string screen: "main"
   property string settingsTab: "general"
   property bool showHints: false
@@ -69,6 +69,11 @@ Panel {
   function openPair() {
     root.screen = "pair"
     if (daemon) daemon.refreshPairing()
+  }
+
+  function openStats() {
+    root.screen = "stats"
+    if (daemon) daemon.refreshStats()
   }
 
   // The history window lives on the bar widget so it outlives the panel.
@@ -135,6 +140,8 @@ Panel {
         if (!settingsView.handleEscape()) root.screen = "main"
       } else if (root.screen === "pair") {
         if (!pairView.handleEscape()) root.screen = "main"
+      } else if (root.screen === "stats") {
+        if (!statsView.handleEscape()) root.screen = "main"
       } else if (root.screen === "main") {
         if (!mainView.handleEscape()) root.close()
       } else {
@@ -152,6 +159,10 @@ Panel {
       if (pairView.handleKey(event)) event.accepted = true
       return
     }
+    if (root.screen === "stats") {
+      if (statsView.handleKey(event)) event.accepted = true
+      return
+    }
 
     if (text === "s") {
       root.openSettings("general")
@@ -161,6 +172,11 @@ Panel {
 
     if (!root.daemonReady) return
 
+    if (text === "a") {
+      root.openStats()
+      event.accepted = true
+      return
+    }
     if (text === "q") {
       root.openPair()
       event.accepted = true
@@ -259,6 +275,42 @@ Panel {
               font.pixelSize: Style.font.caption
               elide: Text.ElideRight
               Layout.fillWidth: true
+            }
+
+            // Usage Stats flat icon button
+            Item {
+              visible: root.daemonReady
+              implicitWidth: Style.space(24)
+              implicitHeight: Style.space(24)
+
+              Rectangle {
+                anchors.fill: parent
+                radius: Math.min(2, Style.cornerRadius)
+                color: statsMouse.containsMouse ? root.alpha(root.foreground, 0.08) : "transparent"
+              }
+
+              SvgIcon {
+                anchors.centerIn: parent
+                name: "bar-chart"
+                size: Style.space(12)
+                color: root.foreground
+              }
+
+              HotkeyBadge {
+                label: "a"
+                shown: root.showHints
+                mode: "corner"
+                accent: root.accent
+                fontFamily: root.fontFamily
+              }
+
+              MouseArea {
+                id: statsMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.openStats()
+              }
             }
 
             // Pair QR flat icon button
@@ -409,6 +461,23 @@ Panel {
           PairView {
             id: pairView
             visible: root.daemonReady && root.screen === "pair"
+            width: parent.width
+            daemon: root.daemon
+            strings: root.strings
+            showHints: root.showHints
+            foreground: root.foreground
+            accent: root.accent
+            urgent: root.urgent
+            dim: root.dim
+            fontFamily: root.fontFamily
+            onBackRequested: root.screen = "main"
+            onToggleHints: root.showHints = !root.showHints
+          }
+
+          // Dedicated Usage Stats screen
+          StatsView {
+            id: statsView
+            visible: root.daemonReady && root.screen === "stats"
             width: parent.width
             daemon: root.daemon
             strings: root.strings

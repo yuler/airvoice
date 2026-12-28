@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"strings"
+	"time"
 
 	"github.com/yuler/airvoice/cli/config"
 	"github.com/yuler/airvoice/cli/history"
@@ -452,6 +453,26 @@ func (d *Daemon) ClearHistory() error {
 		return err
 	}
 	d.emit(Event{Type: "history_changed"})
+	return nil
+}
+
+// Stats returns aggregated usage statistics anchored at the current local time.
+func (d *Daemon) Stats() (history.StatsSummary, error) {
+	if d.history == nil {
+		return (&history.Store{}).Stats(time.Now())
+	}
+	return d.history.Stats(time.Now())
+}
+
+// ResetStats clears all usage statistics and emits stats_changed.
+func (d *Daemon) ResetStats() error {
+	if d.history == nil {
+		return nil
+	}
+	if err := d.history.ResetStats(); err != nil {
+		return err
+	}
+	d.emit(Event{Type: "stats_changed"})
 	return nil
 }
 

@@ -91,5 +91,22 @@
   "hint.delete": "delete",
   "hint.search": "search",
   "hint.close": "close",
-  "hint.cancelSearch": "cancel"
+  "hint.cancelSearch": "cancel",
+  "hint.range": "range",
+  "stats.title": "Usage Stats",
+  "stats.totalCount": "Total sends",
+  "stats.totalChars": "Total chars",
+  "stats.streak": "Streak",
+  "stats.daysUnit": "d",
+  "stats.trend": "Trend",
+  "stats.range7d": "7D",
+  "stats.range30d": "30D",
+  "stats.activeHours": "Active hours",
+  "stats.peakHour": "Peak %1:00",
+  "stats.devices": "Devices",
+  "stats.empty": "No usage statistics yet.",
+  "stats.resetBtn": "Reset statistics",
+  "stats.resetConfirm": "Reset all usage statistics? This cannot be undone.",
+  "stats.resetConfirmBtn": "Confirm reset",
+  "stats.resetDone": "Usage statistics reset"
 }

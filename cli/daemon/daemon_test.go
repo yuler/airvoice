@@ -135,6 +135,41 @@ func TestDaemonSocketEndpoints(t *testing.T) {
 	}
 	resp.Body.Close()
 
+	// GET /stats should retain usage stats after DELETE /history.
+	resp, err = client.Get("http://localhost/stats")
+	if err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /stats: err=%v resp=%v", err, resp)
+	}
+	var stats history.StatsSummary
+	if err := json.NewDecoder(resp.Body).Decode(&stats); err != nil {
+		t.Fatalf("decode /stats: %v", err)
+	}
+	resp.Body.Close()
+	if stats.TotalCount != 1 || stats.TotalChars != int64(len("hello omarchy")) || len(stats.Devices) != 1 || stats.Devices[0].Device != "iPhone" {
+		t.Fatalf("unexpected stats after history clear: %+v", stats)
+	}
+
+	// DELETE /stats resets usage stats.
+	req, _ = http.NewRequest(http.MethodDelete, "http://localhost/stats", nil)
+	resp, err = client.Do(req)
+	if err != nil || resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("DELETE /stats: err=%v resp=%v", err, resp)
+	}
+	resp.Body.Close()
+
+	resp, err = client.Get("http://localhost/stats")
+	if err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /stats after reset: err=%v resp=%v", err, resp)
+	}
+	var clearedStats history.StatsSummary
+	if err := json.NewDecoder(resp.Body).Decode(&clearedStats); err != nil {
+		t.Fatalf("decode cleared /stats: %v", err)
+	}
+	resp.Body.Close()
+	if clearedStats.TotalCount != 0 || clearedStats.TotalChars != 0 || len(clearedStats.Devices) != 0 {
+		t.Fatalf("expected zeroed stats after reset, got %+v", clearedStats)
+	}
+
 	// POST /config -> voiceDevice
 	body, _ := json.Marshal(map[string]any{"voice_device": "iPhone 16"})
 	resp, err = client.Post("http://localhost/config", "application/json", bytes.NewReader(body))

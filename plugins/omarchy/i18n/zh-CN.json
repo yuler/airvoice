@@ -91,5 +91,22 @@
   "hint.delete": "删除",
   "hint.search": "搜索",
   "hint.close": "关闭",
-  "hint.cancelSearch": "取消"
+  "hint.cancelSearch": "取消",
+  "hint.range": "范围",
+  "stats.title": "使用统计",
+  "stats.totalCount": "总发送次数",
+  "stats.totalChars": "总字数",
+  "stats.streak": "连续活跃",
+  "stats.daysUnit": "天",
+  "stats.trend": "趋势",
+  "stats.range7d": "7天",
+  "stats.range30d": "30天",
+  "stats.activeHours": "活跃时段",
+  "stats.peakHour": "高峰 %1:00",
+  "stats.devices": "设备分布",
+  "stats.empty": "暂无使用统计数据。",
+  "stats.resetBtn": "重置统计数据",
+  "stats.resetConfirm": "确定重置所有使用统计数据？此操作不可撤销。",
+  "stats.resetConfirmBtn": "确认重置",
+  "stats.resetDone": "统计数据已重置"
 }

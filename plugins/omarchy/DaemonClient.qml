@@ -16,6 +16,9 @@ Item {
   property var status: null
   property var pairing: null
   property var history: []
+  property var stats: null
+  property bool statsLoading: false
+  property string statsError: ""
 
   property bool busy: false
   // Raw message and code of the last failed trigger; voiceTriggerErrorText
@@ -60,6 +63,8 @@ Item {
   signal stateUpdated()
   // A new text arrived from the phone (drives the bar icon pulse).
   signal textReceived()
+  // Usage stats changed (new text received or stats reset).
+  signal statsUpdated()
 
   property var _callQueue: []
   property var _activeCall: null
@@ -135,7 +140,12 @@ Item {
   function _handleWatchMessage(msg) {
     if (!msg || typeof msg !== "object") return
     if (msg.kind === "event") {
-      if (msg.event && msg.event.type === "text_received") root.textReceived()
+      if (msg.event && msg.event.type === "text_received") {
+        root.textReceived()
+        root.statsUpdated()
+      } else if (msg.event && msg.event.type === "stats_changed") {
+        root.statsUpdated()
+      }
       return
     }
     if (msg.kind === "state") {
@@ -153,6 +163,8 @@ Item {
         root.status = null
         root.pairing = null
         root.history = []
+        root.stats = null
+        root.statsError = ""
         sysHelper.syncBlockedPort(0)
         root.stateUpdated()
       }
@@ -354,6 +366,37 @@ Item {
         root.stateUpdated()
       }
       if (typeof cb === "function") cb(res.ok === true)
+    })
+  }
+
+  function refreshStats(cb) {
+    root.statsLoading = true
+    root.statsError = ""
+    _call("GET", "/stats", null, function(res) {
+      root.statsLoading = false
+      if (res.ok && res.body && typeof res.body === "object") {
+        root.stats = res.body
+        root.statsError = ""
+        if (typeof cb === "function") cb(true, res.body)
+        return
+      }
+      root.statsError = String(res.error || "Failed to load stats")
+      if (typeof cb === "function") cb(false, null)
+    })
+  }
+
+  function resetStats(cb) {
+    root.statsError = ""
+    _call("DELETE", "/stats", null, function(res) {
+      if (res.ok) {
+        root.refreshStats(function() {
+          root.statsUpdated()
+          if (typeof cb === "function") cb(true)
+        })
+        return
+      }
+      root.statsError = String(res.error || "Failed to reset stats")
+      if (typeof cb === "function") cb(false)
     })
   }
 
