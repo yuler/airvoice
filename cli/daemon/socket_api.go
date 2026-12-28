@@ -85,6 +85,23 @@ func (d *Daemon) socketMux(rootCtx context.Context) http.Handler {
 		w.WriteHeader(http.StatusNoContent)
 	})
 
+	mux.HandleFunc("GET /stats", func(w http.ResponseWriter, r *http.Request) {
+		summary, err := d.Stats()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, http.StatusOK, summary)
+	})
+
+	mux.HandleFunc("DELETE /stats", func(w http.ResponseWriter, r *http.Request) {
+		if err := d.ResetStats(); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+
 	mux.HandleFunc("POST /config", func(w http.ResponseWriter, r *http.Request) {
 		var req ConfigUpdateRequest
 		if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil {
