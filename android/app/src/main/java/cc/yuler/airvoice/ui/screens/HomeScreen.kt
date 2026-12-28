@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -292,29 +291,7 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.width(8.dp))
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // QR scanner button — slightly above shortcut key height (34dp)
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(chipBackgroundColor())
-                            .clickable {
-                                suppressNextImeSend = true
-                                focusManager.clearFocus(force = true)
-                                keyboardController?.hide()
-                                onScanQr()
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.QrCodeScanner,
-                            contentDescription = strings.cdScanQr,
-                            tint = textColor,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    // Usage Stats button
+                    // Usage Stats button — slightly above shortcut key height (34dp)
                     Box(
                         modifier = Modifier
                             .size(36.dp)
