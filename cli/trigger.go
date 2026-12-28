@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"github.com/yuler/airvoice/cli/config"
 	"github.com/yuler/airvoice/cli/daemon"
 	"github.com/yuler/airvoice/cli/instance"
+	"github.com/yuler/airvoice/cli/notify"
 	"github.com/yuler/airvoice/cli/protocol"
 	"github.com/yuler/airvoice/cli/server"
 )
@@ -67,6 +69,29 @@ func runTrigger(args []string) int {
 	return runTriggerIO(args, config.Path(), config.LockPath(), nil, os.Stdout, os.Stderr)
 }
 
+// notifyTriggerFailure shows a trigger failure the daemon did not already
+// report (daemon unreachable, or the desktop app HTTP fallback failed), so a
+// Hyprland hotkey run without a terminal still surfaces the error.
+var notifyTriggerFailure = func(settingsPath, code, message string) {
+	n := notify.New()
+	if n == nil {
+		return
+	}
+	s, _ := config.Load(settingsPath)
+	n.Send(notify.VoiceErrorText(notify.ResolveLanguage(s.Language), code, message))
+}
+
+// daemonSocketReachable reports whether a running daemon accepts connections
+// on its Unix socket.
+func daemonSocketReachable() bool {
+	conn, err := net.DialTimeout("unix", daemon.SocketPath(), 500*time.Millisecond)
+	if err != nil {
+		return false
+	}
+	_ = conn.Close()
+	return true
+}
+
 func runTriggerIO(args []string, settingsPath, lockPath string, client *http.Client, out, errOut io.Writer) int {
 	opts, err := parseTriggerFlags(args, errOut)
 	if err != nil {
@@ -85,16 +110,19 @@ func runTriggerIO(args []string, settingsPath, lockPath string, client *http.Cli
 	}
 
 	var (
-		res server.VoiceTriggerResult
-		ok  bool
+		res       server.VoiceTriggerResult
+		ok        bool
+		viaDaemon bool
 	)
 	if opts.port == 0 && client == nil {
 		sockRes, sockErr := daemon.TriggerViaSocket(ctx, "", payload)
 		if sockErr == nil {
 			res = sockRes
 			ok = true
+			viaDaemon = true
 		} else if !errors.Is(sockErr, daemon.ErrSocketUnavailable) {
 			fmt.Fprintf(errOut, "Error: %v\n", sockErr)
+			notifyTriggerFailure(settingsPath, "daemon_unreachable", "")
 			return 1
 		}
 	}
@@ -108,6 +136,7 @@ func runTriggerIO(args []string, settingsPath, lockPath string, client *http.Cli
 		token := strings.TrimSpace(s.Token)
 		if token == "" {
 			fmt.Fprintf(errOut, "Error: no pairing token found in %s (is Airvoice running?)\n", settingsPath)
+			notifyTriggerFailure(settingsPath, "daemon_unreachable", "")
 			return 1
 		}
 
@@ -117,11 +146,20 @@ func runTriggerIO(args []string, settingsPath, lockPath string, client *http.Cli
 		res, err = sendTriggerRequest(ctx, client, endpoint, token, payload)
 		if err != nil {
 			fmt.Fprintf(errOut, "Error: %v\n", err)
+			notifyTriggerFailure(settingsPath, "daemon_unreachable", "")
 			return 1
 		}
 	}
 
 	if !res.OK {
+		// The daemon already notified for failures it handled: either this
+		// call went through its socket, or the HTTP fallback reached the
+		// daemon's own /api/trigger (the daemon and desktop app share one
+		// instance lock, so a reachable daemon socket means the daemon owns
+		// the HTTP endpoint). Only notify here when the desktop app answered.
+		if !viaDaemon && !daemonSocketReachable() {
+			notifyTriggerFailure(settingsPath, res.Code, res.Message)
+		}
 		if res.Code != "" && res.Message != "" {
 			fmt.Fprintf(errOut, "Error [%s]: %s\n", res.Code, res.Message)
 		} else if res.Message != "" {

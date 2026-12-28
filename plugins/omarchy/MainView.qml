@@ -8,7 +8,7 @@ import "Helpers.js" as Helpers
 // Smart Main Screen:
 // - When no phone is connected: renders pairing QR inline so scanning takes zero extra clicks.
 // - When connected: shows Voice Trigger bar + connected devices (with voice target switch).
-// - Always shows active errors, UFW/firewalld warning card, and recent 20 received texts.
+// - Always shows active errors, UFW/firewalld warning card, and the 5 most recent received texts.
 Column {
   id: root
 
@@ -23,9 +23,9 @@ Column {
 
   property string copiedItemId: ""
   property bool linkCopied: false
-  property bool confirmingClear: false
 
   signal openPair()
+  signal openHistory()
   signal openSettings(string tab)
   signal toggleHints()
 
@@ -45,10 +45,6 @@ Column {
   }
 
   function handleEscape() {
-    if (root.confirmingClear) {
-      root.confirmingClear = false
-      return true
-    }
     return false
   }
 
@@ -68,7 +64,8 @@ Column {
 
   readonly property var devices: daemon ? daemon.devices : []
   readonly property bool hasDevices: devices.length > 0
-  readonly property var historyItems: (daemon && Array.isArray(daemon.history)) ? daemon.history : []
+  readonly property var historyItems: (daemon && Array.isArray(daemon.history)) ? daemon.history.slice(0, 5) : []
+  readonly property int historyTotal: daemon ? daemon.historyTotal : 0
   readonly property string qrPayload: (daemon && daemon.pairing && daemon.pairing.qr_payload) ? String(daemon.pairing.qr_payload) : ""
   readonly property string pairingUri: (daemon && daemon.pairing && daemon.pairing.pairing_uri) ? String(daemon.pairing.pairing_uri) : ""
 
@@ -250,7 +247,7 @@ Column {
       visible: daemon !== null && daemon.voiceTriggerError !== ""
       width: parent.width
       textFormat: Text.PlainText
-      text: daemon ? daemon.voiceTriggerError : ""
+      text: daemon ? daemon.voiceTriggerErrorText : ""
       color: root.urgent
       font.family: root.fontFamily
       font.pixelSize: Math.max(10, Style.font.caption - 1)
@@ -393,7 +390,7 @@ Column {
     foreground: root.foreground
   }
 
-  // ---------- Recent Received Texts (up to 20) ----------
+  // ---------- Recent Received Texts (latest 5; full list in the history window) ----------
   RowLayout {
     width: parent.width
     spacing: Style.space(6)
@@ -401,58 +398,38 @@ Column {
     Text {
       Layout.fillWidth: true
       textFormat: Text.PlainText
-      text: root.t("main.recent") + (root.historyItems.length > 0 ? (" (" + root.historyItems.length + ")") : "")
+      text: root.t("main.recent")
       color: root.dim
       font.family: root.fontFamily
       font.pixelSize: Math.max(10, Style.font.caption - 1)
       font.bold: true
     }
 
-    Row {
-      visible: root.historyItems.length > 0
-      spacing: Style.space(4)
+    Item {
+      visible: root.historyTotal > 0
+      implicitWidth: viewAllBtn.implicitWidth
+      implicitHeight: viewAllBtn.implicitHeight
 
       IconButton {
-        visible: !root.confirmingClear
-        iconName: "trash"
-        text: root.t("action.clear")
+        id: viewAllBtn
+        iconName: "history"
+        text: root.t("action.viewAll").replace("%1", root.historyTotal)
         foreground: root.dim
-        accent: root.urgent
+        accent: root.accent
         fontFamily: root.fontFamily
         fontSize: Math.max(10, Style.font.caption - 1)
         iconSize: Style.space(11)
         horizontalPadding: Style.space(5)
         verticalPadding: Style.space(2)
-        onClicked: root.confirmingClear = true
+        onClicked: root.openHistory()
       }
 
-      Button {
-        visible: root.confirmingClear
-        text: root.t("action.confirmClear")
-        bordered: true
-        foreground: root.urgent
-        accent: root.urgent
-        fontFamily: root.fontFamily
-        fontSize: Math.max(10, Style.font.caption - 1)
-        horizontalPadding: Style.space(6)
-        verticalPadding: Style.space(2)
-        onClicked: {
-          root.confirmingClear = false
-          if (daemon) daemon.clearHistory()
-        }
-      }
-
-      Button {
-        visible: root.confirmingClear
-        text: root.t("action.cancel")
-        bordered: true
-        foreground: root.dim
+      HotkeyBadge {
+        label: "h"
+        shown: root.showHints
+        mode: "corner"
         accent: root.accent
         fontFamily: root.fontFamily
-        fontSize: Math.max(10, Style.font.caption - 1)
-        horizontalPadding: Style.space(6)
-        verticalPadding: Style.space(2)
-        onClicked: root.confirmingClear = false
       }
     }
   }
@@ -476,103 +453,25 @@ Column {
     Repeater {
       model: root.historyItems
 
-      Item {
-        id: histRow
+      HistoryRow {
         required property var modelData
         required property int index
-        readonly property bool isCopied: String(modelData.id) === root.copiedItemId
 
         width: parent.width
-        implicitHeight: histContent.implicitHeight + Style.space(10)
-
-        Rectangle {
-          anchors.fill: parent
-          radius: Math.min(2, Style.cornerRadius)
-          color: histRow.isCopied
-            ? root.alpha(root.accent, 0.14)
-            : (histMouse.containsMouse ? root.alpha(root.foreground, 0.08) : root.alpha(root.foreground, 0.03))
-          border.width: 1
-          border.color: histRow.isCopied
-            ? root.alpha(root.accent, 0.40)
-            : root.alpha(root.foreground, 0.08)
-        }
-
-        RowLayout {
-          id: histContent
-          anchors.left: parent.left
-          anchors.right: parent.right
-          anchors.verticalCenter: parent.verticalCenter
-          anchors.leftMargin: Style.space(8)
-          anchors.rightMargin: Style.space(8)
-          spacing: Style.space(6)
-
-          Column {
-            Layout.fillWidth: true
-            spacing: Style.space(2)
-
-            Text {
-              width: parent.width
-              textFormat: Text.PlainText
-              text: Helpers.singleLinePreview(histRow.modelData.content, 110)
-              color: root.foreground
-              font.family: root.fontFamily
-              font.pixelSize: Style.font.caption
-              elide: Text.ElideRight
-            }
-
-            Text {
-              width: parent.width
-              textFormat: Text.PlainText
-              text: {
-                var parts = []
-                if (histRow.modelData.device) parts.push(String(histRow.modelData.device))
-                var rel = Helpers.formatIsoRelative(histRow.modelData.createdAt, Date.now(), root.strings)
-                if (rel) parts.push(rel)
-                return parts.join(" · ")
-              }
-              color: root.dim
-              font.family: root.fontFamily
-              font.pixelSize: Math.max(9, Style.font.caption - 2)
-              elide: Text.ElideRight
-            }
-          }
-
-          Text {
-            visible: histRow.isCopied
-            textFormat: Text.PlainText
-            text: root.t("action.copied")
-            color: root.accent
-            font.family: root.fontFamily
-            font.pixelSize: Math.max(9, Style.font.caption - 2)
-            font.bold: true
-          }
-
-          SvgIcon {
-            visible: !histRow.isCopied && histMouse.containsMouse
-            name: "copy"
-            size: Style.space(11)
-            color: root.dim
-          }
-        }
-
-        HotkeyBadge {
-          label: histRow.index < 3 ? String(histRow.index + 1) : ""
-          shown: root.showHints && histRow.index < 3
-          mode: "row"
-          accent: root.accent
-          fontFamily: root.fontFamily
-        }
-
-        MouseArea {
-          id: histMouse
-          anchors.fill: parent
-          hoverEnabled: true
-          cursorShape: Qt.PointingHandCursor
-          onClicked: {
-            if (daemon && histRow.modelData.content) {
-              daemon.copyText(histRow.modelData.content)
-              root.flashCopied(histRow.modelData.id)
-            }
+        entry: modelData
+        strings: root.strings
+        copied: String(modelData.id) === root.copiedItemId
+        hotkeyLabel: index < 3 ? String(index + 1) : ""
+        showHints: root.showHints
+        foreground: root.foreground
+        accent: root.accent
+        urgent: root.urgent
+        dim: root.dim
+        fontFamily: root.fontFamily
+        onCopyRequested: {
+          if (daemon && modelData.content) {
+            daemon.copyText(modelData.content)
+            root.flashCopied(modelData.id)
           }
         }
       }
@@ -591,6 +490,7 @@ Column {
         { key: "v", text: root.t("hint.voice") },
         { key: "q", text: root.t("hint.pair") },
         { key: "s", text: root.t("hint.settings") },
+        { key: "h", text: root.t("hint.history") },
         { key: "1-3", text: root.t("hint.copy") }
       ]
       hideLabel: root.t("hint.hide")

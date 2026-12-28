@@ -12,6 +12,7 @@ import (
 	"github.com/yuler/airvoice/cli/daemon"
 	"github.com/yuler/airvoice/cli/history"
 	"github.com/yuler/airvoice/cli/instance"
+	"github.com/yuler/airvoice/cli/notify"
 )
 
 func runDaemon(args []string) int {
@@ -44,6 +45,7 @@ func runDaemon(args []string) int {
 		Version:      productVersion(),
 		Channel:      channel,
 		Lock:         lock,
+		Notifier:     notify.New(),
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)

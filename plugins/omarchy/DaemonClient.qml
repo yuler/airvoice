@@ -18,7 +18,15 @@ Item {
   property var history: []
 
   property bool busy: false
+  // Raw message and code of the last failed trigger; voiceTriggerErrorText
+  // localizes known codes in the plugin language (phone text otherwise).
   property string voiceTriggerError: ""
+  property string voiceTriggerCode: ""
+  readonly property string voiceTriggerErrorText: {
+    if (voiceTriggerError === "") return ""
+    if (!strings || voiceTriggerCode === "") return voiceTriggerError
+    return strings.t("voiceError." + voiceTriggerCode, voiceTriggerError)
+  }
   property string configError: ""
   property string configSavedNotice: ""
 
@@ -30,6 +38,8 @@ Item {
   readonly property bool connected: daemonConnected && devices.length > 0
   readonly property bool voiceListening: status !== null && status.voice_listening === true
   readonly property bool hasError: daemonConnected && Helpers.hasError(status)
+  readonly property int historyTotal: (status && status.history_total) ? Number(status.history_total) : 0
+  readonly property string language: (status && status.language) ? String(status.language) : ""
   readonly property string lanError: (status && status.lan_error) ? String(status.lan_error) : ""
   readonly property string relayError: (status && status.relay_error) ? String(status.relay_error) : ""
 
@@ -48,6 +58,8 @@ Item {
   readonly property bool pluginReloading: sysHelper.pluginReloading
 
   signal stateUpdated()
+  // A new text arrived from the phone (drives the bar icon pulse).
+  signal textReceived()
 
   property var _callQueue: []
   property var _activeCall: null
@@ -122,6 +134,10 @@ Item {
 
   function _handleWatchMessage(msg) {
     if (!msg || typeof msg !== "object") return
+    if (msg.kind === "event") {
+      if (msg.event && msg.event.type === "text_received") root.textReceived()
+      return
+    }
     if (msg.kind === "state") {
       if (msg.connected === true) {
         root.daemonConnected = true
@@ -221,7 +237,7 @@ Item {
         root.stateUpdated()
       }
     })
-    _call("GET", "/history?limit=20", null, function(res) {
+    _call("GET", "/history?limit=5", null, function(res) {
       if (res.ok && Array.isArray(res.body)) {
         root.history = res.body
       }
@@ -249,11 +265,13 @@ Item {
 
   function triggerVoice(action, device, cb) {
     root.voiceTriggerError = ""
+    root.voiceTriggerCode = ""
     var body = { action: action || "toggle" }
     if (device) body.device = String(device)
     _call("POST", "/trigger", body, function(res) {
       if (!res.ok) {
         var msg = (res.body && res.body.message) ? String(res.body.message) : String(res.error || "Trigger failed")
+        root.voiceTriggerCode = (res.body && res.body.code) ? String(res.body.code) : ""
         root.voiceTriggerError = msg
         if (typeof cb === "function") cb(false, msg)
         return
@@ -266,6 +284,11 @@ Item {
 
   function setVoiceDevice(deviceName, cb) {
     updateConfig({ voice_device: String(deviceName || "") }, cb)
+  }
+
+  // lang: "" (English default), "en-US", "zh-CN", or "system".
+  function setLanguage(lang, cb) {
+    updateConfig({ language: String(lang || "") }, cb)
   }
 
   function updateConfig(patch, cb) {
@@ -293,6 +316,31 @@ Item {
       if (res.ok) {
         if (res.body) root.status = res.body
         root.refreshPairing()
+        root.stateUpdated()
+      }
+      if (typeof cb === "function") cb(res.ok === true)
+    })
+  }
+
+  // Full history for the history window: up to 100 entries, optionally
+  // filtered server-side by query. cb(ok, items).
+  function fetchHistory(query, cb) {
+    var path = "/history?limit=100"
+    var q = String(query || "").trim()
+    if (q !== "") path += "&q=" + encodeURIComponent(q)
+    _call("GET", path, null, function(res) {
+      var ok = res.ok === true && Array.isArray(res.body)
+      if (typeof cb === "function") cb(ok, ok ? res.body : [])
+    })
+  }
+
+  function deleteHistoryItem(id, cb) {
+    _call("DELETE", "/history/" + encodeURIComponent(String(id)), null, function(res) {
+      if (res.ok) {
+        var next = []
+        for (var i = 0; i < root.history.length; i++)
+          if (String(root.history[i].id) !== String(id)) next.push(root.history[i])
+        root.history = next
         root.stateUpdated()
       }
       if (typeof cb === "function") cb(res.ok === true)

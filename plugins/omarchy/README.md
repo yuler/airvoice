@@ -39,8 +39,11 @@ Individual tasks:
 
 ## Features
 
-- **Bar icon**: Reflects live connection state (connected, waiting, voice listening, error, offline). Left-click toggles the panel; middle-click triggers remote phone voice input (`airvoice trigger`).
-- **Smart main panel**: Displays pairing QR inline when no phone is connected; switches to connected devices (with voice target selector), one-click remote voice trigger, UFW/firewalld warning banner, and recent 20 shared dictation items (click to `wl-copy`).
+- **Bar icon**: The Airvoice waveform logo (same geometry as the macOS tray icon). The logo dot shows live state (accent when connected or listening, urgent on error, dim when waiting/offline), the bars pulse when a text arrives and loop while listening. Left-click toggles the panel; middle-click triggers remote phone voice input (`airvoice trigger`).
+- **Smart main panel**: Displays pairing QR inline when no phone is connected; switches to connected devices (with voice target selector), one-click remote voice trigger, UFW/firewalld warning banner, and the 5 most recent dictation items (click to `wl-copy`).
+- **History window**: Floating window (`h` in the panel, or **View all**) with up to 100 items, search, click to copy, per-item delete, and clear.
 - **Pair QR**: In-process QR rendering (`QRCode.js`), copyable pairing link, and confirmed token/relay-key rotation.
-- **Settings**: General (`systemd --user` autostart, daemon control, preferred voice device, copyable Hyprland keybind snippet, clear history) and Network (LAN port, Off/Official/Custom E2E Relay, connectivity probe).
-- **IPC**: `omarchy-shell -q airvoice <toggle|open|close|trigger|startVoice|stopVoice>`.
+- **Settings**: General (language, `systemd --user` autostart, daemon control, preferred voice device, copyable Hyprland keybind snippet, clear history) and Network (LAN port, Off/Official/Custom E2E Relay, connectivity probe).
+- **Language**: English by default; switch to 简体中文 or follow the Omarchy language in Settings → General. Stored as `language` in `~/.airvoice/settings.json`.
+- **Error notifications**: Failed voice triggers (hotkey, IPC, middle-click, panel) show a transient notification that is not kept in notification history.
+- **IPC**: `omarchy-shell -q airvoice <toggle|open|close|trigger|startVoice|stopVoice|history>`.

@@ -107,6 +107,12 @@ func (d *Daemon) Status() Status {
 		pasteName = d.opts.Paster.Name()
 	}
 
+	historyTotal := 0
+	if d.history != nil {
+		historyTotal, _ = d.history.Count()
+	}
+	lang, _ := config.NormalizeLanguage(s.Language)
+
 	return Status{
 		DaemonVersion:  d.opts.Version,
 		Channel:        d.opts.Channel,
@@ -126,6 +132,8 @@ func (d *Daemon) Status() Status {
 		VoiceDevice:    strings.TrimSpace(s.VoiceDevice),
 		VoiceListening: voiceListening,
 		PasteBackend:   pasteName,
+		Language:       lang,
+		HistoryTotal:   historyTotal,
 		Devices:        devices,
 		Firewall:       fw,
 	}
@@ -281,6 +289,14 @@ func (d *Daemon) UpdateConfig(req ConfigUpdateRequest) (Status, error) {
 		next.VoiceDevice = strings.TrimSpace(*req.VoiceDevice)
 	}
 
+	if req.Language != nil {
+		lang, ok := config.NormalizeLanguage(*req.Language)
+		if !ok {
+			return Status{}, fmt.Errorf("unsupported language %q", *req.Language)
+		}
+		next.Language = lang
+	}
+
 	effectiveRelayMode := config.EffectiveRelayMode(next)
 	if effectiveRelayMode == config.RelayModeCustom {
 		if strings.TrimSpace(next.RelayURL) == "" {
@@ -385,6 +401,9 @@ func (d *Daemon) TriggerVoice(ctx context.Context, req server.VoiceTriggerReques
 	d.mu.RUnlock()
 
 	res := relayclient.RouteVoiceTriggerWithPreference(ctx, lanSrv, rc, action, req.Device, prefDevice)
+	if !res.OK {
+		d.notifyVoiceError(res.Code, res.Message)
+	}
 	if res.OK {
 		nextListening := res.State == "listening" || res.State == "started"
 		d.mu.Lock()
@@ -398,12 +417,30 @@ func (d *Daemon) TriggerVoice(ctx context.Context, req server.VoiceTriggerReques
 	return res
 }
 
-// History returns up to limit recent received text items.
-func (d *Daemon) History(limit int) ([]history.Entry, error) {
+// History returns up to limit recent received text items, optionally filtered
+// to entries whose content contains query.
+func (d *Daemon) History(limit int, query string) ([]history.Entry, error) {
 	if d.history == nil {
 		return []history.Entry{}, nil
 	}
+	if q := strings.TrimSpace(query); q != "" {
+		return d.history.Search(q, limit)
+	}
 	return d.history.List(limit)
+}
+
+// DeleteHistoryItem removes one entry and emits history_changed. It reports
+// whether the entry existed.
+func (d *Daemon) DeleteHistoryItem(id int64) (bool, error) {
+	if d.history == nil {
+		return false, nil
+	}
+	ok, err := d.history.Delete(id)
+	if err != nil || !ok {
+		return ok, err
+	}
+	d.emit(Event{Type: "history_changed"})
+	return true, nil
 }
 
 // ClearHistory deletes all entries from history.db and emits history_changed.

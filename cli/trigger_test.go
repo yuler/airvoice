@@ -17,6 +17,11 @@ import (
 	"github.com/yuler/airvoice/cli/server"
 )
 
+func init() {
+	// Keep tests from showing real desktop notifications.
+	notifyTriggerFailure = func(string, string, string) {}
+}
+
 func TestResolveTriggerPort(t *testing.T) {
 	dir := t.TempDir()
 	lockPath := filepath.Join(dir, "instance.lock")

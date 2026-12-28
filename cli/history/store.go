@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/yuler/airvoice/cli/config"
@@ -303,6 +304,30 @@ func (s *Store) Clear() error {
 	return err
 }
 
+// Delete removes one history entry by id. It reports whether a row existed.
+// Usage statistics are kept, matching Clear.
+func (s *Store) Delete(id int64) (bool, error) {
+	if s == nil || s.db == nil {
+		return false, nil
+	}
+	res, err := s.db.Exec("DELETE FROM history WHERE id = ?", id)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
+// Count returns the number of stored history entries.
+func (s *Store) Count() (int, error) {
+	if s == nil || s.db == nil {
+		return 0, nil
+	}
+	var n int
+	err := s.db.QueryRow("SELECT COUNT(*) FROM history").Scan(&n)
+	return n, err
+}
+
 // ResetStats clears all aggregated usage statistics.
 func (s *Store) ResetStats() error {
 	if s == nil || s.db == nil {
@@ -315,7 +340,8 @@ func (s *Store) ResetStats() error {
 	return err
 }
 
-// Search returns up to limit history entries whose content matches query.
+// Search returns up to limit history entries whose content contains query
+// literally (LIKE wildcards in query are escaped).
 func (s *Store) Search(query string, limit int) ([]Entry, error) {
 	if s == nil || s.db == nil {
 		return []Entry{}, nil
@@ -323,9 +349,10 @@ func (s *Store) Search(query string, limit int) ([]Entry, error) {
 	if limit <= 0 {
 		limit = 20
 	}
+	escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(query)
 	rows, err := s.db.Query(
-		"SELECT id, content, device, created_at FROM history WHERE content LIKE ? ORDER BY id DESC LIMIT ?",
-		"%"+query+"%", limit,
+		`SELECT id, content, device, created_at FROM history WHERE content LIKE ? ESCAPE '\' ORDER BY id DESC LIMIT ?`,
+		"%"+escaped+"%", limit,
 	)
 	if err != nil {
 		return nil, err

@@ -71,6 +71,14 @@ Panel {
     if (daemon) daemon.refreshPairing()
   }
 
+  // The history window lives on the bar widget so it outlives the panel.
+  function openHistory() {
+    if (root.hostWidget && typeof root.hostWidget.openHistory === "function") {
+      root.close()
+      root.hostWidget.openHistory()
+    }
+  }
+
   function switchPanel(direction) {
     if (root.bar && typeof root.bar.switchPanelFrom === "function")
       return root.bar.switchPanelFrom(root.barIdentity, direction)
@@ -155,6 +163,11 @@ Panel {
 
     if (text === "q") {
       root.openPair()
+      event.accepted = true
+      return
+    }
+    if (text === "h") {
+      root.openHistory()
       event.accepted = true
       return
     }
@@ -260,7 +273,7 @@ Panel {
                 anchors.centerIn: parent
                 name: "qrcode"
                 size: Style.space(12)
-                color: qrMouse.containsMouse ? root.foreground : root.dim
+                color: root.foreground
               }
 
               HotkeyBadge {
@@ -295,7 +308,7 @@ Panel {
                 anchors.centerIn: parent
                 name: "settings"
                 size: Style.space(12)
-                color: settingsMouse.containsMouse ? root.foreground : root.dim
+                color: root.foreground
               }
 
               HotkeyBadge {
@@ -383,6 +396,7 @@ Panel {
             dim: root.dim
             fontFamily: root.fontFamily
             onOpenPair: root.openPair()
+            onOpenHistory: root.openHistory()
             onOpenSettings: function(tab) { root.openSettings(tab) }
             onToggleHints: root.showHints = !root.showHints
           }

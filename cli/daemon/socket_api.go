@@ -51,12 +51,30 @@ func (d *Daemon) socketMux(rootCtx context.Context) http.Handler {
 		if limit > 100 {
 			limit = 100
 		}
-		items, err := d.History(limit)
+		items, err := d.History(limit, r.URL.Query().Get("q"))
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
 		writeJSON(w, http.StatusOK, items)
+	})
+
+	mux.HandleFunc("DELETE /history/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+		if err != nil || id <= 0 {
+			http.Error(w, "invalid id", http.StatusBadRequest)
+			return
+		}
+		found, err := d.DeleteHistoryItem(id)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if !found {
+			http.Error(w, "not found", http.StatusNotFound)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	})
 
 	mux.HandleFunc("DELETE /history", func(w http.ResponseWriter, r *http.Request) {
