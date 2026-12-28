@@ -65,3 +65,7 @@ website/dist
 
 # Worktree
 .worktree
+
+# Python bytecode
+__pycache__/
+*.pyc
