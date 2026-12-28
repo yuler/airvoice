@@ -95,7 +95,7 @@ Column {
 
   Connections {
     target: root.daemon
-    function onStatsChanged() {
+    function onStatsUpdated() {
       if (root.visible && daemon) daemon.refreshStats()
     }
   }

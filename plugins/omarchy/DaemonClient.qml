@@ -64,7 +64,7 @@ Item {
   // A new text arrived from the phone (drives the bar icon pulse).
   signal textReceived()
   // Usage stats changed (new text received or stats reset).
-  signal statsChanged()
+  signal statsUpdated()
 
   property var _callQueue: []
   property var _activeCall: null
@@ -142,9 +142,9 @@ Item {
     if (msg.kind === "event") {
       if (msg.event && msg.event.type === "text_received") {
         root.textReceived()
-        root.statsChanged()
+        root.statsUpdated()
       } else if (msg.event && msg.event.type === "stats_changed") {
-        root.statsChanged()
+        root.statsUpdated()
       }
       return
     }
@@ -390,7 +390,7 @@ Item {
     _call("DELETE", "/stats", null, function(res) {
       if (res.ok) {
         root.refreshStats(function() {
-          root.statsChanged()
+          root.statsUpdated()
           if (typeof cb === "function") cb(true)
         })
         return
