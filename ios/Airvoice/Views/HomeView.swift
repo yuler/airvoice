@@ -91,13 +91,6 @@ struct HomeView: View {
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button {
-                        showScanner = true
-                    } label: {
-                        Image(systemName: "qrcode.viewfinder")
-                    }
-                    .accessibilityLabel(strings.scanNewDevice)
-
-                    Button {
                         showStats = true
                     } label: {
                         Image(systemName: "chart.bar.fill")
