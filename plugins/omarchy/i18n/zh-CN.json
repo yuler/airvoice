@@ -41,7 +41,6 @@
   "settings.relayTestEmpty": "请先填写中继地址",
   "settings.relayTestOk": "连通正常（%1 ms）",
   "settings.relayTestFailed": "连接失败：%1",
-  "relay.off": "关闭",
   "relay.official": "官方",
   "relay.custom": "自定义",
   "firewall.title": "防火墙可能拦截局域网连接",
@@ -63,11 +62,7 @@
   "action.cancel": "取消",
   "action.save": "保存",
   "action.apply": "应用",
-  "state.on": "已开启",
-  "state.off": "已关闭",
   "hint.voice": "语音",
-  "hint.pair": "二维码",
-  "hint.settings": "设置",
   "hint.copy": "复制",
   "hint.rotate": "刷新",
   "hint.tabs": "切换",
@@ -91,5 +86,10 @@
   "voiceError.permission_denied": "手机端 Airvoice 缺少麦克风权限",
   "voiceError.speech_unavailable": "手机端语音输入不可用",
   "voiceError.no_capable_device": "没有支持远程语音触发的已连接手机",
-  "voiceError.timeout": "手机未及时响应"
+  "voiceError.timeout": "手机未及时响应",
+  "hint.select": "选择",
+  "hint.delete": "删除",
+  "hint.search": "搜索",
+  "hint.close": "关闭",
+  "hint.cancelSearch": "取消"
 }

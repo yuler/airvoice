@@ -461,7 +461,7 @@ Column {
         entry: modelData
         strings: root.strings
         copied: String(modelData.id) === root.copiedItemId
-        hotkeyLabel: index < 3 ? String(index + 1) : ""
+        hotkeyLabel: index < 5 ? String(index + 1) : ""
         showHints: root.showHints
         foreground: root.foreground
         accent: root.accent
@@ -488,14 +488,24 @@ Column {
       shown: root.showHints
       leftItems: [
         { key: "v", text: root.t("hint.voice") },
-        { key: "q", text: root.t("hint.pair") },
-        { key: "s", text: root.t("hint.settings") },
         { key: "h", text: root.t("hint.history") },
-        { key: "1-3", text: root.t("hint.copy") }
+        { key: "1-5", text: root.t("hint.copy") }
       ]
       hideLabel: root.t("hint.hide")
       foreground: root.foreground
       accent: root.accent
+      dim: root.dim
+      fontFamily: root.fontFamily
+    }
+
+    // Version / DEV badge; the hotkey tip bar takes its place while ? is on.
+    BuildVersionBadge {
+      visible: !root.showHints && hasLabel
+      daemon: root.daemon
+      strings: root.strings
+      foreground: root.foreground
+      accent: root.accent
+      urgent: root.urgent
       dim: root.dim
       fontFamily: root.fontFamily
     }

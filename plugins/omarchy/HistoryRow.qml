@@ -11,6 +11,8 @@ Item {
   property var entry: ({})
   property var strings: null
   property bool copied: false
+  // Keyboard cursor in the history window.
+  property bool selected: false
   property bool deletable: false
   property int previewChars: 110
   property string hotkeyLabel: ""
@@ -39,9 +41,10 @@ Item {
     radius: Math.min(2, Style.cornerRadius)
     color: root.copied
       ? root.alpha(root.accent, 0.14)
-      : (rowMouse.containsMouse ? root.alpha(root.foreground, 0.08) : root.alpha(root.foreground, 0.03))
+      : (root.selected ? root.alpha(root.accent, 0.10)
+        : (rowMouse.containsMouse ? root.alpha(root.foreground, 0.08) : root.alpha(root.foreground, 0.03)))
     border.width: 1
-    border.color: root.copied ? root.alpha(root.accent, 0.40) : root.alpha(root.foreground, 0.08)
+    border.color: (root.copied || root.selected) ? root.alpha(root.accent, 0.40) : root.alpha(root.foreground, 0.08)
   }
 
   MouseArea {

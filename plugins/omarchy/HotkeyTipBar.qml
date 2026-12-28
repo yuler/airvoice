@@ -10,6 +10,7 @@ Rectangle {
   property bool shown: false
   property var leftItems: []
   property string hideLabel: "hide"
+  property string hideKey: "?"
   property color foreground: Commons.Color.foreground
   property color accent: Commons.Color.accent
   property color dim: Qt.darker(foreground, 1.45)
@@ -37,56 +38,65 @@ Rectangle {
     anchors.rightMargin: Style.space(10)
     spacing: Style.space(8)
 
-    Row {
+    // Clip instead of overflowing into the trailing hint when space runs out.
+    Item {
       Layout.fillWidth: true
-      spacing: Style.space(8)
+      Layout.minimumWidth: 0
+      implicitHeight: leftRow.implicitHeight
+      clip: true
 
-      Repeater {
-        model: root.leftItems
+      Row {
+        id: leftRow
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: Style.space(8)
 
-        Row {
-          required property var modelData
-          required property int index
-          spacing: Style.space(4)
+        Repeater {
+          model: root.leftItems
 
-          Text {
-            visible: index > 0
-            anchors.verticalCenter: parent.verticalCenter
-            textFormat: Text.PlainText
-            text: "·"
-            color: root.dim
-            font.family: root.fontFamily
-            font.pixelSize: Math.max(10, Style.font.caption - 1)
-          }
-
-          Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
-            implicitWidth: kbdTxt.implicitWidth + Style.space(8)
-            implicitHeight: kbdTxt.implicitHeight + Style.space(2)
-            radius: Math.min(2, Style.cornerRadius)
-            color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.08)
-            border.width: 1
-            border.color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.22)
+          Row {
+            required property var modelData
+            required property int index
+            spacing: Style.space(4)
 
             Text {
-              id: kbdTxt
-              anchors.centerIn: parent
+              visible: index > 0
+              anchors.verticalCenter: parent.verticalCenter
               textFormat: Text.PlainText
-              text: String(modelData.key || "")
-              color: root.accent
+              text: "·"
+              color: root.dim
               font.family: root.fontFamily
-              font.pixelSize: Math.max(9, Style.font.caption - 1)
-              font.bold: true
+              font.pixelSize: Math.max(10, Style.font.caption - 1)
             }
-          }
 
-          Text {
-            anchors.verticalCenter: parent.verticalCenter
-            textFormat: Text.PlainText
-            text: String(modelData.text || "")
-            color: root.dim
-            font.family: root.fontFamily
-            font.pixelSize: Math.max(10, Style.font.caption - 1)
+            Rectangle {
+              anchors.verticalCenter: parent.verticalCenter
+              implicitWidth: kbdTxt.implicitWidth + Style.space(8)
+              implicitHeight: kbdTxt.implicitHeight + Style.space(2)
+              radius: Math.min(2, Style.cornerRadius)
+              color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.08)
+              border.width: 1
+              border.color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.22)
+
+              Text {
+                id: kbdTxt
+                anchors.centerIn: parent
+                textFormat: Text.PlainText
+                text: String(modelData.key || "")
+                color: root.accent
+                font.family: root.fontFamily
+                font.pixelSize: Math.max(9, Style.font.caption - 1)
+                font.bold: true
+              }
+            }
+
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              textFormat: Text.PlainText
+              text: String(modelData.text || "")
+              color: root.dim
+              font.family: root.fontFamily
+              font.pixelSize: Math.max(10, Style.font.caption - 1)
+            }
           }
         }
       }
@@ -108,7 +118,7 @@ Rectangle {
           id: qTxt
           anchors.centerIn: parent
           textFormat: Text.PlainText
-          text: "?"
+          text: root.hideKey
           color: root.accent
           font.family: root.fontFamily
           font.pixelSize: Math.max(9, Style.font.caption - 1)

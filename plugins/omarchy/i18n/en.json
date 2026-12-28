@@ -41,7 +41,6 @@
   "settings.relayTestEmpty": "Enter a Relay URL first",
   "settings.relayTestOk": "Reachable (%1 ms)",
   "settings.relayTestFailed": "Failed: %1",
-  "relay.off": "Off",
   "relay.official": "Official",
   "relay.custom": "Custom",
   "firewall.title": "Firewall may block LAN connections",
@@ -63,11 +62,7 @@
   "action.cancel": "Cancel",
   "action.save": "Save",
   "action.apply": "Apply",
-  "state.on": "On",
-  "state.off": "Off",
   "hint.voice": "voice",
-  "hint.pair": "QR",
-  "hint.settings": "settings",
   "hint.copy": "copy",
   "hint.rotate": "rotate",
   "hint.tabs": "tabs",
@@ -91,5 +86,10 @@
   "voiceError.permission_denied": "Airvoice on your phone lacks microphone permission",
   "voiceError.speech_unavailable": "Speech input is unavailable on your phone",
   "voiceError.no_capable_device": "No connected phone supports remote voice trigger",
-  "voiceError.timeout": "The phone did not respond in time"
+  "voiceError.timeout": "The phone did not respond in time",
+  "hint.select": "select",
+  "hint.delete": "delete",
+  "hint.search": "search",
+  "hint.close": "close",
+  "hint.cancelSearch": "cancel"
 }

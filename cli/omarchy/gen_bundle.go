@@ -41,6 +41,13 @@ func main() {
 			return err
 		}
 		if d.IsDir() {
+			// Python bytecode caches are local artifacts, never plugin content.
+			if d.Name() == "__pycache__" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if strings.HasSuffix(rel, ".pyc") {
 			return nil
 		}
 		if rel == "README.md" {

@@ -232,6 +232,18 @@ Column {
       fontFamily: root.fontFamily
     }
 
+    // Version / DEV badge; the hotkey tip bar takes its place while ? is on.
+    BuildVersionBadge {
+      visible: !root.showHints && hasLabel
+      daemon: root.daemon
+      strings: root.strings
+      foreground: root.foreground
+      accent: root.accent
+      urgent: root.urgent
+      dim: root.dim
+      fontFamily: root.fontFamily
+    }
+
     Item { Layout.fillWidth: !root.showHints }
 
     HelpTrigger {

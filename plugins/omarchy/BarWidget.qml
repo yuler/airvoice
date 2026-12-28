@@ -66,7 +66,7 @@ BarWidget {
   }
 
   function openHistory() {
-    if (historyLoader.item) historyLoader.item.open()
+    if (historyLoader.item) historyLoader.item.openWindow()
     else historyLoader.active = true
   }
 
@@ -77,7 +77,7 @@ BarWidget {
     onLoaded: {
       item.daemon = daemonClient
       item.strings = strings
-      item.open()
+      item.openWindow()
     }
   }
 
