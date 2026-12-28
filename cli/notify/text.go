@@ -39,17 +39,18 @@ var voiceErrorText = map[string]map[string]string{
 }
 
 // ResolveLanguage maps a saved language setting to a catalog code ("en" or
-// "zh-CN"). Empty means English; "system" follows ~/.config/omarchy/language,
+// "zh-CN"). Empty (the default) and "system" follow ~/.config/omarchy/language,
 // then $LANG.
 func ResolveLanguage(setting string) string {
 	lang, _ := config.NormalizeLanguage(setting)
 	switch lang {
 	case config.LanguageChinese:
 		return "zh-CN"
-	case config.LanguageSystem:
-		if strings.HasPrefix(strings.ToLower(systemLanguage()), "zh") {
-			return "zh-CN"
-		}
+	case config.LanguageEnglish:
+		return "en"
+	}
+	if strings.HasPrefix(strings.ToLower(systemLanguage()), "zh") {
+		return "zh-CN"
 	}
 	return "en"
 }

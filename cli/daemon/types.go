@@ -44,8 +44,8 @@ type Status struct {
 	VoiceDevice    string `json:"voice_device,omitempty"`
 	VoiceListening bool   `json:"voice_listening"`
 	PasteBackend   string `json:"paste_backend,omitempty"`
-	// Language is the saved UI language: "" (default English), "en-US",
-	// "zh-CN", or "system" (follow the desktop environment).
+	// Language is the saved UI language: "" or "system" (default, follow the
+	// desktop environment), "en-US", or "zh-CN".
 	Language     string            `json:"language"`
 	HistoryTotal int               `json:"history_total"`
 	Devices      []ConnectedDevice `json:"devices"`

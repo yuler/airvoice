@@ -127,16 +127,16 @@ Column {
       spacing: Style.space(4)
 
       Repeater {
-        // "" (unset) and "en-US" both mean English, the default.
+        // "" (unset) and "system" both follow the Omarchy language, the default.
         model: [
+          { value: "system", label: root.t("settings.languageSystem") },
           { value: "en-US", label: "English" },
-          { value: "zh-CN", label: "简体中文" },
-          { value: "system", label: root.t("settings.languageSystem") }
+          { value: "zh-CN", label: "简体中文" }
         ]
 
         Button {
           required property var modelData
-          readonly property string current: (daemon && daemon.language) ? daemon.language : "en-US"
+          readonly property string current: (daemon && daemon.language) ? daemon.language : "system"
           Layout.fillWidth: true
           text: String(modelData.label)
           bordered: true
@@ -188,18 +188,13 @@ Column {
       }
     }
 
-    Button {
-      text: (daemon && daemon.systemdEnabled) ? root.t("state.on") : root.t("state.off")
-      bordered: true
-      selected: daemon !== null && daemon.systemdEnabled
+    ToggleSwitch {
+      checked: daemon !== null && daemon.systemdEnabled
+      busy: daemon !== null && daemon.systemdBusy
       foreground: root.foreground
       accent: root.accent
-      fontFamily: root.fontFamily
-      fontSize: Math.max(10, Style.font.caption - 1)
-      horizontalPadding: Style.space(8)
-      verticalPadding: Style.space(3)
-      opacity: (daemon && daemon.systemdBusy) ? 0.55 : 1.0
-      onClicked: if (daemon && !daemon.systemdBusy) daemon.setSystemdEnabled(!daemon.systemdEnabled)
+      opacity: busy ? 0.55 : 1.0
+      onToggled: if (daemon) daemon.setSystemdEnabled(!daemon.systemdEnabled)
     }
   }
 

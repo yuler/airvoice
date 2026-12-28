@@ -176,7 +176,7 @@ Panel {
       event.accepted = true
       return
     }
-    if (text >= "1" && text <= "3") {
+    if (text >= "1" && text <= "5") {
       var idx = parseInt(text, 10) - 1
       var items = Array.isArray(daemon.history) ? daemon.history : []
       if (idx >= 0 && idx < items.length && items[idx]) {
@@ -214,9 +214,13 @@ Panel {
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
+        // Inset so corner hotkey badges, which overhang their buttons, are not
+        // clipped by the Flickable.
         Column {
           id: contentCol
-          width: flickable.width
+          x: Style.space(5)
+          width: flickable.width - Style.space(10)
+          topPadding: Style.space(6)
           spacing: Style.space(8)
 
           // ---------- Flat Main Header ----------
@@ -416,26 +420,6 @@ Panel {
             fontFamily: root.fontFamily
             onBackRequested: root.screen = "main"
             onToggleHints: root.showHints = !root.showHints
-          }
-
-          // Bottom-right DEV / Version badge
-          Item {
-            visible: panelVersionBadge.visible
-            width: parent.width
-            height: visible ? (panelVersionBadge.implicitHeight + Style.space(4)) : 0
-
-            BuildVersionBadge {
-              id: panelVersionBadge
-              anchors.right: parent.right
-              anchors.bottom: parent.bottom
-              daemon: root.daemon
-              strings: root.strings
-              foreground: root.foreground
-              accent: root.accent
-              urgent: root.urgent
-              dim: root.dim
-              fontFamily: root.fontFamily
-            }
           }
         }
       }

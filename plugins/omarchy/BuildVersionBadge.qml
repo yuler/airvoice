@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import qs.Commons
 import qs.Commons as Commons
 
-// Compact bottom-right version / DEV badge.
+// Compact footer version / DEV badge.
 // - DEV (plugin symlink OR dev daemon): [DEV] branch@hash [*] + mini Reload icon
 // - Prod: subtle vX.Y.Z
 Item {
@@ -62,7 +62,9 @@ Item {
     return Qt.rgba(c.r, c.g, c.b, a)
   }
 
-  visible: isDev || prodVersionLabel.length > 0
+  readonly property bool hasLabel: isDev || prodVersionLabel.length > 0
+
+  visible: hasLabel
   implicitWidth: row.implicitWidth
   implicitHeight: row.implicitHeight
 

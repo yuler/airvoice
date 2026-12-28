@@ -5,8 +5,8 @@ import qs.Commons as Commons
 // Plugin strings with an Airvoice-owned language choice. Commons.Translations
 // always follows the Omarchy language, so this keeps the same flat-catalog
 // lookup but picks the language from the daemon setting:
-//   "" or "en-US" -> English (default), "zh-CN" -> Chinese,
-//   "system"      -> the language picked under Omarchy Setup > Language.
+//   "en-US" -> English, "zh-CN" -> Chinese,
+//   "" or "system" -> the language picked under Omarchy Setup > Language (default).
 // Missing strings fall back to en.json, then to the given fallback or key.
 QtObject {
   id: root
@@ -16,11 +16,9 @@ QtObject {
 
   readonly property string language: {
     if (preference === "zh-CN") return "zh-CN"
-    if (preference === "system") {
-      var sys = String(Commons.I18n.language || "en")
-      return sys.indexOf("zh") === 0 ? "zh-CN" : sys
-    }
-    return "en"
+    if (preference === "en-US") return "en"
+    var sys = String(Commons.I18n.language || "en")
+    return sys.indexOf("zh") === 0 ? "zh-CN" : sys
   }
 
   readonly property string directoryPath: String(directory).replace(/^file:\/\//, "").replace(/\/+$/, "")

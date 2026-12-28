@@ -5,7 +5,7 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 
-// Network settings tab: LAN port, 3-state Relay mode (Off / Official / Custom),
+// Network settings tab: LAN port, Relay on/off switch with Official / Custom server,
 // Custom Relay URL & AuthKey, connectivity probe, and UFW/firewalld status.
 Column {
   id: root
@@ -172,28 +172,42 @@ Column {
     foreground: root.foreground
   }
 
-  // ---------- Relay Mode (Off / Official / Custom) ----------
+  // ---------- Relay: on/off switch, then Official / Custom ----------
   Column {
     width: parent.width
     spacing: Style.space(6)
 
-    Text {
+    RowLayout {
       width: parent.width
-      textFormat: Text.PlainText
-      text: root.t("settings.relayMode")
-      color: root.foreground
-      font.family: root.fontFamily
-      font.pixelSize: Style.font.caption
-      font.bold: true
+      spacing: Style.space(8)
+
+      Text {
+        Layout.fillWidth: true
+        textFormat: Text.PlainText
+        text: root.t("settings.relayMode")
+        color: root.foreground
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.caption
+        font.bold: true
+      }
+
+      // Turning Relay on starts with the Official server.
+      ToggleSwitch {
+        checked: root.selectedRelayMode !== "off"
+        busy: daemon !== null && daemon.busy
+        foreground: root.foreground
+        accent: root.accent
+        onToggled: root.selectRelayMode(checked ? "off" : "official")
+      }
     }
 
     RowLayout {
+      visible: root.selectedRelayMode !== "off"
       width: parent.width
       spacing: Style.space(4)
 
       Repeater {
         model: [
-          { value: "off", label: root.t("relay.off") },
           { value: "official", label: root.t("relay.official") },
           { value: "custom", label: root.t("relay.custom") }
         ]
