@@ -70,6 +70,30 @@ var knownSettingKeys = []string{
 	"voiceDevice",
 }
 
+// Language values shared by the desktop app and the Omarchy plugin.
+const (
+	LanguageEnglish = "en-US"
+	LanguageChinese = "zh-CN"
+	LanguageSystem  = "system"
+)
+
+// NormalizeLanguage maps a language setting to "", "en-US", "zh-CN", or
+// "system". It reports false for unknown values.
+func NormalizeLanguage(lang string) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(lang)) {
+	case "":
+		return "", true
+	case "en", "en-us":
+		return LanguageEnglish, true
+	case "zh", "zh-cn":
+		return LanguageChinese, true
+	case "system":
+		return LanguageSystem, true
+	default:
+		return "", false
+	}
+}
+
 // NormalizeTheme returns "light", "dark", or "system". Anything else is system.
 func NormalizeTheme(theme string) string {
 	switch strings.ToLower(strings.TrimSpace(theme)) {

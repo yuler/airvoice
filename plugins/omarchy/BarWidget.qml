@@ -51,9 +51,34 @@ BarWidget {
   onBarChanged: injectPanel()
   onSettingsChanged: injectPanel()
 
-  Commons.Translations {
+  AirvoiceStrings {
     id: strings
     directory: Qt.resolvedUrl("i18n")
+    preference: daemonClient.language
+  }
+
+  // Bumped on every received text; the bar icon plays its pulse on change.
+  property int pulseToken: 0
+
+  Connections {
+    target: daemonClient
+    function onTextReceived() { root.pulseToken++ }
+  }
+
+  function openHistory() {
+    if (historyLoader.item) historyLoader.item.open()
+    else historyLoader.active = true
+  }
+
+  Loader {
+    id: historyLoader
+    active: false
+    source: Qt.resolvedUrl("HistoryWindow.qml")
+    onLoaded: {
+      item.daemon = daemonClient
+      item.strings = strings
+      item.open()
+    }
   }
 
   DaemonClient {
@@ -85,13 +110,15 @@ BarWidget {
     function trigger() { daemonClient.triggerVoice("toggle") }
     function startVoice() { daemonClient.triggerVoice("start") }
     function stopVoice() { daemonClient.triggerVoice("stop") }
+    function history() { root.openHistory() }
   }
 
-  readonly property color iconTint: {
-    if (!daemonClient.daemonConnected) return button.foreground
-    if (daemonClient.voiceListening) return Commons.Color.accent
+  // Bars always use the bar foreground; state shows on the logo dot.
+  readonly property color dotTint: {
+    if (!daemonClient.daemonConnected) return Qt.darker(button.foreground, 1.45)
     if (daemonClient.hasError) return Commons.Color.urgent
-    return button.foreground
+    if (daemonClient.voiceListening || daemonClient.connected) return Commons.Color.accent
+    return Qt.darker(button.foreground, 1.45)
   }
 
   readonly property bool isDevBuild: {
@@ -118,12 +145,14 @@ BarWidget {
 
     iconComponent: Component {
       AirvoiceIcon {
+        id: barIcon
+        property int pulseToken: root.pulseToken
         iconSize: Style.bar.iconCanvas
-        color: root.iconTint
+        color: button.foreground
+        dotColor: root.dotTint
         opacity: root.iconAlpha
-        connected: daemonClient.connected
         listening: daemonClient.voiceListening
-        hasError: daemonClient.hasError
+        onPulseTokenChanged: barIcon.pulse()
       }
     }
 

@@ -15,6 +15,7 @@ import (
 	"github.com/yuler/airvoice/cli/firewall"
 	"github.com/yuler/airvoice/cli/history"
 	"github.com/yuler/airvoice/cli/instance"
+	"github.com/yuler/airvoice/cli/notify"
 	"github.com/yuler/airvoice/cli/paste"
 	"github.com/yuler/airvoice/cli/relayclient"
 	"github.com/yuler/airvoice/cli/server"
@@ -22,16 +23,19 @@ import (
 
 // Options configures a Daemon instance.
 type Options struct {
-	SettingsPath string
-	SocketPath   string
-	HistoryPath  string
-	Version      string
-	Channel      string
-	Hostname     string
-	Paster       paste.Paster
-	Lock         *instance.Lock
+	SettingsPath  string
+	SocketPath    string
+	HistoryPath   string
+	Version       string
+	Channel       string
+	Hostname      string
+	Paster        paste.Paster
+	Lock          *instance.Lock
 	CheckFirewall func(ctx context.Context, port int) firewall.Result
 	ProbeRelay    func(ctx context.Context, rawURL, authKey string) RelayTestResult
+	// Notifier shows voice trigger failures as transient desktop notifications.
+	// Nil disables notifications.
+	Notifier *notify.Notifier
 }
 
 // Daemon hosts Airvoice's LAN server, optional E2E Relay client, shared SQLite
@@ -409,7 +413,22 @@ func (d *Daemon) onTextReceived(mode, content, device string) {
 	if wasListening {
 		d.emit(Event{Type: "voice_changed"})
 	}
+	if strings.TrimSpace(content) != "" {
+		d.emit(Event{Type: "text_received"})
+	}
 	d.emit(Event{Type: "history_changed"})
+}
+
+// notifyVoiceError shows a failed voice trigger as a transient notification in
+// the saved UI language without blocking the trigger response.
+func (d *Daemon) notifyVoiceError(code, message string) {
+	if d.opts.Notifier == nil {
+		return
+	}
+	d.mu.RLock()
+	lang := notify.ResolveLanguage(d.settings.Language)
+	d.mu.RUnlock()
+	go d.opts.Notifier.Send(notify.VoiceErrorText(lang, code, message))
 }
 
 func (d *Daemon) applyExternalCredentials(updated config.Settings) {

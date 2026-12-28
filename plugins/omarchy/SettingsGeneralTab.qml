@@ -5,7 +5,7 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 
-// General settings tab: systemd autostart & restart, preferred voice device,
+// General settings tab: UI language, systemd autostart & restart, preferred voice device,
 // copyable Hyprland keybind snippet, and confirmed Clear History.
 Column {
   id: root
@@ -105,6 +105,57 @@ Column {
     interval: 1500
     repeat: false
     onTriggered: root.shortcutCopied = false
+  }
+
+  // ---------- Language ----------
+  Column {
+    width: parent.width
+    spacing: Style.space(4)
+
+    Text {
+      width: parent.width
+      textFormat: Text.PlainText
+      text: root.t("settings.language")
+      color: root.foreground
+      font.family: root.fontFamily
+      font.pixelSize: Style.font.caption
+      font.bold: true
+    }
+
+    RowLayout {
+      width: parent.width
+      spacing: Style.space(4)
+
+      Repeater {
+        // "" (unset) and "en-US" both mean English, the default.
+        model: [
+          { value: "en-US", label: "English" },
+          { value: "zh-CN", label: "简体中文" },
+          { value: "system", label: root.t("settings.languageSystem") }
+        ]
+
+        Button {
+          required property var modelData
+          readonly property string current: (daemon && daemon.language) ? daemon.language : "en-US"
+          Layout.fillWidth: true
+          text: String(modelData.label)
+          bordered: true
+          selected: current === String(modelData.value)
+          foreground: root.foreground
+          accent: root.accent
+          fontFamily: root.fontFamily
+          fontSize: Math.max(10, Style.font.caption - 1)
+          horizontalPadding: Style.space(6)
+          verticalPadding: Style.space(4)
+          onClicked: if (daemon && !daemon.busy && !selected) daemon.setLanguage(String(modelData.value))
+        }
+      }
+    }
+  }
+
+  PanelSeparator {
+    width: parent.width
+    foreground: root.foreground
   }
 
   // ---------- Systemd Autostart Row ----------

@@ -170,19 +170,46 @@ cmd_check() {
     exit 1
   fi
 
-  ui_step "Checking manifest.json and i18n JSON syntax..."
+  ui_step "Checking manifest.json and i18n catalogs..."
   if python3 - "$PLUGIN_SRC" <<'PY'
-import glob, json, os, sys
+import glob, json, os, re, sys
 root = sys.argv[1]
-files = [os.path.join(root, "manifest.json")] + sorted(glob.glob(os.path.join(root, "i18n", "*.json")))
-for path in files:
+with open(os.path.join(root, "manifest.json"), "r", encoding="utf-8") as f:
+    json.load(f)
+
+# Commons.Translations looks keys up flat ("main.devices"), so nested objects
+# render as raw keys. Every catalog must be flat and carry the same keys as
+# en.json, and every literal t("...") key in the plugin must exist in en.json.
+catalogs = {}
+for path in sorted(glob.glob(os.path.join(root, "i18n", "*.json"))):
     with open(path, "r", encoding="utf-8") as f:
-        json.load(f)
+        data = json.load(f)
+    name = os.path.basename(path)
+    nested = [k for k, v in data.items() if not isinstance(v, str)]
+    if nested:
+        sys.exit(f"{name}: values must be strings (flat keys), got objects for {nested}")
+    catalogs[name] = set(data)
+
+en = catalogs.get("en.json")
+if en is None:
+    sys.exit("i18n/en.json is missing")
+for name, keys in catalogs.items():
+    if keys != en:
+        sys.exit(f"{name}: missing {sorted(en - keys)}, extra {sorted(keys - en)}")
+
+used = set()
+pattern = re.compile(r"""\bt[rn]?\(\s*["']([A-Za-z0-9_.]+)["']\s*[,)]""")
+for path in glob.glob(os.path.join(root, "*.qml")) + glob.glob(os.path.join(root, "*.js")):
+    with open(path, "r", encoding="utf-8") as f:
+        used.update(pattern.findall(f.read()))
+missing = sorted(used - en)
+if missing:
+    sys.exit(f"keys used in QML/JS but missing from en.json: {missing}")
 PY
   then
-    ui_ok "JSON files valid"
+    ui_ok "JSON files valid, i18n catalogs flat and complete"
   else
-    ui_err "Invalid JSON in plugins/omarchy"
+    ui_err "Invalid manifest or i18n catalogs in plugins/omarchy"
     failed=true
   fi
 

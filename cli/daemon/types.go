@@ -26,26 +26,30 @@ type FirewallStatus struct {
 
 // Status is the JSON snapshot returned by GET /status on the daemon Unix socket.
 type Status struct {
-	DaemonVersion  string            `json:"daemon_version"`
-	Channel        string            `json:"channel,omitempty"`
-	Hostname       string            `json:"hostname"`
-	State          string            `json:"state"` // "connected" | "waiting" | "connecting" | "disconnected" | "error"
-	Mode           string            `json:"mode"`  // "lan" | "relay"
-	Port           int               `json:"port"`
-	ConfiguredPort int               `json:"configured_port"`
-	LANAddr        string            `json:"lan_addr,omitempty"`
-	LANRunning     bool              `json:"lan_running"`
-	LANError       string            `json:"lan_error,omitempty"`
-	RelayMode      string            `json:"relay_mode"` // "off" | "official" | "custom"
-	RelayURL       string            `json:"relay_url,omitempty"`
-	RelayHasAuth   bool              `json:"relay_has_auth"`
-	RelayState     string            `json:"relay_state,omitempty"`
-	RelayError     string            `json:"relay_error,omitempty"`
-	VoiceDevice    string            `json:"voice_device,omitempty"`
-	VoiceListening bool              `json:"voice_listening"`
-	PasteBackend   string            `json:"paste_backend,omitempty"`
-	Devices        []ConnectedDevice `json:"devices"`
-	Firewall       FirewallStatus    `json:"firewall"`
+	DaemonVersion  string `json:"daemon_version"`
+	Channel        string `json:"channel,omitempty"`
+	Hostname       string `json:"hostname"`
+	State          string `json:"state"` // "connected" | "waiting" | "connecting" | "disconnected" | "error"
+	Mode           string `json:"mode"`  // "lan" | "relay"
+	Port           int    `json:"port"`
+	ConfiguredPort int    `json:"configured_port"`
+	LANAddr        string `json:"lan_addr,omitempty"`
+	LANRunning     bool   `json:"lan_running"`
+	LANError       string `json:"lan_error,omitempty"`
+	RelayMode      string `json:"relay_mode"` // "off" | "official" | "custom"
+	RelayURL       string `json:"relay_url,omitempty"`
+	RelayHasAuth   bool   `json:"relay_has_auth"`
+	RelayState     string `json:"relay_state,omitempty"`
+	RelayError     string `json:"relay_error,omitempty"`
+	VoiceDevice    string `json:"voice_device,omitempty"`
+	VoiceListening bool   `json:"voice_listening"`
+	PasteBackend   string `json:"paste_backend,omitempty"`
+	// Language is the saved UI language: "" (default English), "en-US",
+	// "zh-CN", or "system" (follow the desktop environment).
+	Language     string            `json:"language"`
+	HistoryTotal int               `json:"history_total"`
+	Devices      []ConnectedDevice `json:"devices"`
+	Firewall     FirewallStatus    `json:"firewall"`
 }
 
 // PairingInfo is returned by GET /pairing for in-process QR rendering.
@@ -66,6 +70,7 @@ type ConfigUpdateRequest struct {
 	RelayURL     *string `json:"relay_url,omitempty"`
 	RelayAuthKey *string `json:"relay_auth_key,omitempty"`
 	VoiceDevice  *string `json:"voice_device,omitempty"`
+	Language     *string `json:"language,omitempty"`
 }
 
 // RelayTestRequest is the JSON body accepted by POST /relay/test.

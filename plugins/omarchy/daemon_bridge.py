@@ -108,9 +108,9 @@ def fetch_snapshot(socket_path: str):
 
     history_data = []
     try:
-        h_code, h_body, _ = unix_request(socket_path, "GET", "/history?limit=20")
+        h_code, h_body, _ = unix_request(socket_path, "GET", "/history?limit=5")
         if h_code == 200 and isinstance(h_body, list):
-            history_data = h_body[:20]
+            history_data = h_body[:5]
     except Exception:
         pass
 
