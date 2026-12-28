@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -80,6 +81,17 @@ var notifyTriggerFailure = func(settingsPath, code, message string) {
 	n.Send(notify.VoiceErrorText(notify.ResolveLanguage(s.Language), code, message))
 }
 
+// daemonSocketReachable reports whether a running daemon accepts connections
+// on its Unix socket.
+func daemonSocketReachable() bool {
+	conn, err := net.DialTimeout("unix", daemon.SocketPath(), 500*time.Millisecond)
+	if err != nil {
+		return false
+	}
+	_ = conn.Close()
+	return true
+}
+
 func runTriggerIO(args []string, settingsPath, lockPath string, client *http.Client, out, errOut io.Writer) int {
 	opts, err := parseTriggerFlags(args, errOut)
 	if err != nil {
@@ -140,7 +152,12 @@ func runTriggerIO(args []string, settingsPath, lockPath string, client *http.Cli
 	}
 
 	if !res.OK {
-		if !viaDaemon {
+		// The daemon already notified for failures it handled: either this
+		// call went through its socket, or the HTTP fallback reached the
+		// daemon's own /api/trigger (the daemon and desktop app share one
+		// instance lock, so a reachable daemon socket means the daemon owns
+		// the HTTP endpoint). Only notify here when the desktop app answered.
+		if !viaDaemon && !daemonSocketReachable() {
 			notifyTriggerFailure(settingsPath, res.Code, res.Message)
 		}
 		if res.Code != "" && res.Message != "" {
