@@ -2,7 +2,7 @@ import type { UiDict } from './zh';
 
 export const ja: UiDict = {
   'meta.title': 'Airvoice — スマホで話して、PC に入力',
-  'meta.description': 'Windows・macOS・Linux に対応した LAN 内音声ブリッジ。スマホアプリは Android と iOS に対応。クラウドもアカウントもインターネット接続も不要です。',
+  'meta.description': 'Windows・macOS・Linux に対応した LAN 優先の音声ブリッジ（Android / iOS 対応）。アカウント不要で、任意の E2E 暗号化リレーも利用できます。',
 
   'nav.docs': 'ドキュメント',
   'nav.download': 'ダウンロード',
@@ -11,7 +11,7 @@ export const ja: UiDict = {
   'nav.toggleTheme': 'テーマを切り替え',
 
   'hero.title': 'スマホで話して、PC に入力',
-  'hero.subtitle': 'Airvoice は LAN 内でデバイスをつなぐ入力ブリッジです。スマホの音声入力キーボードで話すと、テキストがそのまま Windows・Mac・Linux の PC に入力されます。',
+  'hero.subtitle': 'Airvoice は LAN 優先のデバイス間入力ブリッジです。スマホの音声入力キーボードで話すと、テキストが Windows・Mac・Linux の PC に入力され、別ネットワークでも E2E 暗号化リレーに対応します。',
   'hero.download': 'Airvoice をダウンロード',
   'hero.downloadMacos': 'macOS 版をダウンロード',
   'hero.downloadWindows': 'Windows 版をダウンロード',
@@ -21,9 +21,9 @@ export const ja: UiDict = {
   'hero.docs': 'ドキュメントを見る',
   'hero.allPlatforms': 'すべてのプラットフォーム',
   'hero.pcAlsoNeeded': 'PC 側もインストール',
-  'hero.point.local': 'LAN 内のみ',
+  'hero.point.local': 'LAN 優先',
   'hero.point.noAccount': 'アカウント不要',
-  'hero.point.noCloud': 'クラウド不要',
+  'hero.point.noCloud': 'E2E リレー対応',
   'hero.watch': '紹介動画を見る',
   'hero.videoTitle': 'Airvoice 紹介動画',
   'hero.videoLoading': '動画を読み込み中…',
@@ -118,7 +118,7 @@ export const ja: UiDict = {
   'features.sync.title': 'リアルタイム同期',
   'features.sync.desc': 'WebSocket で即時に送信。フォールバックにより安定して届きます。',
   'features.secure.title': '安全・ローカル',
-  'features.secure.desc': '通信は LAN 内で完結。クラウドもトラッキングもありません。',
+  'features.secure.desc': 'デフォルトは LAN 直結、別ネットワークでもゼロ知識 E2E リレーに対応。アカウントもトラッキングもありません。',
   'features.cli.title': 'CLI に対応',
   'features.cli.desc': 'Airvoice のコマンドラインでワークフローを自動化できます。',
   'features.desktop.title': 'デスクトップアプリ',

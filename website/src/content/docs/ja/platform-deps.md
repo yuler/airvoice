@@ -8,6 +8,7 @@ order: 5
 
 - **カメラ権限**: ペアリング時の QR コード読み取りに必要です。
 - **APK からインストール**: [GitHub Releases](https://github.com/yuler/airvoice/releases/latest) からダウンロードします。求められた場合は、提供元不明のアプリのインストールを許可してください。
+- **ユーザー補助サービス（任意）**: PC からのリモート音声起動でサードパーティ IME のマイクボタンを自動タップする場合のみ有効にします。
 
 ## Desktop（Linux）
 
@@ -19,7 +20,9 @@ curl -fsSL https://github.com/yuler/airvoice/releases/latest/download/install.sh
 
 または [GitHub Releases](https://github.com/yuler/airvoice/releases/latest) から `.deb`、`.rpm`、`.tar.gz` をダウンロードしてください。
 
-Desktop または CLI を使う場合、クリップボード / 貼り付けの自動化には、下記の X11 または Wayland 用ツールが別途必要です。
+**Omarchy Linux** では、CLI のインストール時にネイティブ Omarchy Shell バーウィジェット、`.desktop` ランチャー、`systemd --user` 常駐デーモン（`airvoice daemon`）が自動でセットアップされます（`wl-clipboard` と Python 3 標準ライブラリが必要）。
+
+Desktop・CLI・Omarchy デーモンのいずれを使う場合も、クリップボード / 貼り付けの自動化には下記の X11 または Wayland 用ツールが必要です。
 
 ### ファイアウォール（LAN）
 
@@ -33,13 +36,14 @@ sudo ufw allow 7654/tcp
 sudo firewall-cmd --add-port=7654/tcp --permanent && sudo firewall-cmd --reload
 ```
 
-`7654` は実際に設定しているポートに置き換えてください。Linux Desktop では、UFW / firewalld がアクティブなポートを遮断していそうなときにアプリ内でヒントを表示します。
+`7654` は実際に設定しているポートに置き換えてください。Linux Desktop と Omarchy Shell では、UFW / firewalld がアクティブなポートを遮断していそうなときに画面内でヒントを表示します。
 
 ## macOS
 
-- **アクセシビリティ API の許可**: バイナリを実行しているターミナルアプリに、アクセシビリティの許可が必要です。
+- **アクセシビリティ API の許可**: デスクトップ GUI 使用時は **Airvoice** アプリ、CLI 使用時は `airvoice` を実行するターミナルアプリにアクセシビリティの許可が必要です。
   - 開く場所: *システム設定 → プライバシーとセキュリティ → アクセシビリティ*
-  - 使用中のターミナルアプリ（例: Terminal、iTerm2、ghostty）を追加して有効にします。
+  - **Airvoice** または使用中のターミナルアプリ（例: Terminal、iTerm2、Ghostty）を追加して有効にします。
+  - ターミナルから `airvoice doctor` を実行すると貼り付け権限の状態を確認できます。
 
 ## Linux（X11）
 
@@ -53,7 +57,7 @@ sudo apt install xclip xdotool
 
 クリップボードには `wl-clipboard` が必要です。キー入力の注入方法はコンポジタによって異なります：
 
-- **Hyprland:** `hyprctl dispatch sendshortcut` を使います（`ydotool` は不要）。ターミナルには Ctrl+Shift+V を送ります。
+- **Hyprland:** Hyprland の Lua ディスパッチャ（`hyprctl dispatch hl.dsp.send_shortcut(...)`）を使用します（`ydotool` は不要）。ターミナルには Ctrl+Shift+V を送ります。
 - **その他の Wayland:** `ydotool` が必要です：
 
 ```bash
@@ -73,8 +77,6 @@ systemctl --user enable --now ydotoold
 Windows PowerShell 5.x（組み込みの `powershell`）が必要です：
 
 - **クリップボード**: PowerShell 経由の `Set-Clipboard`
-- **キー入力**: `WScript.Shell` の SendKeys で Ctrl+V をシミュレート（前面のウィンドウへ送信）
+- **キー入力**: `WScript.Shell` / Win32 SendInput で Ctrl+V やショートカットキーをシミュレート（前面のウィンドウへ送信）
 
 送信前に、対象のテキスト欄にフォーカスがあることを確認してください。キー入力の注入に失敗した場合、テキストはクリップボードに残るので、手動で Ctrl+V を押してください。
-
-現状: **実験的・未検証**。コントリビューション歓迎です。

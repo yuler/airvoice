@@ -34,7 +34,7 @@ airvoice --relay-url wss://relay.example.com/ws --relay-auth-key <secret>
 | 官方中继 | 连接演示中继 `wss://relay-airvoice.yuler.cc/ws`（临时方便，不保证可靠性）。     |
 | 自建中继 | **推荐。** 填写自定义中继 `wss://` 地址与可选认证密钥，并提供一键复制自建命令。 |
 
-主窗口状态栏会实时显示当前通道（`LAN` 或 `Relay · E2E`），并支持点击快捷跳转中继设置；二维码卡片会同步提供「复制配对链接」按钮。
+主窗口状态栏会实时显示当前通道（`LAN` 或 `Relay · E2E`），并支持点击快捷跳转中继设置；二维码卡片会同步提供「复制配对链接」按钮。在 **Omarchy Linux** 上，Omarchy 插件的 **设置 → 网络** 同样提供中继开关、官方/自建服务器切换与连通性探测。
 
 ## 隐私与端到端加密（E2E）
 
@@ -79,13 +79,18 @@ docker compose --profile caddy up -d
 
 ### 常用环境变量
 
-| 环境变量                             | 默认值   | 说明                                       |
-| :----------------------------------- | :------- | :----------------------------------------- |
-| `AIRVOICE_RELAY_ADDR`                | `:8787`  | 监听地址（反代后建议绑定 `127.0.0.1:8787`） |
-| `AIRVOICE_RELAY_AUTH_KEY`            | 空       | 设置后启用 `Bearer` 认证，仅允许持有密钥者连接 |
-| `AIRVOICE_RELAY_MAX_MESSAGE_BYTES`   | `16384`  | 单帧最大字节数                             |
-| `AIRVOICE_RELAY_RATE_PER_MINUTE`     | `30`     | 每分钟速率限制（`0` 表示关闭）             |
-| `AIRVOICE_RELAY_DAILY_MESSAGE_LIMIT` | `1000`   | 每日消息上限（`0` 表示关闭）               |
-| `AIRVOICE_RELAY_TRUST_PROXY`         | `false`  | 位于 Caddy / Nginx 反代后请设为 `true`     |
-| `AIRVOICE_RELAY_PUBLIC_STATS`        | `true`   | 是否暴露公开 `GET /stats`                  |
-| `AIRVOICE_RELAY_ADMIN_TOKEN`         | 空       | 设置后启用 `/admin` 与 `/admin/stats`      |
+| 环境变量                              | 默认值  | 说明                                           |
+| :------------------------------------ | :------ | :--------------------------------------------- |
+| `AIRVOICE_RELAY_ADDR`                 | `:8787` | 监听地址（反代后建议绑定 `127.0.0.1:8787`）    |
+| `AIRVOICE_RELAY_AUTH_KEY`             | 空      | 设置后启用 `Bearer` 认证，仅允许持有密钥者连接 |
+| `AIRVOICE_RELAY_MAX_MESSAGE_BYTES`    | `16384` | 单帧最大字节数                                 |
+| `AIRVOICE_RELAY_RATE_PER_MINUTE`      | `30`    | 每分钟速率限制（`0` 表示关闭）                 |
+| `AIRVOICE_RELAY_RATE_BURST`           | `10`    | 每分钟限流的突发桶容量                         |
+| `AIRVOICE_RELAY_DAILY_MESSAGE_LIMIT`  | `1000`  | 每日消息上限（`0` 表示关闭）                   |
+| `AIRVOICE_RELAY_MAX_ROOMS_PER_IP`     | `5`     | 单客户端 IP 最大活跃房间数（`0` 表示关闭）     |
+| `AIRVOICE_RELAY_MAX_GLOBAL_ROOMS`     | `500`   | 全局最大活跃房间数（`0` 表示关闭）             |
+| `AIRVOICE_RELAY_ORPHAN_IDLE_TIMEOUT`  | `15m`   | 单端孤立房间空闲清理超时                       |
+| `AIRVOICE_RELAY_SESSION_IDLE_TIMEOUT` | `2h`    | 已配对会话空闲清理超时                         |
+| `AIRVOICE_RELAY_TRUST_PROXY`          | `false` | 位于 Caddy / Nginx 反代后请设为 `true`         |
+| `AIRVOICE_RELAY_PUBLIC_STATS`         | `true`  | 是否暴露公开 `GET /stats`                      |
+| `AIRVOICE_RELAY_ADMIN_TOKEN`          | 空      | 设置后启用 `/admin` 与 `/admin/stats`          |

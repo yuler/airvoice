@@ -34,7 +34,7 @@ airvoice --relay-url wss://relay.example.com/ws --relay-auth-key <secret>
 | 公式     | デモ用 `wss://relay-airvoice.yuler.cc/ws` へ接続（一時的な便宜・信頼性は保証なし）。 |
 | カスタム | **推奨。** 独自 `wss://` URL と任意の認証キー、セルフホスト用コマンドのコピー。       |
 
-メイン画面のステータスバーには現在の経路（`LAN` または `Relay · E2E`）が表示され、QR カードからペアリングリンクをコピーできます。
+メイン画面のステータスバーには現在の経路（`LAN` または `Relay · E2E`）が表示され、QR カードからペアリングリンクをコピーできます。**Omarchy Linux** では、Omarchy プラグインの **設定 → ネットワーク** から同様にリレーのオン／オフ、公式／カスタムサーバー選択、接続テストを行えます。
 
 ## プライバシーと E2E 暗号化
 
@@ -79,13 +79,18 @@ docker compose --profile caddy up -d
 
 ### 主な環境変数
 
-| 環境変数                             | デフォルト | 説明                                                       |
-| :----------------------------------- | :--------- | :--------------------------------------------------------- |
-| `AIRVOICE_RELAY_ADDR`                | `:8787`    | リッスンアドレス（プロキシ背後では `127.0.0.1:8787` 推奨） |
-| `AIRVOICE_RELAY_AUTH_KEY`            | 空         | 設定すると `Bearer` 認証を有効化                           |
-| `AIRVOICE_RELAY_MAX_MESSAGE_BYTES`   | `16384`    | WebSocket フレーム最大バイト数                             |
-| `AIRVOICE_RELAY_RATE_PER_MINUTE`     | `30`       | 1 分あたりの送信上限（`0` で無効）                         |
-| `AIRVOICE_RELAY_DAILY_MESSAGE_LIMIT` | `1000`     | 1 日のメッセージ上限（`0` で無効）                         |
-| `AIRVOICE_RELAY_TRUST_PROXY`         | `false`    | Caddy / Nginx 背後では `true` に設定                       |
-| `AIRVOICE_RELAY_PUBLIC_STATS`        | `true`     | 公開 `GET /stats` を有効化                                 |
-| `AIRVOICE_RELAY_ADMIN_TOKEN`         | 空         | 設定すると `/admin` と `/admin/stats` を有効化             |
+| 環境変数                              | デフォルト | 説明                                                       |
+| :------------------------------------ | :--------- | :--------------------------------------------------------- |
+| `AIRVOICE_RELAY_ADDR`                 | `:8787`    | リッスンアドレス（プロキシ背後では `127.0.0.1:8787` 推奨） |
+| `AIRVOICE_RELAY_AUTH_KEY`             | 空         | 設定すると `Bearer` 認証を有効化                           |
+| `AIRVOICE_RELAY_MAX_MESSAGE_BYTES`    | `16384`    | WebSocket フレーム最大バイト数                             |
+| `AIRVOICE_RELAY_RATE_PER_MINUTE`      | `30`       | 1 分あたりの送信上限（`0` で無効）                         |
+| `AIRVOICE_RELAY_RATE_BURST`           | `10`       | レート制限のバースト許容量                                 |
+| `AIRVOICE_RELAY_DAILY_MESSAGE_LIMIT`  | `1000`     | 1 日のメッセージ上限（`0` で無効）                         |
+| `AIRVOICE_RELAY_MAX_ROOMS_PER_IP`     | `5`        | 1 IP あたりの最大アクティブルーム数（`0` で無効）          |
+| `AIRVOICE_RELAY_MAX_GLOBAL_ROOMS`     | `500`      | 全体の最大アクティブルーム数（`0` で無効）                 |
+| `AIRVOICE_RELAY_ORPHAN_IDLE_TIMEOUT`  | `15m`      | 片側待機ルームの自動削除タイムアウト                       |
+| `AIRVOICE_RELAY_SESSION_IDLE_TIMEOUT` | `2h`       | ペアリング済みセッションの無通信タイムアウト               |
+| `AIRVOICE_RELAY_TRUST_PROXY`          | `false`    | Caddy / Nginx 背後では `true` に設定                       |
+| `AIRVOICE_RELAY_PUBLIC_STATS`         | `true`     | 公開 `GET /stats` を有効化                                 |
+| `AIRVOICE_RELAY_ADMIN_TOKEN`          | 空         | 設定すると `/admin` と `/admin/stats` を有効化             |

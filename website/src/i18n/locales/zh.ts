@@ -1,6 +1,6 @@
 export const zh = {
   'meta.title': 'Airvoice — 手机说话，电脑打字',
-  'meta.description': '局域网语音桥接工具，支持 Windows、macOS、Linux；手机端支持 Android 和 iOS。无云端、无账号、无需联网。',
+  'meta.description': '局域网优先的跨设备语音桥接工具，支持 Windows、macOS、Linux 与 Android / iOS。无需账号，并支持可选的端到端加密中继。',
 
   'nav.docs': '文档',
   'nav.download': '下载',
@@ -9,7 +9,7 @@ export const zh = {
   'nav.toggleTheme': '切换主题',
 
   'hero.title': '手机说话，电脑打字',
-  'hero.subtitle': 'Airvoice 是局域网跨设备输入的桥梁。用手机上的语音输入法说话，文字实时录入到 Windows、Mac 或 Linux 电脑。',
+  'hero.subtitle': 'Airvoice 是局域网优先的跨设备输入桥梁。用手机语音输入法说话，文字实时录入到 Windows、Mac 或 Linux 电脑，跨网时可选端到端加密中继。',
   'hero.download': '下载 Airvoice',
   'hero.downloadMacos': '下载 macOS 版',
   'hero.downloadWindows': '下载 Windows 版',
@@ -19,9 +19,9 @@ export const zh = {
   'hero.docs': '查看文档',
   'hero.allPlatforms': '全部平台',
   'hero.pcAlsoNeeded': '电脑端也要安装',
-  'hero.point.local': '仅局域网',
+  'hero.point.local': '局域网优先',
   'hero.point.noAccount': '无需账号',
-  'hero.point.noCloud': '无云端',
+  'hero.point.noCloud': '可选 E2E 中继',
   'hero.watch': '观看介绍视频',
   'hero.videoTitle': 'Airvoice 介绍视频',
   'hero.videoLoading': '正在加载视频…',
@@ -116,7 +116,7 @@ export const zh = {
   'features.sync.title': '实时同步',
   'features.sync.desc': '通过 WebSocket 即时传输，可靠回退机制保障稳定。',
   'features.secure.title': '安全且本地',
-  'features.secure.desc': '连接保留在局域网内，无云端，无追踪。',
+  'features.secure.desc': '默认局域网直连，跨网支持零知识端到端加密中继。无账号，无追踪。',
   'features.cli.title': 'CLI 强力支持',
   'features.cli.desc': '使用 Airvoice 命令行工具自动化你的工作流程。',
   'features.desktop.title': '桌面端 App',

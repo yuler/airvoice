@@ -9,7 +9,7 @@ order: 3
 - [mise](https://mise.run) — tool version manager
 - Git
 
-`mise` will install the correct versions of Go, Node, and other tools automatically.
+`mise` installs the pinned versions of Go, Node.js, gum, Swift/XcodeGen (macOS), greenlight, and codex automatically.
 
 ## Setup
 
@@ -18,36 +18,56 @@ git clone https://github.com/yuler/airvoice.git
 cd airvoice
 mise trust
 mise install
+mise run setup
 ```
 
 ## Project Structure
 
-```
+```text
 airvoice/
-├── cli/          # Go CLI — WebSocket server + keystroke injection
-├── desktop/      # Desktop app (MyGo Native UI)
-├── android/      # Android Kotlin/Compose app
-├── ios/          # iOS SwiftUI app
-├── website/          # Documentation site (Astro)
-├── scripts/      # Build and dev scripts
-├── mise.toml     # Task runner + tool versions
+├── cli/              # Go CLI, daemon, E2E relay client, history, & paste backends
+├── desktop/          # Desktop app (MyGo Native UI)
+├── plugins/omarchy/  # Native Omarchy Shell (Quickshell) bar-widget plugin
+├── relay/            # Zero-knowledge WebSocket relay server & /stats /admin
+├── cmd/              # Standalone binaries (cmd/airvoice-relay)
+├── deploy/           # Docker Compose + Caddy configs for self-hosting the relay
+├── android/          # Android Kotlin/Compose app
+├── ios/              # iOS SwiftUI app
+├── website/          # Documentation & download site (Astro + React)
+├── intro-video/      # Remotion intro video composition
+├── prototypes/       # Throwaway UI/interaction prototypes
+├── docs/             # Architecture, background, specs, and plans
+├── scripts/          # Build, XcodeGen, dev-switch, and deploy scripts
+├── mise.toml         # Task runner + pinned tool versions
 └── go.mod
 ```
 
 ## Common Tasks
 
-| Task | Command |
-|------|---------|
-| Build CLI | `mise run cli:build` |
-| Run server | `mise run cli:dev` |
-| Run tests | `mise run cli:test` |
-| Build Android (debug APK) | `mise run android:build` |
-| Install Android (USB) | `mise run android:install` |
-| Build iOS (simulator) | `mise run ios:dev` |
-| Build iOS (device) | `mise run ios:build` |
-| Docs dev server | `mise run website:dev` |
-| Build docs | `mise run website:build` |
-| Bump version | `mise bump` |
+| Task                         | Command                     |
+| :--------------------------- | :-------------------------- |
+| Setup tools & deps           | `mise run setup`            |
+| Build CLI                    | `mise run cli:build`        |
+| Run CLI server               | `mise run cli:dev`          |
+| Run CLI tests                | `mise run cli:test`         |
+| Run Desktop GUI (dev)        | `mise run desktop:dev`      |
+| Build Desktop GUI            | `mise run desktop:build`    |
+| Run Desktop tests            | `mise run desktop:test`     |
+| Check paste permissions      | `mise run doctor`           |
+| Build Android (debug APK)    | `mise run android:build`    |
+| Install Android (USB)        | `mise run android:install`  |
+| Build iOS (simulator)        | `mise run ios:dev`          |
+| Build iOS (device)           | `mise run ios:build`        |
+| Install iOS (USB)            | `mise run ios:device`       |
+| Docs dev server              | `mise run website:dev`      |
+| Build docs                   | `mise run website:build`    |
+| Preview intro video          | `mise run intro:studio`     |
+| Switch to local dev (Linux)  | `mise run dev:local`        |
+| Restore prod build (Linux)   | `mise run dev:prod`         |
+| Check dev/prod status        | `mise run dev:status`       |
+| Check Omarchy plugin         | `mise run omarchy:check`    |
+| Deploy official relay        | `mise run relay:deploy`     |
+| Bump version tag             | `mise bump`                 |
 
 ## Android Development
 
@@ -67,7 +87,7 @@ Open the project in Xcode:
 open ios/Airvoice.xcodeproj
 ```
 
-The project uses [XcodeGen](https://github.com/yonaskolb/XcodeGen) to generate `project.yml`. If you modify project settings, edit `ios/project.yml` and regenerate with `./scripts/ios-xcodegen.sh` (exports `APP_VERSION` / `APP_BUILD` from `AIRVOICE_VERSION` or the latest `v*` Git tag). Do not run `xcodegen` alone.
+The project uses [XcodeGen](https://github.com/yonaskolb/XcodeGen) to generate `Airvoice.xcodeproj` from `ios/project.yml`. If you modify project settings, edit `ios/project.yml` and regenerate with `./scripts/ios-xcodegen.sh` (exports `APP_VERSION` / `APP_BUILD` from `AIRVOICE_VERSION` or the latest `v*` Git tag). Do not run `xcodegen` alone.
 
 ```bash
 ./scripts/ios-xcodegen.sh

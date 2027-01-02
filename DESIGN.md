@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: Airvoice
-description: Airvoice unified design system for mobile apps (GUI) and CLI (Terminal) interfaces.
+description: Airvoice unified design system across mobile apps (iOS / Android), desktop interfaces (MyGo Desktop GUI / Omarchy Shell), website, and CLI (Terminal).
 colors:
   # Light Theme (GUI)
   light:
@@ -110,7 +110,12 @@ components:
 
 Airvoice is a minimalist utility bridge. Its design system emphasizes clarity, high contrast, and focus. The aesthetic is strictly monochrome (pure blacks, grays, and whites) accented by a single brand color (**Vercel Blue**) to denote connectivity and primary actions.
 
-This design system is unified: every token maps to both **Graphical User Interfaces (iOS / Android)** and the **Command Line Interface (Terminal)**.
+This design system is unified: its core tokens and semantic status rules apply across **Mobile (iOS / Android)**, **Desktop (MyGo Native GUI / Omarchy Shell plugin)**, **Website**, and the **Command Line Interface (Terminal)**.
+
+### Platform Adaptations
+- **Desktop GUI (`desktop/ui_theme.go`) & Omarchy Shell (`plugins/omarchy/`)**: Map the same semantic status colors (`accent-blue`, `status-success`, `status-warning`, `status-error`, `status-neutral`) and high-contrast light/dark surfaces onto native desktop chrome and Quickshell widgets.
+- **Website (`website/`)**: Shares the monochrome surface hierarchy and `accent-blue` highlights across landing and documentation pages.
+- **iOS Liquid Glass (`ios/Airvoice/Utilities/LiquidGlass.swift`)**: On iOS versions supporting Liquid Glass, system chrome (floating bars, menus, and glass controls) adopts native translucent glass materials while preserving Airvoice's monochrome palette and semantic status accents.
 
 ---
 
@@ -163,12 +168,12 @@ Spacing enforces a strict three-level rhythm:
 
 ### State Matrix
 
-| State | GUI Presentation | Terminal Presentation |
-| :--- | :--- | :--- |
-| **Default** | Primary text, default borders, flat background | Default fore/background text |
-| **Hover** | 10% opacity white overlay or brighter border | Text is underlined or highlighted |
-| **Focus** | 2px background-gap + 2px `accent-blue` outer ring | Left-padded with `>` character |
-| **Disabled**| 30% opacity, standard default cursor, grayed out | 30% opacity/dimmed, unselectable |
+| State        | GUI Presentation                                | Terminal Presentation                |
+| :----------- | :---------------------------------------------- | :----------------------------------- |
+| **Default**  | Primary text, default borders, flat background  | Default fore/background text         |
+| **Hover**    | 10% opacity white overlay or brighter border    | Text is underlined or highlighted    |
+| **Focus**    | 2px background-gap + 2px `accent-blue` outer ring | Left-padded with `>` character     |
+| **Disabled** | 30% opacity, standard default cursor, grayed out | 30% opacity/dimmed, unselectable     |
 
 ---
 

@@ -2,7 +2,7 @@ import type { UiDict } from './zh';
 
 export const en: UiDict = {
   'meta.title': 'Airvoice — Speak on your phone, type on your PC',
-  'meta.description': 'A LAN voice bridge for Windows, macOS, and Linux, with mobile apps for Android and iOS. No cloud, no account, no internet required.',
+  'meta.description': 'A LAN-first voice bridge for Windows, macOS, and Linux, with Android and iOS apps. No account required, with optional end-to-end encrypted Relay.',
 
   'nav.docs': 'Docs',
   'nav.download': 'Download',
@@ -11,7 +11,7 @@ export const en: UiDict = {
   'nav.toggleTheme': 'Toggle theme',
 
   'hero.title': 'Speak on your phone. Type on your PC.',
-  'hero.subtitle': 'Airvoice is a LAN bridge for cross-device input. Dictate with the voice keyboard on your phone and the text lands on your Windows, Mac, or Linux PC.',
+  'hero.subtitle': 'Airvoice is a LAN-first bridge for cross-device input. Dictate with the voice keyboard on your phone and the text lands on your Windows, Mac, or Linux PC — with optional E2E Relay across networks.',
   'hero.download': 'Download Airvoice',
   'hero.downloadMacos': 'Download for macOS',
   'hero.downloadWindows': 'Download for Windows',
@@ -21,9 +21,9 @@ export const en: UiDict = {
   'hero.docs': 'Read the docs',
   'hero.allPlatforms': 'All platforms',
   'hero.pcAlsoNeeded': 'Install the PC side too',
-  'hero.point.local': 'LAN only',
+  'hero.point.local': 'LAN-first',
   'hero.point.noAccount': 'No account',
-  'hero.point.noCloud': 'No cloud',
+  'hero.point.noCloud': 'Optional E2E relay',
   'hero.watch': 'Watch the intro video',
   'hero.videoTitle': 'Airvoice intro video',
   'hero.videoLoading': 'Loading video…',
@@ -118,7 +118,7 @@ export const en: UiDict = {
   'features.sync.title': 'Real-time sync',
   'features.sync.desc': 'Instant delivery over WebSocket with reliable fallback.',
   'features.secure.title': 'Secure and local',
-  'features.secure.desc': 'Connections stay on your LAN. No cloud. No tracking.',
+  'features.secure.desc': 'LAN-first by default, with optional zero-knowledge E2E Relay. No accounts. No tracking.',
   'features.cli.title': 'CLI power',
   'features.cli.desc': 'Automate workflows with the Airvoice command line.',
   'features.desktop.title': 'Desktop app',

@@ -34,7 +34,7 @@ In Desktop **Settings**, the local LAN port is always active, and Relay offers a
 | `Official` | Connects to the demo relay `wss://relay-airvoice.yuler.cc/ws` (convenience only; no reliability). |
 | `Custom`   | **Recommended.** Custom `wss://` URL, optional auth key, and one-click self-host command.        |
 
-The main status strip shows the active transport (`LAN` or `Relay · E2E`) with a quick Relay pill, and the QR card includes a **Copy Pairing Link** button.
+The main status strip shows the active transport (`LAN` or `Relay · E2E`) with a quick Relay pill, and the QR card includes a **Copy Pairing Link** button. On **Omarchy Linux**, the same Relay toggle, Official/Custom server selector, and connectivity probe are available in the Omarchy plugin under **Settings → Network**.
 
 ## Privacy & End-to-End Encryption (E2E)
 
@@ -79,13 +79,18 @@ Prebuilt static Linux binaries (`airvoice-relay-linux-amd64` and `airvoice-relay
 
 ### Environment Variables
 
-| Variable                             | Default | Description                                               |
-| :----------------------------------- | :------ | :-------------------------------------------------------- |
-| `AIRVOICE_RELAY_ADDR`                | `:8787` | Listen address (bind `127.0.0.1:8787` behind a proxy)     |
-| `AIRVOICE_RELAY_AUTH_KEY`            | empty   | Enables `Bearer` auth for private self-hosted deployments |
-| `AIRVOICE_RELAY_MAX_MESSAGE_BYTES`   | `16384` | Maximum WebSocket frame size in bytes                     |
-| `AIRVOICE_RELAY_RATE_PER_MINUTE`     | `30`    | Per-room messages per minute (`0` disables)               |
-| `AIRVOICE_RELAY_DAILY_MESSAGE_LIMIT` | `1000`  | Daily message cap per room/IP (`0` disables)              |
-| `AIRVOICE_RELAY_TRUST_PROXY`         | `false` | Set `true` behind Caddy or Nginx reverse proxies          |
-| `AIRVOICE_RELAY_PUBLIC_STATS`        | `true`  | Expose public `GET /stats`                                |
-| `AIRVOICE_RELAY_ADMIN_TOKEN`         | empty   | Enables `/admin` and `/admin/stats` when set              |
+| Variable                              | Default | Description                                               |
+| :------------------------------------ | :------ | :-------------------------------------------------------- |
+| `AIRVOICE_RELAY_ADDR`                 | `:8787` | Listen address (bind `127.0.0.1:8787` behind a proxy)     |
+| `AIRVOICE_RELAY_AUTH_KEY`             | empty   | Enables `Bearer` auth for private self-hosted deployments |
+| `AIRVOICE_RELAY_MAX_MESSAGE_BYTES`    | `16384` | Maximum WebSocket frame size in bytes                     |
+| `AIRVOICE_RELAY_RATE_PER_MINUTE`      | `30`    | Per-room messages per minute (`0` disables)               |
+| `AIRVOICE_RELAY_RATE_BURST`           | `10`    | Per-room rate limit burst size                            |
+| `AIRVOICE_RELAY_DAILY_MESSAGE_LIMIT`  | `1000`  | Daily message cap per room/IP (`0` disables)              |
+| `AIRVOICE_RELAY_MAX_ROOMS_PER_IP`     | `5`     | Maximum active rooms per client IP (`0` disables)         |
+| `AIRVOICE_RELAY_MAX_GLOBAL_ROOMS`     | `500`   | Maximum active rooms globally (`0` disables)              |
+| `AIRVOICE_RELAY_ORPHAN_IDLE_TIMEOUT`  | `15m`   | Evict single-peer orphan rooms after this duration        |
+| `AIRVOICE_RELAY_SESSION_IDLE_TIMEOUT` | `2h`    | Evict inactive paired rooms after this duration           |
+| `AIRVOICE_RELAY_TRUST_PROXY`          | `false` | Set `true` behind Caddy or Nginx reverse proxies          |
+| `AIRVOICE_RELAY_PUBLIC_STATS`         | `true`  | Expose public `GET /stats`                                |
+| `AIRVOICE_RELAY_ADMIN_TOKEN`          | empty   | Enables `/admin` and `/admin/stats` when set              |
