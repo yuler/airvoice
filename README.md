@@ -71,6 +71,22 @@ airvoice
 
 The terminal prints the version, a QR code, and the WebSocket URL. Keep it running, install the phone app, and scan the code on the same Wi-Fi. See the [quick start](https://airvoice.yuler.cc/docs/quick-start/) for Android and iOS.
 
+### CLI Commands
+
+| Command                            | Description                                                                   |
+| :--------------------------------- | :---------------------------------------------------------------------------- |
+| `airvoice [--port N]`              | Start the LAN server (default); add `--relay` or `--relay-url` for dual mode  |
+| `airvoice daemon`                  | Run as a background daemon with Unix socket API + SSE (used by Omarchy Shell) |
+| `airvoice trigger [toggle\|start\|stop]` | Trigger remote voice input on a connected phone from the PC             |
+| `airvoice stats`                   | Print dictation usage statistics from `~/.airvoice/history.db`                |
+| `airvoice history [status\|clear]` | Inspect or clear local SQLite dictation history                               |
+| `airvoice settings`                | Inspect current settings (`~/.airvoice/settings.json`)                        |
+| `airvoice token refresh`           | Rotate LAN `token` and E2E `relayKey`, disconnecting active sessions          |
+| `airvoice omarchy <cmd>`           | Manage the Omarchy Shell plugin (`install`, `status`, `uninstall`)            |
+| `airvoice doctor`                  | Check platform paste permissions and dependencies                             |
+| `airvoice upgrade [--check]`       | Check for or install the latest CLI release                                   |
+| `airvoice version`                 | Print the installed version                                                   |
+
 ## Cross-LAN Relay Mode
 
 LAN mode is the default and makes **zero outbound internet requests**. When your phone and PC are on different networks (cellular 4G/5G, guest/corporate Wi-Fi with client isolation, or remote hosts), enable opt-in **Relay Mode** for dual-mode LAN + Relay connectivity.
@@ -91,11 +107,11 @@ Bare `airvoice` always starts LAN-only. With `--relay` or `--relay-url`, Airvoic
 
 In Desktop **Settings**, choose between three Relay states:
 
-| Mode       | Behavior                                                                        |
-| :--------- | :------------------------------------------------------------------------------ |
-| `Off`      | LAN-only (default). Zero outbound internet traffic.                             |
+| Mode       | Behavior                                                                                           |
+| :--------- | :------------------------------------------------------------------------------------------------- |
+| `Off`      | LAN-only (default). Zero outbound internet traffic.                                                |
 | `Official` | Demo relay at `wss://relay-airvoice.yuler.cc/ws` (temporary convenience; no reliability guarantee). |
-| `Custom`   | Recommended: your own relay URL with optional Bearer auth key and deploy snippet. |
+| `Custom`   | Recommended: your own relay URL with optional Bearer auth key and deploy snippet.                  |
 
 ### Official Demo Relay & E2E Privacy
 
@@ -121,29 +137,23 @@ Or run a prebuilt `airvoice-relay-linux-{amd64,arm64}` binary from [GitHub Relea
 
 ## Development
 
-This project uses [mise](https://mise.jdx.dev/) to pin **Go**, **Swift**, and **gum**, and to run common dev tasks.
+This project uses [mise](https://mise.jdx.dev/) to pin **Go**, **Node.js**, **gum**, **Swift** / **XcodeGen** (macOS), **greenlight**, and **codex**, and to run common dev tasks.
 
 ### 1. Setup
 
 ```bash
 mise trust            # first time in this repo
 mise install          # install pinned tools
-mise run setup        # build CLI + check platform deps
+mise run setup        # install tools, check platform deps, generate projects
 ```
 
-### 2. Run the Server
+### 2. Run the CLI Server
 
 ```bash
-mise run dev
+mise run cli:dev
 ```
 
 This builds `bin/airvoice` and starts the server, printing a QR code in your terminal.
-
-For an interactive menu (build, test, iOS device, etc.):
-
-```bash
-mise run menu
-```
 
 ### 3. Desktop GUI (Optional)
 
@@ -158,44 +168,61 @@ Or download platform installers (`.dmg`, Windows `.exe`, Linux `.deb` / `.rpm` /
 For a native GUI instead of CLI (dev / from source):
 
 ```bash
-mise desktop:dev
+mise run desktop:dev
 ```
 
-Or build a production binary:
+Or build a local binary:
 
 ```bash
-mise desktop:build
+mise run desktop:build
 ```
 
-### 4. Connect the iOS Client
+### 4. Mobile Clients (iOS & Android)
 
-**Simulator or Xcode:** open `ios/Airvoice.xcodeproj` and run on a device/simulator.
-
-**Physical device (macOS):**
+**iOS (macOS + Xcode):** open `ios/Airvoice.xcodeproj` (generated via `./scripts/ios-xcodegen.sh`), or install directly on a USB-connected iPhone:
 
 ```bash
 mise run ios:device   # gum picker → build → install on USB-connected iPhone
 ```
 
+**Android:**
+
+```bash
+mise run android:build     # Build debug APK
+mise run android:install   # Build and install debug APK on connected device
+mise run android:serve     # Serve debug APK over LAN for phone download
+```
+
 Then on the same Wi‑Fi:
 
-1. Run `mise run dev` on your Mac.
-2. Open Airvoice on the iPhone and scan the terminal QR code.
+1. Run `mise run cli:dev` (or `mise run desktop:dev`) on your PC.
+2. Open Airvoice on your phone and scan the QR code.
 
 ### mise tasks
 
-| Task | Description |
-|------|-------------|
-| `mise run setup` | Install tools, check deps, build CLI |
-| `mise run dev` | Build + start server (default) |
-| `mise run menu` | Interactive gum menu |
-| `mise run build` | Build Go CLI |
-| `mise run test` | `go test ./cli/...` |
-| `mise run serve` | Alias for `dev` |
-| `mise run ios:device` | Build & install on physical iOS device (macOS) |
-| `mise bump` | Manually create and push a release Git tag (`vX.Y.Z`) |
+| Task                        | Description                                                           |
+| :-------------------------- | :-------------------------------------------------------------------- |
+| `mise run setup`            | Install tools and check platform dependencies                         |
+| `mise run cli:dev`          | Build and run `bin/airvoice`                                          |
+| `mise run cli:build`        | Build Go CLI to `bin/airvoice`                                        |
+| `mise run cli:test`         | Run Go CLI unit tests (`go test ./cli/...`)                           |
+| `mise run desktop:dev`      | Run MyGo Desktop GUI with live reload                                 |
+| `mise run desktop:build`    | Build MyGo Desktop GUI for current platform                           |
+| `mise run desktop:test`     | Run Desktop unit tests (`go test ./desktop/...`)                      |
+| `mise run ios:dev`          | Generate Xcode project and build for iOS Simulator                    |
+| `mise run ios:device`       | Build & install on physical iOS device (macOS)                        |
+| `mise run android:build`    | Build Android debug APK                                               |
+| `mise run android:test`     | Run Android unit tests                                                |
+| `mise run website:dev`      | Start Astro website dev server                                        |
+| `mise run website:build`    | Build static website                                                  |
+| `mise run intro:studio`     | Preview the Remotion intro video in Studio                            |
+| `mise run dev:local`        | Switch CLI + Omarchy plugin to local dev worktree (Linux)             |
+| `mise run dev:prod`         | Restore production CLI + Omarchy plugin (Linux)                       |
+| `mise run dev:status`       | Show whether CLI, daemon, and Omarchy plugin are running dev or prod  |
+| `mise run doctor`           | Check platform paste permissions                                      |
+| `mise bump`                 | Manually create and push a release Git tag (`vX.Y.Z`)                 |
 
-Scripts live in `scripts/` (gum UI); `mise.toml` wires them as tasks.
+Scripts live in `scripts/`; `mise.toml` wires them as tasks.
 
 ---
 
@@ -216,7 +243,7 @@ sudo apt install xclip xdotool
 
 ### Linux (Wayland)
 Requires `wl-clipboard` for clipboard access. Keystroke injection depends on the compositor:
-*   **Hyprland:** uses `hyprctl dispatch sendshortcut` (no `ydotool` required). Install Hyprland / `hyprctl` as usual.
+*   **Hyprland:** uses Hyprland's Lua dispatcher (`hyprctl dispatch hl.dsp.send_shortcut(...)`, no `ydotool` required). Install Hyprland / `hyprctl` as usual.
 *   **Other Wayland:** needs `ydotool`. Install deps (e.g. `sudo apt install wl-clipboard ydotool`, or on Arch `sudo pacman -S wl-clipboard ydotool`), enable the user service (`ydotool.service` on Arch; some distros name it `ydotoold`), and ensure your user can write `/dev/uinput` (usually via the `input` group). See [Q&A](#qa) if paste fails.
 
 ---

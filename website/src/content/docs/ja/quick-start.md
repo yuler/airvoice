@@ -4,9 +4,23 @@ description: Airvoice をインストールして使い始める。
 order: 2
 ---
 
-Airvoice は**デスクトップ側のサーバー**（CLI）と**モバイルクライアント**（Android または iOS）の 2 つで構成されます。両方が同じ Wi‑Fi に接続されている必要があります。
+Airvoice は**PC 側ホスト**（デスクトップ GUI、CLI、または Omarchy Shell プラグイン）と**モバイルクライアント**（Android または iOS）の 2 つで構成されます。デフォルトでは同じ Wi‑Fi 上で直接接続し、別ネットワーク間ではエンドツーエンド暗号化の [リレーモード](/ja/docs/relay-mode/) を利用できます。
 
-## 1. CLI をインストール
+## 1. PC 側をインストール
+
+**デスクトップ GUI アプリ** または **CLI** を選びます：
+
+### デスクトップ GUI（macOS / Linux / Windows）
+
+macOS と Linux ではワンライナーでインストールできます（署名検証、macOS Gatekeeper 隔離の回避、アプリ内自動アップデートに対応）：
+
+```bash
+curl -fsSL https://github.com/yuler/airvoice/releases/latest/download/install.sh | sh
+```
+
+または [GitHub Releases](https://github.com/yuler/airvoice/releases/latest) から `.dmg`、Windows `.exe`、Linux `.deb` / `.rpm` / `.tar.gz` をダウンロードします。
+
+### CLI（macOS / Linux / Windows）
 
 macOS と Linux：
 
@@ -14,7 +28,7 @@ macOS と Linux：
 curl -fsSL https://airvoice.yuler.cc/install.sh | sh
 ```
 
-スクリプトは最新リリースを `~/.local/bin`（root で実行した場合は `/usr/local/bin`）にダウンロードし、バージョンを表示します。このディレクトリが `PATH` に含まれていない場合は、表示される案内に従ってください。
+スクリプトは最新リリースを `~/.local/bin`（root で実行した場合は `/usr/local/bin`）にダウンロードし、バージョンを表示します。**Omarchy Linux**（`omarchy-shell` を検出した場合）では、ネイティブ Omarchy Shell バーウィジェット、アプリランチャー、`systemd --user` 常駐デーモン（`airvoice daemon`）も自動でセットアップされます（スキップする場合は `AIRVOICE_NO_OMARCHY=1`）。
 
 以前 Homebrew で Airvoice をインストールしていた場合は、先に `brew uninstall airvoice` を実行してから、上記の curl スクリプトで再インストールしてください。Homebrew の formula は更新されなくなっており、`airvoice upgrade` が Cellar 内のバイナリを上書きする可能性があります。
 
@@ -22,11 +36,14 @@ Windows では [GitHub Releases](https://github.com/yuler/airvoice/releases/late
 
 ## 2. サーバーを起動
 
+- **デスクトップ GUI / Omarchy Shell：** Airvoice アプリを開く（または Omarchy バーアイコンをクリックする）と、ペアリング用 QR コードとコピー可能なリンクが表示されます。
+- **CLI：** 次を実行します：
+
 ```bash
 airvoice
 ```
 
-ターミナルに QR コードが表示されます。起動したままにしてください。
+ターミナルに QR コードが表示されます。起動したままにしてください。（別ネットワークで使う場合は `--relay` または `--relay-url <wss-url>` を付けます。PC からスマホ音声入力を起動するには `airvoice trigger` を実行します。）
 
 ## 3. モバイルアプリをインストール
 
@@ -36,11 +53,11 @@ airvoice
 
 1. [GitHub Releases](https://github.com/yuler/airvoice/releases/latest) から `airvoice-android-*.apk` をダウンロードします。
 2. APK をインストールします（Android に求められた場合は、提供元不明のアプリのインストールを許可します）。
-3. Airvoice を開き、ターミナルの QR コードを読み取ります。
+3. Airvoice を開き、PC の QR コードを読み取ります（または `airvoice://pair?...` リンクを貼り付けます）。
 
 ### iOS {#ios}
 
-[TestFlight](https://testflight.apple.com/join/BUEW184x) からベータ版をインストールし、Airvoice を開いてターミナルの QR コードを読み取ります。アプリは **App Store では公開していません**。
+[TestFlight](https://testflight.apple.com/join/BUEW184x) からベータ版をインストールし、Airvoice を開いて PC の QR コードを読み取ります（またはペアリングリンクを貼り付けます）。アプリは **App Store では公開していません**。
 
 ベータ版には定員があります。満員の場合は、Mac を使ってソースからビルドしてください。無料で、通常の Apple ID があれば十分です。
 
@@ -90,8 +107,8 @@ Xcode で：
 
 #### ステップ 7 — 接続する
 
-1. iPhone とデスクトップが同じ Wi‑Fi に接続されていることを確認します
+1. iPhone とデスクトップが同じ Wi‑Fi に接続されていることを確認します（または [リレーモード](/ja/docs/relay-mode/) を有効にします）
 2. iPhone で Airvoice を開きます
-3. ターミナルの QR コードを読み取ります
+3. PC の QR コードを読み取ります
 
 これで完了です。スマホで話すと、デスクトップのカーソル位置にテキストが入力されます。
